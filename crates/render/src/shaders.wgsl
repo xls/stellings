@@ -3,7 +3,8 @@ struct Camera {
     origin: vec2<f32>,
     // screen pixels per world pixel
     zoom: f32,
-    _pad: f32,
+    // seconds, for slow ambient animation
+    time: f32,
     screen: vec2<f32>,
     world: vec2<f32>,
 };
@@ -29,50 +30,261 @@ fn corner(i: u32) -> vec2<f32> {
     return c[i];
 }
 
-// ---- terrain ----
+// ---- terrain and background ----
+// One full-screen pass: space background everywhere, level frame, then terrain on top.
 
 struct TerrainOut {
     @builtin(position) pos: vec4<f32>,
     @location(0) world: vec2<f32>,
+    @location(1) screen: vec2<f32>,
 };
 
 @vertex
 fn vs_terrain(@builtin(vertex_index) vi: u32) -> TerrainOut {
-    let w = corner(vi) * cam.world;
+    let s = corner(vi) * cam.screen;
     var o: TerrainOut;
-    o.pos = screen_to_clip(world_to_screen(w));
-    o.world = w;
+    o.pos = screen_to_clip(s);
+    o.world = cam.origin + s / max(cam.zoom, 0.0001);
+    o.screen = s;
     return o;
 }
 
-fn hash(p: vec2<u32>) -> f32 {
-    var h = p.x * 374761393u + p.y * 668265263u;
+fn hash2(p: vec2<i32>) -> f32 {
+    var h = bitcast<u32>(p.x) * 374761393u + bitcast<u32>(p.y) * 668265263u;
     h = (h ^ (h >> 13u)) * 1274126177u;
-    return f32(h & 255u) / 255.0;
+    h = h ^ (h >> 16u);
+    return f32(h & 65535u) / 65535.0;
+}
+
+// Smooth value noise, about 0..1.
+fn vnoise(p: vec2<f32>) -> f32 {
+    let fl = floor(p);
+    let i = vec2<i32>(fl);
+    let f = p - fl;
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = hash2(i);
+    let b = hash2(i + vec2(1, 0));
+    let c = hash2(i + vec2(0, 1));
+    let d = hash2(i + vec2(1, 1));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Material at a texel. Coordinates clamp to the map, so the world border is never an edge.
+fn mat_at(p: vec2<i32>) -> u32 {
+    let hi = vec2<i32>(cam.world) - 1;
+    return textureLoad(terrain, clamp(p, vec2(0), max(hi, vec2(0))), 0).r;
+}
+
+// Distance in texels from sub-texel position to the nearest air along one direction. 4 means none within 3.
+fn air_dist(p: vec2<i32>, dir: vec2<i32>, f: f32) -> f32 {
+    if (mat_at(p + dir) == 0u) {
+        return f;
+    }
+    if (mat_at(p + dir * 2) == 0u) {
+        return f + 1.0;
+    }
+    if (mat_at(p + dir * 3) == 0u) {
+        return f + 2.0;
+    }
+    return 4.0;
+}
+
+// One star layer. p in screen pixels, cell size in pixels.
+fn star_layer(p: vec2<f32>, cell: f32, t: f32, size: f32, density: f32) -> f32 {
+    let g = floor(p / cell);
+    let ci = vec2<i32>(g);
+    let r = hash2(ci);
+    if (r > density) {
+        return 0.0;
+    }
+    let local = p - g * cell;
+    let pos = vec2(hash2(ci + vec2(17, 3)), hash2(ci + vec2(5, 29))) * (cell - 8.0) + 4.0;
+    let d = length(local - pos) / size;
+    let b = hash2(ci + vec2(11, 7));
+    let tw = 0.6 + 0.4 * sin(t * (0.6 + b * 1.4) + r * 60.0);
+    let core = 1.0 / (1.0 + d * d * 2.5);
+    return (0.25 + 0.75 * b * b) * tw * smoothstep(0.08, 0.3, core) * core;
+}
+
+fn space(s: vec2<f32>, t: f32) -> vec3<f32> {
+    let v = clamp(s.y / max(cam.screen.y, 1.0), 0.0, 1.0);
+    var c = mix(vec3(0.020, 0.030, 0.085), vec3(0.075, 0.040, 0.120), v);
+    let scroll = cam.origin * cam.zoom;
+    // nebula blobs, far layer
+    let np = (s + scroll * 0.1) / 340.0;
+    let n = vnoise(np) * 0.65 + vnoise(np * 2.3 + vec2(7.3, 1.7)) * 0.35;
+    let neb = smoothstep(0.52, 0.85, n);
+    let hue = vnoise(np * 0.6 + vec2(31.0, 13.0));
+    c += neb * mix(vec3(0.11, 0.035, 0.15), vec3(0.025, 0.085, 0.13), hue) * 0.75;
+    // two parallax star layers
+    let far = star_layer(s + scroll * 0.2, 30.0, t, 0.9, 0.45);
+    let near = star_layer(s + scroll * 0.45, 64.0, t * 1.3, 1.4, 0.4);
+    c += vec3(0.70, 0.75, 1.0) * far * 0.55 + vec3(1.0, 0.92, 0.85) * near * 0.8;
+    return c;
+}
+
+// Terrain colour for material m at world position w. du: air distance upwards, dist: nearest air distance.
+fn material_color(m: u32, w: vec2<f32>, ip: vec2<i32>, du: f32, dist: f32, t: f32) -> vec3<f32> {
+    let n1 = vnoise(w * 0.09);
+    let n2 = vnoise(w * 0.45 + vec2(19.0, 7.0));
+    var c: vec3<f32>;
+    if (m == 2u) {
+        // rock: cool grey-blue strata courses with staggered joints and fine cracks
+        let warp = (n1 - 0.5) * 5.0;
+        let by = (w.y + warp) / 6.0;
+        let band = floor(by);
+        let bi = i32(band);
+        let bt = hash2(vec2(bi, 77));
+        c = mix(vec3(0.30, 0.34, 0.45), vec3(0.40, 0.44, 0.55), bt) * (0.9 + 0.16 * n1) + (n2 - 0.5) * 0.04;
+        let fy = fract(by) * 6.0;
+        let seam_y = 1.0 - smoothstep(0.0, 0.8, min(fy, 6.0 - fy));
+        let jl = 11.0 + bt * 9.0;
+        let jx = fract((w.x + hash2(vec2(bi, 13)) * 40.0) / jl) * jl;
+        let seam_x = 1.0 - smoothstep(0.0, 0.7, min(jx, jl - jx));
+        c *= 1.0 - max(seam_y, seam_x) * 0.42;
+        // light chipped top of each course
+        c += vec3(0.06, 0.07, 0.09) * (1.0 - smoothstep(0.8, 1.8, fy));
+        let r = abs(vnoise(w * vec2(0.07, 0.13) + vec2(3.0, 41.0)) - 0.5);
+        let crack = 1.0 - smoothstep(0.006, 0.02, r);
+        c *= 1.0 - crack * 0.3;
+        c = mix(c, vec3(0.66, 0.72, 0.84), (1.0 - smoothstep(0.0, 1.0, du)) * 0.55);
+    } else if (m == 3u) {
+        // plank: golden boards with grain and gaps
+        c = vec3(0.80, 0.56, 0.24) * (0.9 + 0.18 * n1);
+        let row = floor(w.y / 4.0);
+        let grain = sin(w.y * 2.6 + vnoise(w * vec2(0.06, 0.5)) * 6.0 + row * 1.7);
+        c *= 0.93 + 0.07 * grain;
+        let jx = fract((w.x + hash2(vec2(i32(row), 91)) * 16.0) / 16.0) * 16.0;
+        let gap_x = 1.0 - smoothstep(0.0, 0.7, min(jx, 16.0 - jx));
+        let fy = fract(w.y / 4.0) * 4.0;
+        let gap_y = (1.0 - smoothstep(0.0, 0.5, fy)) * step(1.0, du);
+        c *= 1.0 - max(gap_x, gap_y) * 0.55;
+        c = mix(c, vec3(1.0, 0.86, 0.52), (1.0 - smoothstep(0.0, 0.8, du)) * 0.5);
+    } else if (m == 4u) {
+        // crystal: icy blue facets with a slow diagonal sheen
+        let a = (w.x + w.y) / 9.0;
+        let b = (w.x - w.y) / 7.0;
+        let fid = hash2(vec2<i32>(i32(floor(a)), i32(floor(b))));
+        c = mix(vec3(0.30, 0.58, 0.90), vec3(0.62, 0.88, 1.0), fid);
+        let fa = abs(fract(a) - 0.5);
+        let fb = abs(fract(b) - 0.5);
+        let edge = smoothstep(0.42, 0.5, max(fa, fb));
+        c += edge * 0.12;
+        let s = fract((w.x + w.y) * 0.008 - t * 0.12);
+        let sheen = smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.03, 0.09, s));
+        c += vec3(0.55, 0.65, 0.7) * sheen;
+        c = mix(c, vec3(0.85, 0.97, 1.0), (1.0 - smoothstep(0.0, 1.0, du)) * 0.5);
+    } else {
+        // soil: warm brown with a mossy teal-green cap where air is above
+        let n3 = vnoise(w * 0.22 + vec2(5.0, 61.0));
+        c = vec3(0.43, 0.27, 0.17) * (0.8 + 0.2 * n1 + 0.14 * n3) + (n2 - 0.5) * 0.035;
+        let peb = vnoise(w * 0.7 + vec2(53.0, 11.0));
+        c = mix(c, vec3(0.55, 0.40, 0.29), smoothstep(0.78, 0.86, peb) * 0.6);
+        c = mix(c, vec3(0.25, 0.15, 0.10), smoothstep(0.8, 0.9, 1.0 - peb) * 0.5);
+        let cap = 1.8 + vnoise(vec2(w.x * 0.45, 5.0)) * 1.1;
+        if (du < cap) {
+            let g = mix(vec3(0.14, 0.50, 0.42), vec3(0.30, 0.78, 0.58), vnoise(w * vec2(0.9, 0.3)) * 0.6);
+            let lit = 1.0 - smoothstep(0.0, 0.9, du);
+            c = mix(g, vec3(0.55, 0.95, 0.75), lit * 0.5);
+            c *= 1.0 - smoothstep(cap - 0.7, cap, du) * 0.35;
+        }
+    }
+    return c;
 }
 
 @fragment
 fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
-    let p = vec2<u32>(clamp(i.world, vec2(0.0), cam.world - 1.0));
-    let m = textureLoad(terrain, p, 0).r;
-    if (m == 0u) {
-        discard;
+    let t = cam.time;
+    let z = max(cam.zoom, 0.0001);
+    let w = i.world;
+    var bg = space(i.screen, t);
+
+    // level frame: darken outside the world rectangle, thin soft rim at the border
+    let r0 = (vec2(0.0) - cam.origin) * z;
+    let r1 = (cam.world - cam.origin) * z;
+    let hs = (r1 - r0) * 0.5;
+    let q = abs(i.screen - (r0 + r1) * 0.5) - hs;
+    let bd = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
+    if (bd > 0.0) {
+        bg *= mix(0.5, 0.22, smoothstep(0.0, 90.0, bd));
+        bg *= 0.55 + 0.45 * smoothstep(0.0, 14.0, bd);
+    } else {
+        bg *= 0.82 + 0.18 * smoothstep(0.0, 60.0, -bd);
     }
-    let n = hash(p) * 0.12;
-    // edge highlight where the pixel above is air
-    var top = 0.0;
-    if (p.y > 0u && textureLoad(terrain, p - vec2(0u, 1u), 0).r == 0u) {
-        top = 0.25;
+    bg += vec3(0.42, 0.36, 0.70) * 0.28 * (1.0 - smoothstep(0.0, 2.0, abs(bd)));
+
+    if (any(w < vec2(0.0)) || any(w >= cam.world)) {
+        return vec4(bg, 1.0); // opaque, so premultiplied equals straight
     }
-    var base = vec3(0.55, 0.36, 0.22);
-    if (m == 2u) {
-        base = vec3(0.45, 0.47, 0.52);
-    } else if (m == 3u) {
-        base = vec3(0.86, 0.66, 0.30);
-    } else if (m == 4u) {
-        base = vec3(0.55, 0.80, 0.95);
+
+    let fl = floor(w);
+    let ip = vec2<i32>(fl);
+    let f = w - fl;
+    let m0 = mat_at(ip);
+    // quadrant of the texel that this fragment is in
+    let sx = select(-1, 1, f.x >= 0.5);
+    let sy = select(-1, 1, f.y >= 0.5);
+    let mh = mat_at(ip + vec2(sx, 0));
+    let mv = mat_at(ip + vec2(0, sy));
+    // distance from the quadrant corner edges, 0..0.5
+    let qc = vec2(select(f.x, 1.0 - f.x, sx > 0), select(f.y, 1.0 - f.y, sy > 0));
+    let rd = length(qc - vec2(0.5)) - 0.5;
+
+    var m = m0;
+    var cover = 1.0;
+    if (m0 != 0u) {
+        if (mh == 0u && mv == 0u) {
+            cover = clamp(0.5 - rd * z, 0.0, 1.0); // round convex corner
+        }
+    } else {
+        if (mh != 0u && mv != 0u) {
+            m = mh;
+            cover = clamp(0.5 + rd * z, 0.0, 1.0); // fill concave corner
+        } else {
+            cover = 0.0;
+        }
     }
-    return vec4(base + n + top, 1.0); // opaque, so premultiplied equals straight
+
+    // soft contact shadow on the background just around solid terrain
+    if (m0 == 0u) {
+        var near = 0.0;
+        if (mh != 0u) {
+            near = max(near, 1.0 - min(qc.x, 1.0) * 1.6);
+        }
+        if (mv != 0u) {
+            near = max(near, 1.0 - min(qc.y, 1.0) * 1.6);
+        }
+        bg *= 1.0 - 0.3 * clamp(near, 0.0, 1.0);
+    }
+
+    if (cover <= 0.0) {
+        return vec4(bg, 1.0);
+    }
+
+    var du = 0.0;
+    var dist = 0.0;
+    if (m0 != 0u) {
+        du = air_dist(ip, vec2(0, -1), f.y);
+        let dd = air_dist(ip, vec2(0, 1), 1.0 - f.y);
+        let dl = air_dist(ip, vec2(-1, 0), f.x);
+        let dr = air_dist(ip, vec2(1, 0), 1.0 - f.x);
+        dist = min(min(du, dd), min(dl, dr));
+        if (mh == 0u && mv == 0u) {
+            dist = min(dist, max(-rd, 0.0));
+        }
+    } else {
+        dist = max(0.0, -rd) * 0.5;
+        du = select(3.0, dist, sy < 0);
+    }
+
+    var c = material_color(m, w, ip, du, dist, t);
+    // inner shadow: darker towards edges, then a dark outline in screen pixels
+    c *= mix(0.72, 1.0, smoothstep(0.0, 2.5, dist));
+    let ow = max(1.0, z * 0.28);
+    let outline = 1.0 - smoothstep(ow * 0.5, ow * 1.4, dist * z);
+    c = mix(c, c * 0.25 + vec3(0.03, 0.02, 0.06), outline * 0.85);
+
+    return vec4(mix(bg, c, cover), 1.0);
 }
 
 // ---- quads ----

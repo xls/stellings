@@ -1,4 +1,4 @@
-//! Own renderer on top of wgpu. Two pipelines: pixel terrain and instanced quads.
+//! Own renderer on top of wgpu. Two pipelines: full-screen terrain with procedural background, and instanced quads.
 //! Platform shells create the wgpu surface and hand it in.
 
 use bytemuck::{Pod, Zeroable};
@@ -13,6 +13,7 @@ pub struct Camera {
     pub origin: [f32; 2],
     /// Screen pixels per world pixel.
     pub zoom: f32,
+    /// Ignored: the renderer fills it with its animation time (see `Renderer::set_time`).
     pub _pad: f32,
     pub screen: [f32; 2],
     pub world: [f32; 2],
@@ -112,6 +113,9 @@ pub struct Renderer {
     sampler_nearest: wgpu::Sampler,
     sampler_linear: wgpu::Sampler,
     pages: Vec<wgpu::BindGroup>,
+    /// Animation time set by the game. None: derived from the frame count at 60 fps.
+    time: Option<f32>,
+    frames: u64,
 }
 
 impl Renderer {
@@ -291,6 +295,8 @@ impl Renderer {
             sampler_nearest,
             sampler_linear,
             pages: Vec::new(),
+            time: None,
+            frames: 0,
         };
         me.add_atlas_page(&[255, 255, 255, 255], 1, 1, Filter::Nearest)?;
         Ok(me)
@@ -402,6 +408,12 @@ impl Renderer {
         })
     }
 
+    /// Sets the time in seconds for ambient animation (star twinkle, crystal sheen).
+    /// Without a call, time advances by 1/60 s per rendered frame.
+    pub fn set_time(&mut self, seconds: f32) {
+        self.time = Some(seconds);
+    }
+
     pub fn size(&self) -> (u32, u32) {
         (self.config.width, self.config.height)
     }
@@ -440,7 +452,9 @@ impl Renderer {
         );
     }
 
-    pub fn render(&mut self, camera: Camera, quads: &[Quad], clear: [f64; 4]) {
+    /// Draws one frame. The terrain pass paints the space background over the whole screen,
+    /// so `clear` only shows if that pass fails.
+    pub fn render(&mut self, mut camera: Camera, quads: &[Quad], clear: [f64; 4]) {
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
@@ -451,6 +465,10 @@ impl Renderer {
         };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
+        self.frames += 1;
+        // Wrap to keep f32 precision for the shader's sin() calls.
+        let t = self.time.unwrap_or(self.frames as f32 / 60.0);
+        camera._pad = t % 3600.0;
         self.queue.write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&camera));
         if quads.len() > self.quad_cap {
             self.quad_cap = quads.len().next_power_of_two();

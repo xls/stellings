@@ -1,3 +1,7 @@
+// Play game audio even when an iPhone's ring/silent switch is on silent (Safari 16.4 and later).
+try {
+  if (navigator.audioSession) navigator.audioSession.type = "playback";
+} catch (e) {}
 // Loads the wasm module and handles fullscreen, orientation lock and the rotate hint.
 // Startup errors after the module loads are shown by the wasm code itself.
 import init from "./stellings.js";

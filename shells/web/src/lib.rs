@@ -431,6 +431,10 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
         let a = app.clone();
         listen(canvas_t, name, Some(false), move |e: PointerEvent| {
             let mut s = a.borrow_mut();
+            // touch browsers grant audio permission on release, not on press
+            if !cancel {
+                s.unlock_audio();
+            }
             let (x, y) = s.to_px(e.client_x(), e.client_y());
             if e.pointer_type() == "mouse" {
                 let held = s.mouse_buttons;
@@ -495,6 +499,15 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
         listen(doc_t, name, Some(false), |e: Event| e.prevent_default())?;
     }
     listen(doc_t, "touchmove", Some(false), |e: Event| e.prevent_default())?;
+    // iOS Safari unlocks audio on touchend and click; cover both anywhere on the page
+    for name in ["touchend", "click"] {
+        let a = app.clone();
+        listen(doc_t, name, None, move |_e: Event| {
+            if let Ok(mut s) = a.try_borrow_mut() {
+                s.unlock_audio();
+            }
+        })?;
+    }
 
     let a = app.clone();
     let on_resize = Closure::<dyn FnMut(js_sys::Array)>::new(move |_entries: js_sys::Array| {
