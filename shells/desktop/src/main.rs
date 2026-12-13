@@ -156,7 +156,11 @@ fn assets_dir() -> Option<PathBuf> {
 fn load_font(game: &mut Game) -> Result<(), String> {
     let dir = assets_dir().ok_or("no assets folder found")?;
     let ttf = std::fs::read(dir.join("fonts").join("Fredoka.ttf")).map_err(|e| e.to_string())?;
-    game.load_font(&ttf)
+    game.load_font(&ttf)?;
+    if let Ok(bold) = std::fs::read(dir.join("fonts").join("Fredoka-Bold.ttf")) {
+        game.load_bold_font(&bold)?;
+    }
+    Ok(())
 }
 
 /// Loads every atlas page in assets/full: each json that names its own image in meta.image.

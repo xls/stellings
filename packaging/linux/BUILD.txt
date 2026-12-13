@@ -1,0 +1,15 @@
+Building Stellings on Linux
+
+Install these packages before cargo build.
+
+Debian and Ubuntu:
+  sudo apt install build-essential pkg-config libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libasound2-dev libvulkan-dev
+
+Fedora:
+  sudo dnf install gcc pkgconf-pkg-config libX11-devel libXcursor-devel libXrandr-devel libXi-devel libxkbcommon-devel libxkbcommon-x11-devel wayland-devel alsa-lib-devel vulkan-loader-devel
+
+Runtime needs a Vulkan or OpenGL driver (Mesa or the vendor driver).
+The alsa headers are for the later audio crate.
+Run packaging/linux/make-appimage.sh to build an AppImage. It uses appimagetool when it is on PATH.
+Assets are found in $APPDIR/usr/share/stellings, ../share/stellings next to the binary, /usr/local/share/stellings and /usr/share/stellings.
+Saves go to $XDG_DATA_HOME/stellings or ~/.local/share/stellings.

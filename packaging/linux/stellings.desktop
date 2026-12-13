@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Stellings
+Comment=A walker puzzle game
+Exec=stellings
+Icon=stellings
+Terminal=false
+Categories=Game;LogicGame;
+Keywords=puzzle;walkers;
+StartupNotify=false

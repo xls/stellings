@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080a14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stellings">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Stellings</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; overscroll-behavior: none;
+    background: #080a14; color: #f2f4ff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  }
+  #game {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; touch-action: none; outline: none;
+  }
+  #safe-area {
+    position: fixed; inset: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+             env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+  .panel {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; box-sizing: border-box;
+  }
+  .panel[hidden] { display: none; }
+  .card {
+    max-width: 520px; background: #151827; border-radius: 18px; padding: 28px 32px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  }
+  .card h1 { margin: 0 0 12px; color: #ffcc4d; font-size: 28px; }
+  .card p { margin: 8px 0; line-height: 1.45; color: #c9cde0; }
+  .detail { font-size: 13px; color: #8a90a8; word-break: break-word; }
+  .spinner {
+    width: 42px; height: 42px; margin: 0 auto 16px; border-radius: 50%;
+    border: 4px solid #2a2f48; border-top-color: #ffcc4d; animation: spin 0.9s linear infinite;
+  }
+  #fullscreen {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 58px); right: calc(env(safe-area-inset-right, 0px) + 12px);
+    width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px;
+    background: rgba(21, 24, 39, 0.75); color: #c9cde0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; opacity: 0.7;
+  }
+  #fullscreen:hover { opacity: 1; }
+  #fullscreen[hidden], #rotate[hidden] { display: none; }
+  #rotate {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px;
+    background: rgba(21, 24, 39, 0.92); border-radius: 14px; font-size: 15px; white-space: nowrap;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  }
+  #rotate button {
+    border: 0; border-radius: 8px; background: #2a2f48; color: #f2f4ff;
+    font: inherit; padding: 4px 10px; cursor: pointer;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<div id="safe-area"></div>
+<button id="fullscreen" type="button" title="Fullscreen" aria-label="Toggle fullscreen" hidden>
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M1 6V1h5M12 1h5v5M17 12v5h-5M6 17H1v-5"/>
+  </svg>
+</button>
+<div id="rotate" hidden>
+  <span>Rotate your phone for the best view</span>
+  <button type="button" id="rotate-close" aria-label="Dismiss">OK</button>
+</div>
+<div id="loading" class="panel">
+  <div><div class="spinner"></div><p>Loading Stellings...</p></div>
+</div>
+<div id="error" class="panel" hidden>
+  <div class="card">
+    <h1>Stellings cannot start</h1>
+    <p>This game draws with WebGPU, or WebGL2 as a fallback. Your browser did not give access to either.</p>
+    <p>Use a current version of Chrome, Edge, Firefox or Safari, and make sure hardware acceleration is on.</p>
+    <p class="detail" id="error-detail"></p>
+  </div>
+</div>
+<script type="module" src="./loader.js"></script>
+</body>
+</html>

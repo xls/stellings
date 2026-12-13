@@ -147,6 +147,8 @@ pub struct Game {
     quads: Vec<Quad>,
     sprites: Option<Sprites>,
     font: Option<Font>,
+    /// Heavier font for titles and numbers; falls back to `font`.
+    bold: Option<Font>,
     ui_scale: f32,
     /// Safe area insets in physical pixels: left, top, right, bottom.
     insets: [f32; 4],
@@ -194,6 +196,7 @@ impl Game {
             quads: Vec::new(),
             sprites: None,
             font: None,
+            bold: None,
             ui_scale: 1.0,
             insets: [0.0; 4],
             sprite_page_base: None,
@@ -235,6 +238,19 @@ impl Game {
         Ok(())
     }
 
+    /// Loads the bold font for titles and numbers. Optional. Load it before the sprites.
+    pub fn load_bold_font(&mut self, ttf: &[u8]) -> Result<(), String> {
+        if self.sprite_page_base.is_some() {
+            return Err("load the bold font before the sprites".into());
+        }
+        self.bold = Some(Font::load(&mut self.renderer, ttf)?);
+        Ok(())
+    }
+
+    fn bold_font(&self) -> Option<&Font> {
+        self.bold.as_ref().or(self.font.as_ref())
+    }
+
     /// Loads level files (JSON text) in play order and starts the first one.
     /// Returns the number loaded. Invalid files are an error, naming the file index.
     pub fn load_levels(&mut self, jsons: &[&str]) -> Result<usize, String> {
@@ -261,6 +277,9 @@ impl Game {
         self.level = self.levels[self.level_index].clone();
         self.view_zoom = 1.0;
         self.view_center = None;
+        // every level starts at normal speed, unpaused
+        self.fast = false;
+        self.paused = false;
         self.restart();
         self.feedback.push(Feedback::Music(Tune::Level((self.level_index % 4) as u8)));
     }
@@ -898,7 +917,7 @@ impl Game {
         }
 
         // nuke countdown numbers
-        if let Some(f) = self.font.as_ref() {
+        if let Some(f) = self.bold_font() {
             let s = self.layout().0;
             for w in &self.world.walkers {
                 let Some(fuse) = w.fuse else { continue };
@@ -930,6 +949,7 @@ impl Game {
         let (s, _) = self.layout();
         let (px, py) = self.pointer;
         let font = self.font.as_ref();
+        let bold = self.bold_font();
         let [il, it, ir, _] = self.insets;
         let sw = cam.screen[0];
 
@@ -986,14 +1006,14 @@ impl Game {
                 }
                 q.push(Quad::rounded(Space::Screen, x, y, w, chip_h, 10.0 * s, PANEL));
                 f.draw(q, name, x + 10.0 * s, y + 8.0 * s + size * 0.12, size * 0.8, MUTED);
-                f.draw(q, &value, x + 20.0 * s + nw, y + 8.0 * s, size, col);
+                bold.unwrap_or(f).draw(q, &value, x + 20.0 * s + nw, y + 8.0 * s, size, col);
                 x += w + GAP * s;
             }
             // level name, then the hint for the first seconds
             let name = &self.level.name;
             let nw = f.measure(name, size);
             if x + nw + 2.0 * MARGIN * s < sw - ir {
-                f.draw_shadowed(q, name, sw - ir - nw - MARGIN * 2.0 * s, y + 8.0 * s, size, MUTED);
+                bold.unwrap_or(f).draw_shadowed(q, name, sw - ir - nw - MARGIN * 2.0 * s, y + 8.0 * s, size, MUTED);
             }
             if !self.level.hint.is_empty() && self.world.tick < 30 * 8 {
                 let hs = 17.0 * s;
@@ -1006,7 +1026,8 @@ impl Game {
             if self.paused {
                 let t = "Paused";
                 let ps = 34.0 * s;
-                f.draw_shadowed(q, t, (sw - f.measure(t, ps)) * 0.5, it + 110.0 * s, ps, ACCENT);
+                let b = bold.unwrap_or(f);
+                b.draw_shadowed(q, t, (sw - b.measure(t, ps)) * 0.5, it + 110.0 * s, ps, ACCENT);
             }
         }
 
@@ -1063,7 +1084,8 @@ impl Game {
                         let (bx, by) = (r.x + r.w - bw + 6.0 * s, r.y - 8.0 * s);
                         let bcol = if stock > 0 { ACCENT } else { [0.35, 0.37, 0.45, 1.0] };
                         q.push(Quad::rounded(Space::Screen, bx, by, bw, 26.0 * s, 13.0 * s, bcol));
-                        f.draw(q, &n, bx + (bw - f.measure(&n, bs)) * 0.5, by + 2.0 * s, bs, DARK);
+                        let b = bold.unwrap_or(f);
+                        b.draw(q, &n, bx + (bw - b.measure(&n, bs)) * 0.5, by + 2.0 * s, bs, DARK);
                         if !self.pointer_is_touch {
                             let key = (i + 1).to_string();
                             f.draw(q, &key, r.x + 7.0 * s, r.y + r.h - 20.0 * s, 13.0 * s, MUTED);
@@ -1101,12 +1123,12 @@ impl Game {
             let (ts, ds) = (17.0 * s, 14.0 * s);
             let title = format!("{}  [{}]", job.name(), job as usize + 1);
             let desc = job_description(job);
-            let w = f.measure(&title, ts).max(f.measure(desc, ds)) + 24.0 * s;
+            let w = bold.unwrap_or(f).measure(&title, ts).max(f.measure(desc, ds)) + 24.0 * s;
             let h = ts + ds + 26.0 * s;
             let x = (r.x + r.w * 0.5 - w * 0.5).clamp(il + MARGIN * s, (sw - ir - w - MARGIN * s).max(il + MARGIN * s));
             let y = bar.y - h - 14.0 * s;
             q.push(Quad::rounded(Space::Screen, x, y, w, h, 10.0 * s, PANEL));
-            f.draw(q, &title, x + 12.0 * s, y + 8.0 * s, ts, ACCENT);
+            bold.unwrap_or(f).draw(q, &title, x + 12.0 * s, y + 8.0 * s, ts, ACCENT);
             f.draw(q, desc, x + 12.0 * s, y + 14.0 * s + ts, ds, TEXT);
         }
 
@@ -1121,11 +1143,12 @@ impl Game {
             };
             let line = format!("Saved {} of {}, needed {}", self.world.saved, self.level.walker_count, self.level.quota);
             let (ts, ls) = (38.0 * s, 20.0 * s);
-            let w = f.measure(title, ts).max(f.measure(&line, ls)).max(f.measure(hint, ls)) + 64.0 * s;
+            let w = bold.unwrap_or(f).measure(title, ts).max(f.measure(&line, ls)).max(f.measure(hint, ls)) + 64.0 * s;
             let h = ts + ls * 2.0 + 70.0 * s;
             let (x, y) = ((sw - w) * 0.5, (it + self.bar_top() - h) * 0.5);
             q.push(Quad::rounded(Space::Screen, x, y, w, h, 18.0 * s, PANEL));
-            f.draw(q, title, x + (w - f.measure(title, ts)) * 0.5, y + 20.0 * s, ts, col);
+            let b = bold.unwrap_or(f);
+            b.draw(q, title, x + (w - b.measure(title, ts)) * 0.5, y + 20.0 * s, ts, col);
             f.draw(q, &line, x + (w - f.measure(&line, ls)) * 0.5, y + 30.0 * s + ts, ls, TEXT);
             f.draw(q, hint, x + (w - f.measure(hint, ls)) * 0.5, y + 40.0 * s + ts + ls, ls, MUTED);
         }
@@ -1134,7 +1157,7 @@ impl Game {
     /// Draws a control's icon centered at (cx, cy) and returns its label.
     #[allow(clippy::too_many_arguments)]
     fn draw_ctrl_icon(&self, q: &mut Vec<Quad>, c: Ctrl, cx: f32, cy: f32, s: f32, card: [f32; 4], armed: bool) -> &'static str {
-        let font = self.font.as_ref();
+        let font = self.bold_font();
         match c {
             Ctrl::Pause if self.paused => {
                 for k in 0..5 {
@@ -1157,11 +1180,34 @@ impl Game {
                 "Speed"
             }
             Ctrl::Nuke => {
-                let d = 22.0 * s;
-                let body = if armed { BAD } else { [0.95, 0.55, 0.35, 1.0] };
-                q.push(Quad::rounded(Space::Screen, cx - d * 0.5, cy - d * 0.4, d, d, d * 0.5, body));
-                q.push(Quad::rounded(Space::Screen, cx + d * 0.15, cy - d * 0.75, 3.0 * s, 7.0 * s, 1.5 * s, TEXT));
-                q.push(Quad::rounded(Space::Screen, cx + d * 0.1, cy - d * 0.95, 6.0 * s, 6.0 * s, 3.0 * s, ACCENT));
+                // cartoon bomb: dark body with rim and shine, metal cap, curved fuse, flickering spark
+                let d = 26.0 * s;
+                let (bx, by) = (cx - 2.0 * s, cy + 3.0 * s);
+                let pulse = (self.time as f32 * 10.0).sin() * 0.5 + 0.5;
+                let rim = if armed { [0.95, 0.30 + 0.2 * pulse, 0.25, 1.0] } else { [0.55, 0.58, 0.70, 1.0] };
+                let body = if armed { [0.45 + 0.25 * pulse, 0.08, 0.10, 1.0] } else { [0.13, 0.14, 0.20, 1.0] };
+                let r = 1.5 * s;
+                q.push(Quad::rounded(Space::Screen, bx - d * 0.5 - r, by - d * 0.5 - r, d + 2.0 * r, d + 2.0 * r, d * 0.5 + r, rim));
+                q.push(Quad::rounded(Space::Screen, bx - d * 0.5, by - d * 0.5, d, d, d * 0.5, body));
+                let hl = d * 0.28;
+                q.push(Quad::rounded(Space::Screen, bx - d * 0.30, by - d * 0.30, hl, hl * 0.8, hl * 0.4, [1.0, 1.0, 1.0, 0.45]));
+                // cap on the upper right of the body
+                let (kx, ky) = (bx + d * 0.26, by - d * 0.44);
+                q.push(Quad::rounded(Space::Screen, kx - 4.0 * s, ky - 3.0 * s, 8.0 * s, 6.0 * s, 1.5 * s, rim));
+                // fuse: small segments curving up and to the right
+                let fuse = [(1.0, -4.0), (3.0, -7.0), (6.0, -9.0), (9.0, -10.0)];
+                for (fx, fy) in fuse {
+                    q.push(Quad::rounded(Space::Screen, kx + fx * s - 1.5 * s, ky + fy * s - 1.5 * s, 3.0 * s, 3.0 * s, 1.5 * s, [0.85, 0.75, 0.55, 1.0]));
+                }
+                // spark: glow, cross and core
+                let (sx, sy) = (kx + 10.0 * s, ky - 11.0 * s);
+                let flick = 0.75 + 0.25 * (self.time as f32 * 23.0).sin();
+                let g = 11.0 * s * flick;
+                q.push(Quad::rounded(Space::Screen, sx - g * 0.5, sy - g * 0.5, g, g, g * 0.5, [1.0, 0.55, 0.15, 0.45]));
+                let l = 10.0 * s * flick;
+                q.push(Quad::rounded(Space::Screen, sx - l * 0.5, sy - 1.0 * s, l, 2.0 * s, 1.0 * s, ACCENT));
+                q.push(Quad::rounded(Space::Screen, sx - 1.0 * s, sy - l * 0.5, 2.0 * s, l, 1.0 * s, ACCENT));
+                q.push(Quad::rounded(Space::Screen, sx - 2.0 * s, sy - 2.0 * s, 4.0 * s, 4.0 * s, 2.0 * s, [1.0, 1.0, 0.9, 1.0]));
                 if armed { "Again!" } else { "Nuke" }
             }
             _ => {

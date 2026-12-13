@@ -1,0 +1,10 @@
+{
+  "name": "Stellings",
+  "short_name": "Stellings",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080a14",
+  "theme_color": "#080a14"
+}

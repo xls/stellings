@@ -18,6 +18,11 @@ pub struct Report {
 
 /// Runs the level with its solution for at most `max_ticks`.
 pub fn run(level: &Level, max_ticks: u64) -> Report {
+    run_world(level, max_ticks).0
+}
+
+/// Like `run`, and also returns the final world for inspection.
+pub fn run_world(level: &Level, max_ticks: u64) -> (Report, World) {
     let mut world = World::new(level.clone());
     let mut next = 0;
     let mut fired = Vec::new();
@@ -62,7 +67,7 @@ pub fn run(level: &Level, max_ticks: u64) -> Report {
             }
         }
     }
-    Report {
+    let report = Report {
         outcome: world.outcome(),
         saved: world.saved,
         quota: level.quota,
@@ -70,5 +75,6 @@ pub fn run(level: &Level, max_ticks: u64) -> Report {
         ticks: world.tick,
         fired,
         losses,
-    }
+    };
+    (report, world)
 }
