@@ -13,6 +13,7 @@
 <style>
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
+    position: fixed; inset: 0;
     overflow: hidden; overscroll-behavior: none;
     background: #080a14; color: #f2f4ff;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -20,7 +21,7 @@
     -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   }
   #game {
-    position: fixed; inset: 0; width: 100%; height: 100%;
+    position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh;
     display: block; touch-action: none; outline: none;
   }
   #safe-area {

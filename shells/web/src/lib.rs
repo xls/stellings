@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use game::render::wgpu;
-use game::{Button, Feedback, Game, Haptic, Key, TouchPhase};
+use game::{Button, Feedback, Game, Haptic, Key, MixerSettings, TouchPhase};
 use serde::Deserialize;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -53,6 +53,23 @@ struct App {
     /// SID audio engine. Feedback goes here from the start; the device opens on the first gesture.
     audio: std::sync::Arc<std::sync::Mutex<game::sound::Audio>>,
     output: Option<audio::OutputHandle>,
+    /// Mixer settings last applied to the audio engine.
+    mixer: Option<MixerSettings>,
+}
+
+/// Progress and settings in the browser's localStorage, under keys prefixed with `stellings.`.
+struct LocalStorage(web_sys::Storage);
+
+impl game::Storage for LocalStorage {
+    fn load(&self, key: &str) -> Option<String> {
+        self.0.get_item(&format!("stellings.{key}")).ok().flatten()
+    }
+
+    fn save(&mut self, key: &str, value: &str) {
+        if let Err(e) = self.0.set_item(&format!("stellings.{key}"), value) {
+            log(&format!("save {key}: {}", js_err(e)));
+        }
+    }
 }
 
 #[wasm_bindgen(start)]
@@ -162,6 +179,11 @@ async fn run() -> Result<(), String> {
         Ok(n) => log(&format!("loaded {n} levels")),
         Err(e) => log(&format!("levels not loaded, using the built-in level: {e}")),
     }
+    // localStorage can be missing or blocked (private modes, storage settings): progress then lives in memory
+    match window.local_storage() {
+        Ok(Some(s)) => game.set_storage(Box::new(LocalStorage(s))),
+        _ => log("no localStorage, progress is not saved"),
+    }
 
     let navigator = window.navigator();
     let can_vibrate = js_sys::Reflect::has(&navigator, &"vibrate".into()).unwrap_or(false);
@@ -177,6 +199,7 @@ async fn run() -> Result<(), String> {
         can_vibrate,
         audio: std::sync::Arc::new(std::sync::Mutex::new(game::sound::Audio::new(48_000))),
         output: None,
+        mixer: None,
         touched: false,
     }));
     install_events(&app)?;
@@ -228,7 +251,11 @@ fn canvas_size(canvas: &HtmlCanvasElement, dpr: f64) -> (u32, u32) {
 impl App {
     fn apply_size(&mut self) {
         let dpr = self.window.device_pixel_ratio();
-        if !self.size_dirty && dpr == self.dpr {
+        // iOS Safari can rotate or collapse its toolbars without a resize event the
+        // observer catches in time, so compare the real canvas size every frame.
+        let (w, h) = canvas_size(&self.canvas, dpr);
+        let stale = self.canvas.width() != w || self.canvas.height() != h;
+        if !self.size_dirty && !stale && dpr == self.dpr {
             return;
         }
         self.size_dirty = false;
@@ -274,8 +301,12 @@ impl App {
         let dt = self.last_ts.map_or(0.0, |l| (ts - l) / 1000.0);
         self.last_ts = Some(ts);
         self.game.frame(dt);
-        if let Ok(mut a) = self.audio.lock() {
-            game::sound::sync_mute(&mut a, self.game.muted());
+        let mixer = self.game.mixer();
+        if self.mixer != Some(mixer)
+            && let Ok(mut a) = self.audio.lock()
+        {
+            a.set_mixer_settings(mixer);
+            self.mixer = Some(mixer);
         }
         for f in self.game.drain_feedback() {
             match f {
@@ -352,6 +383,7 @@ fn key_for(code: &str) -> Option<Key> {
         "KeyR" => Key::Restart,
         "KeyN" => Key::Nuke,
         "KeyM" => Key::Mute,
+        "Escape" => Key::Menu,
         "Enter" | "NumpadEnter" | "PageDown" => Key::NextLevel,
         "PageUp" => Key::PrevLevel,
         "Digit1" => Key::Job(0),
