@@ -19,11 +19,13 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return config
     }
 
-    /// AUDIO: ambient mixes with other apps' audio and obeys the silent switch.
-    /// The audio crate output starts after this, from Rust (see shells/ios/src/lib.rs).
+    /// Playback keeps game audio on with the silent switch set, like the web build.
+    /// mixWithOthers leaves other apps' music running. The Rust audio crate opens the output.
     private func configureAudioSession() {
         do {
-            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
         } catch {
             NSLog("Stellings: audio session not configured: \(error)")
         }

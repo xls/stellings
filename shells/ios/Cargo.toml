@@ -9,4 +9,5 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 game.workspace = true
+audio = { workspace = true, features = ["device"] }
 pollster.workspace = true

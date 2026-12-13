@@ -42,12 +42,10 @@ final class FeedbackRouter {
         case UInt32(STELLINGS_FEEDBACK_HAPTIC):
             haptic(value)
         case UInt32(STELLINGS_FEEDBACK_SOUND):
-            // AUDIO: sound cue `value` (STELLINGS_SOUND_*). The planned route is the Rust audio
-            // crate inside stellings_frame (see the AUDIO marker in shells/ios/src/lib.rs), which then
-            // stops sending sound codes here. AVAudioSession is set to .ambient in AppDelegate.
+            // Played in Rust inside stellings_frame.
             break
         case UInt32(STELLINGS_FEEDBACK_MUSIC):
-            // AUDIO: route music `value` (STELLINGS_MUSIC_*) to the audio crate here.
+            // Played in Rust inside stellings_frame.
             break
         default:
             break

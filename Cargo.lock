@@ -818,6 +818,7 @@ dependencies = [
 name = "ios"
 version = "0.1.0"
 dependencies = [
+ "audio",
  "game",
  "pollster",
 ]

@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::ffi::{CStr, c_char, c_void};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use game::{Cue, Feedback, Game, Haptic, Key, TouchPhase, Tune};
 
@@ -19,6 +20,12 @@ pub struct Handle {
     /// Feedback drained from the game and not yet polled by the host.
     pending: VecDeque<u32>,
     size: (u32, u32),
+    /// SID engine shared with the CoreAudio output thread.
+    audio: Arc<Mutex<game::sound::Audio>>,
+    /// Keeps the output stream open. None when no audio device is available.
+    output: Option<audio::OutputHandle>,
+    /// Mixer settings last applied to the audio engine.
+    mixer: Option<game::MixerSettings>,
 }
 
 // ---- feedback codes (mirror include/stellings.h) ----
@@ -207,7 +214,17 @@ pub unsafe extern "C" fn stellings_create(
         Ok::<Game, String>(game)
     }));
     match result {
-        Ok(Ok(game)) => Box::into_raw(Box::new(Handle { game, suspended: false, pending: VecDeque::new(), size: (width, height) })),
+        Ok(Ok(game)) => {
+            let audio = Arc::new(Mutex::new(game::sound::Audio::new(48_000)));
+            let output = match audio::start_output(audio.clone()) {
+                Ok(o) => Some(o),
+                Err(e) => {
+                    eprintln!("audio unavailable: {e}");
+                    None
+                }
+            };
+            Box::into_raw(Box::new(Handle { game, suspended: false, pending: VecDeque::new(), size: (width, height), audio, output, mixer: None }))
+        }
         Ok(Err(e)) => {
             eprintln!("startup failed: {e}");
             std::ptr::null_mut()
@@ -268,11 +285,19 @@ pub extern "C" fn stellings_frame(game: *mut Handle, dt: f64) {
             return;
         }
         h.game.frame(dt);
-        // AUDIO: when crates/audio is wired in (feature "device", cpal on CoreAudio), play
-        // Feedback::Sound and Feedback::Music here in Rust and queue only haptics for the host.
-        // Also pause and resume its OutputHandle in stellings_pause and stellings_resume.
-        // Until then every code goes to the host, which ignores sound and music.
-        h.pending.extend(h.game.drain_feedback().into_iter().map(feedback_code));
+        // Sound and music play here in Rust. Every code still goes to the host, which uses only haptics.
+        let feedback = h.game.drain_feedback();
+        if let Ok(mut a) = h.audio.lock() {
+            let mixer = h.game.mixer();
+            if h.mixer != Some(mixer) {
+                a.set_mixer_settings(mixer);
+                h.mixer = Some(mixer);
+            }
+            for &f in &feedback {
+                game::sound::play(&mut a, f);
+            }
+        }
+        h.pending.extend(feedback.into_iter().map(feedback_code));
     })
 }
 
@@ -343,13 +368,23 @@ pub extern "C" fn stellings_key(game: *mut Handle, key: i32) {
 /// App lifecycle: the app resigns active or enters the background. Stops all frames and GPU work.
 #[unsafe(no_mangle)]
 pub extern "C" fn stellings_pause(game: *mut Handle) {
-    with(game, |h| h.suspended = true)
+    with(game, |h| {
+        h.suspended = true;
+        if let Some(o) = &h.output {
+            let _ = o.pause();
+        }
+    })
 }
 
 /// App lifecycle: the app is active again. The host must pass a small `dt` to the next frame.
 #[unsafe(no_mangle)]
 pub extern "C" fn stellings_resume(game: *mut Handle) {
-    with(game, |h| h.suspended = false)
+    with(game, |h| {
+        h.suspended = false;
+        if let Some(o) = &h.output {
+            let _ = o.resume();
+        }
+    })
 }
 
 #[cfg(test)]
