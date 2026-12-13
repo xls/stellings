@@ -28,8 +28,7 @@ pub fn asset_roots() -> Vec<PathBuf> {
     roots
 }
 
-/// Folder for settings and saves. Created on first use by the caller.
-#[allow(dead_code)]
+/// Folder for settings and saves. Created on the first save.
 pub fn data_dir() -> Option<PathBuf> {
     os::data_dir()
 }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use game::render::wgpu;
-use game::{Button, Game, Key};
+use game::{Button, FileStorage, Game, Key, MixerSettings};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -19,6 +19,8 @@ struct App {
     game: Option<Game>,
     last: Option<Instant>,
     audio: Arc<std::sync::Mutex<game::sound::Audio>>,
+    /// Mixer settings last applied to the audio engine.
+    mixer: Option<MixerSettings>,
     /// Keeps the audio device open. None when no device is available.
     _output: Option<audio::OutputHandle>,
 }
@@ -28,9 +30,13 @@ impl ApplicationHandler for App {
         if self.window.is_some() {
             return;
         }
-        let attrs = Window::default_attributes()
-            .with_title("Stellings")
-            .with_inner_size(winit::dpi::LogicalSize::new(1280.0, 760.0));
+        // hidden: --size WxH sets the window size in physical pixels, for screenshots
+        let size = arg("--size").and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?))));
+        let attrs = Window::default_attributes().with_title("Stellings");
+        let attrs = match size {
+            Some((w, h)) => attrs.with_inner_size(winit::dpi::PhysicalSize::new(w, h)),
+            None => attrs.with_inner_size(winit::dpi::LogicalSize::new(1280.0, 760.0)),
+        };
         let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
         let size = window.inner_size();
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
@@ -48,8 +54,24 @@ impl ApplicationHandler for App {
                     Ok(n) => println!("loaded {n} levels"),
                     Err(e) => eprintln!("levels not loaded, using the built-in level: {e}"),
                 }
-                if let Some(i) = std::env::args().skip_while(|a| a != "--level").nth(1).and_then(|n| n.parse::<usize>().ok()) {
-                    g.select_level(i.saturating_sub(1));
+                // hidden: --data-dir PATH keeps saves somewhere else, for tests
+                match arg("--data-dir").map(PathBuf::from).or_else(platform::data_dir) {
+                    Some(dir) => {
+                        println!("saves in {}", dir.display());
+                        g.set_storage(Box::new(FileStorage::new(dir)));
+                    }
+                    None => eprintln!("no data folder, progress is not saved"),
+                }
+                if let Some(i) = arg("--level").and_then(|n| n.parse::<usize>().ok()) {
+                    g.play_level(i.saturating_sub(1));
+                }
+                // hidden: --touch uses the touch screen layout without a touch screen, for screenshots
+                if std::env::args().any(|a| a == "--touch") {
+                    g.set_touch_ui(true);
+                }
+                // hidden: --screen NAME opens a screen directly, for screenshots
+                if let Some(name) = arg("--screen") {
+                    g.debug_screen(&name);
                 }
                 self.game = Some(g);
             }
@@ -124,10 +146,7 @@ impl ApplicationHandler for App {
                         reload_sprites(game);
                         None
                     }
-                    PhysicalKey::Code(KeyCode::Escape) => {
-                        event_loop.exit();
-                        None
-                    }
+                    PhysicalKey::Code(KeyCode::Escape) => Some(Key::Menu),
                     _ => None,
                 };
                 if let Some(k) = key {
@@ -139,10 +158,13 @@ impl ApplicationHandler for App {
                 let dt = self.last.map_or(0.0, |l| (now - l).as_secs_f64());
                 self.last = Some(now);
                 game.frame(dt);
-                // audio and haptics are wired in once the audio crate lands
                 let events = game.drain_feedback();
                 if let Ok(mut a) = self.audio.lock() {
-                    game::sound::sync_mute(&mut a, game.muted());
+                    let mixer = game.mixer();
+                    if self.mixer != Some(mixer) {
+                        a.set_mixer_settings(mixer);
+                        self.mixer = Some(mixer);
+                    }
                     for f in events {
                         game::sound::play(&mut a, f);
                     }
@@ -152,6 +174,11 @@ impl ApplicationHandler for App {
             _ => {}
         }
     }
+}
+
+/// Value after a command line flag.
+fn arg(flag: &str) -> Option<String> {
+    std::env::args().skip_while(|a| a != flag).nth(1)
 }
 
 /// Finds an `assets` folder with a `full` atlas folder in or above one of the platform's search roots.
@@ -228,6 +255,6 @@ fn main() {
             None
         }
     };
-    let mut app = App { window: None, game: None, last: None, audio: sound, _output: output };
+    let mut app = App { window: None, game: None, last: None, audio: sound, mixer: None, _output: output };
     event_loop.run_app(&mut app).expect("run");
 }

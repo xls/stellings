@@ -6,7 +6,7 @@ A crowd of small star-haired walkers drops out of a swirling portal and marches 
 
 Your job is to get enough of them home to the golden gate. You cannot steer them. You can only give them jobs: dig a hole, drill a tunnel, build a ramp, plant a spring pad, stand in the way with both arms out, or freeze solid and become part of the level. Every level hands you a few of each, and every one counts.
 
-There are 21 levels, from a gentle first dig to a finale that needs almost every trick in the book. When it all goes wrong, press the bomb: every walker gets a ten-second fuse and pops in a shower of sparks.
+There are dozens of levels in three worlds, from a gentle first dig to a finale that needs almost every trick in the book. When it all goes wrong, press the bomb: every walker gets a ten-second fuse and pops in a shower of sparks.
 
 The music and sound effects come from an emulated SID sound chip, written from scratch, playing original tunes through a small tracker.
 
@@ -37,7 +37,9 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 | Speed 1x / 3x | F | Speed button |
 | Restart | R | Restart button |
 | Bomb (press twice) | N | Bomb button, twice |
-| Next / previous level | Enter or Page Down / Page Up | Tap the result banner |
+| Finish once enough are saved | Enter | Finish level button |
+| Menu (restart, levels, settings) | Esc | Menu button, top right |
+| Mute | M | Settings |
 
 On a phone, the web version goes fullscreen and turns to landscape on your first tap where the browser allows it. On iPhone, use Share, then Add to Home Screen for true fullscreen.
 

@@ -8,9 +8,9 @@ fn peak(a: &mut Audio, secs: f32) -> f32 {
 }
 
 #[test]
-fn level_music_is_audible_after_mute_sync() {
+fn level_music_is_audible_with_default_settings() {
     let mut a = Audio::new(48_000);
-    sound::sync_mute(&mut a, false);
+    a.set_mixer_settings(game::save::Settings::default().mixer());
     sound::play(&mut a, Feedback::Music(Tune::Level(0)));
     assert_eq!(a.current_track(), Some(Track::Level1));
     let p = peak(&mut a, 2.0);

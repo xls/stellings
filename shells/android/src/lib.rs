@@ -139,6 +139,11 @@ impl Shell {
         if let Some(a) = &self.assets {
             a.apply(&mut game);
         }
+        // progress and settings live in the app's internal files folder
+        match self.app.internal_data_path() {
+            Some(dir) => game.set_storage(Box::new(game::FileStorage::new(dir))),
+            None => log::warn!("no internal data path, progress is not saved"),
+        }
         if self.level_index < game.level_count() {
             game.select_level(self.level_index);
         }

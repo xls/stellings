@@ -307,6 +307,21 @@ pub extern "C" fn stellings_touch(game: *mut Handle, id: u64, phase: i32, x: f32
     with(game, |h| h.game.touch(id, phase, x, y))
 }
 
+/// Folder for saved progress and settings, a UTF-8 path such as Application Support. The folder is
+/// created on the first save. Call it once after `stellings_create`. Without it, progress lives in memory.
+///
+/// # Safety
+/// `dir` must be null or a valid NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn stellings_set_data_dir(game: *mut Handle, dir: *const c_char) {
+    if dir.is_null() {
+        return;
+    }
+    // SAFETY: checked for null above, the caller guarantees NUL termination.
+    let dir = PathBuf::from(unsafe { CStr::from_ptr(dir) }.to_string_lossy().into_owned());
+    with(game, |h| h.game.set_storage(Box::new(game::FileStorage::new(dir))))
+}
+
 /// Hardware keyboard command (iPad keyboards). See STELLINGS_KEY_* in the header.
 #[unsafe(no_mangle)]
 pub extern "C" fn stellings_key(game: *mut Handle, key: i32) {
@@ -317,6 +332,7 @@ pub extern "C" fn stellings_key(game: *mut Handle, key: i32) {
         3 => Key::Nuke,
         4 => Key::NextLevel,
         5 => Key::PrevLevel,
+        6 => Key::Menu,
         0x10..=0x1f => Key::Job((key - 0x10) as usize),
         _ => return,
     };

@@ -29,6 +29,7 @@ typedef struct StellingsGame StellingsGame;
 #define STELLINGS_KEY_NUKE 3
 #define STELLINGS_KEY_NEXT_LEVEL 4
 #define STELLINGS_KEY_PREV_LEVEL 5
+#define STELLINGS_KEY_MENU 6
 #define STELLINGS_KEY_JOB_0 0x10
 
 /* Feedback codes: kind in bits 8 to 15, value in bits 0 to 7. */
@@ -107,6 +108,10 @@ void stellings_touch(StellingsGame *game, uint64_t id, int32_t phase, float x, f
 
 /* Hardware keyboard command. */
 void stellings_key(StellingsGame *game, int32_t key);
+
+/* Folder for saved progress and settings (UTF-8 path, for example Application Support).
+   Created on the first save. Call once after stellings_create. Without it, progress lives in memory. */
+void stellings_set_data_dir(StellingsGame *game, const char *dir);
 
 /* App lifecycle. Pause stops all frames and GPU work. After resume, pass a small dt to the next frame. */
 void stellings_pause(StellingsGame *game);
