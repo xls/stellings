@@ -43,6 +43,8 @@ struct App {
     document: Document,
     /// Set by the resize observer, applied at the next frame.
     size_dirty: bool,
+    /// Safe area insets last given to the game.
+    insets: [f32; 4],
     dpr: f64,
     last_ts: Option<f64>,
     /// Mouse buttons held, as the `MouseEvent.buttons` bit mask.
@@ -193,6 +195,7 @@ async fn run() -> Result<(), String> {
         window: window.clone(),
         document: document.clone(),
         size_dirty: true,
+        insets: [0.0; 4],
         dpr,
         last_ts: None,
         mouse_buttons: 0,
@@ -254,7 +257,8 @@ impl App {
         // iOS Safari can rotate or collapse its toolbars without a resize event the
         // observer catches in time, so compare the real canvas size every frame.
         let (w, h) = canvas_size(&self.canvas, dpr);
-        let stale = self.canvas.width() != w || self.canvas.height() != h;
+        let insets = self.safe_area();
+        let stale = self.canvas.width() != w || self.canvas.height() != h || insets != self.insets;
         if !self.size_dirty && !stale && dpr == self.dpr {
             return;
         }
@@ -266,7 +270,9 @@ impl App {
             self.canvas.set_height(h);
         }
         self.game.set_ui_scale(dpr as f32);
-        let [l, t, r, b] = self.safe_area();
+        let insets = self.safe_area();
+        self.insets = insets;
+        let [l, t, r, b] = insets;
         self.game.set_safe_area(l, t, r, b);
         self.game.resize(w, h);
     }
@@ -288,12 +294,17 @@ impl App {
         if r.width() > 0.0 { self.canvas.width() as f32 / r.width() as f32 } else { self.dpr as f32 }
     }
 
-    /// Event client coordinates to canvas physical pixels.
-    fn to_px(&self, cx: i32, cy: i32) -> (f32, f32) {
+    /// Event position in canvas physical pixels.
+    /// The canvas size is brought up to date first, so a rotation never leaves taps
+    /// mapped against the old layout. The position comes from offsetX/offsetY, which
+    /// are relative to the canvas itself: after a rotation iOS Safari can report
+    /// clientY and getBoundingClientRect against different viewports.
+    fn event_px(&mut self, e: &web_sys::MouseEvent) -> (f32, f32) {
+        self.apply_size();
         let r = self.canvas.get_bounding_client_rect();
         let sx = if r.width() > 0.0 { self.canvas.width() as f64 / r.width() } else { 1.0 };
         let sy = if r.height() > 0.0 { self.canvas.height() as f64 / r.height() } else { 1.0 };
-        (((cx as f64 - r.left()) * sx) as f32, ((cy as f64 - r.top()) * sy) as f32)
+        ((e.offset_x() as f64 * sx) as f32, (e.offset_y() as f64 * sy) as f32)
     }
 
     fn frame(&mut self, ts: f64) {
@@ -440,7 +451,7 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
         s.unlock_audio();
         let _ = s.canvas.set_pointer_capture(e.pointer_id());
         let _ = s.canvas.focus();
-        let (x, y) = s.to_px(e.client_x(), e.client_y());
+        let (x, y) = s.event_px(&e);
         if e.pointer_type() == "mouse" {
             s.mouse_buttons |= button_bit(e.button());
             s.game.pointer_moved(x, y);
@@ -454,7 +465,7 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
     let a = app.clone();
     listen(canvas_t, "pointermove", Some(false), move |e: PointerEvent| {
         let mut s = a.borrow_mut();
-        let (x, y) = s.to_px(e.client_x(), e.client_y());
+        let (x, y) = s.event_px(&e);
         if e.pointer_type() == "mouse" {
             s.game.pointer_moved(x, y);
             // A second mouse button pressed or released while another is held arrives as a move.
@@ -482,7 +493,7 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
             if !cancel {
                 s.unlock_audio();
             }
-            let (x, y) = s.to_px(e.client_x(), e.client_y());
+            let (x, y) = s.event_px(&e);
             if e.pointer_type() == "mouse" {
                 let held = s.mouse_buttons;
                 s.mouse_buttons = if cancel { 0 } else { e.buttons() };
@@ -506,7 +517,7 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
     listen(canvas_t, "wheel", Some(false), move |e: WheelEvent| {
         e.prevent_default();
         let mut s = a.borrow_mut();
-        let (x, y) = s.to_px(e.client_x(), e.client_y());
+        let (x, y) = s.event_px(&e);
         let dy = e.delta_y();
         let steps = match e.delta_mode() {
             WheelEvent::DOM_DELTA_LINE => -dy / 3.0,
