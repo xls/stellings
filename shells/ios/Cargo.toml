@@ -1,0 +1,12 @@
+[package]
+name = "ios"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "stellings_ios"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+game.workspace = true
+pollster.workspace = true

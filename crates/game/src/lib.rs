@@ -5,6 +5,7 @@ use render::{Camera, Quad, Renderer, Space};
 use sim::{Job, Level, Outcome, State, Walker, World, walker};
 
 pub mod feedback;
+pub mod sound;
 pub mod sprites;
 pub mod text;
 

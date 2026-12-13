@@ -1,0 +1,19 @@
+[package]
+name = "android"
+version.workspace = true
+edition.workspace = true
+description = "Android shell: GameActivity host for the Stellings game"
+
+[lib]
+name = "stellings_android"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[target.'cfg(target_os = "android")'.dependencies]
+game.workspace = true
+pollster.workspace = true
+log.workspace = true
+android-activity = { version = "0.6.1", features = ["native-activity"] }
+jni = "0.22.4"
+ndk = { version = "0.9", features = ["rwh_06"] }
+android_logger = "0.15"

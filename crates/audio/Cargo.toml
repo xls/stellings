@@ -1,0 +1,23 @@
+[package]
+name = "audio"
+version.workspace = true
+edition.workspace = true
+description = "SID-chip emulator, tracker player, music and sound effects"
+
+[features]
+default = []
+# Audio output through cpal on every platform (WebAudio on wasm32).
+device = ["dep:cpal"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal = { version = "0.18", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+cpal = { version = "0.18", optional = true, features = ["wasm-bindgen"] }
+
+[[example]]
+name = "play"
+required-features = ["device"]

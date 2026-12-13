@@ -14,11 +14,13 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
-#[derive(Default)]
 struct App {
     window: Option<Arc<Window>>,
     game: Option<Game>,
     last: Option<Instant>,
+    audio: Arc<std::sync::Mutex<game::sound::Audio>>,
+    /// Keeps the audio device open. None when no device is available.
+    _output: Option<audio::OutputHandle>,
 }
 
 impl ApplicationHandler for App {
@@ -137,7 +139,12 @@ impl ApplicationHandler for App {
                 self.last = Some(now);
                 game.frame(dt);
                 // audio and haptics are wired in once the audio crate lands
-                let _ = game.drain_feedback();
+                let events = game.drain_feedback();
+                if let Ok(mut a) = self.audio.lock() {
+                    for f in events {
+                        game::sound::play(&mut a, f);
+                    }
+                }
                 window.request_redraw();
             }
             _ => {}
@@ -208,6 +215,17 @@ fn reload_sprites(game: &mut Game) {
 fn main() {
     let event_loop = EventLoop::new().expect("event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = App::default();
+    let sound = Arc::new(std::sync::Mutex::new(game::sound::Audio::new(48_000)));
+    let output = match audio::start_output(sound.clone()) {
+        Ok(o) => {
+            println!("audio: {} Hz, {} channels", o.sample_rate(), o.channels());
+            Some(o)
+        }
+        Err(e) => {
+            eprintln!("audio unavailable: {e}");
+            None
+        }
+    };
+    let mut app = App { window: None, game: None, last: None, audio: sound, _output: output };
     event_loop.run_app(&mut app).expect("run");
 }

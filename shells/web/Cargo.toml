@@ -9,6 +9,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 game.workspace = true
+audio = { workspace = true, features = ["device"] }
 # "webgl" adds a WebGL2 fallback for browsers without WebGPU. WebGPU stays the first choice.
 wgpu = { workspace = true, features = ["webgl"] }
 wasm-bindgen = "=0.2.130"

@@ -487,6 +487,7 @@ checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
 name = "desktop"
 version = "0.1.0"
 dependencies = [
+ "audio",
  "game",
  "pollster",
  "winit",
@@ -676,6 +677,7 @@ dependencies = [
 name = "game"
 version = "0.1.0"
 dependencies = [
+ "audio",
  "fontdue",
  "png",
  "render",
@@ -2399,6 +2401,7 @@ dependencies = [
 name = "web"
 version = "0.1.0"
 dependencies = [
+ "audio",
  "console_error_panic_hook",
  "game",
  "js-sys",

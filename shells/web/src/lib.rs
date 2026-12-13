@@ -50,6 +50,9 @@ struct App {
     can_vibrate: bool,
     /// Vibrate only after a touch, so desktop browsers do not log blocked calls.
     touched: bool,
+    /// SID audio engine. Feedback goes here from the start; the device opens on the first gesture.
+    audio: std::sync::Arc<std::sync::Mutex<game::sound::Audio>>,
+    output: Option<audio::OutputHandle>,
 }
 
 #[wasm_bindgen(start)]
@@ -168,6 +171,8 @@ async fn run() -> Result<(), String> {
         last_ts: None,
         mouse_buttons: 0,
         can_vibrate,
+        audio: std::sync::Arc::new(std::sync::Mutex::new(game::sound::Audio::new(48_000))),
+        output: None,
         touched: false,
     }));
     install_events(&app)?;
@@ -268,8 +273,31 @@ impl App {
         for f in self.game.drain_feedback() {
             match f {
                 Feedback::Haptic(h) => self.vibrate(h),
-                Feedback::Sound(_) | Feedback::Music(_) => route_audio(f),
+                Feedback::Sound(_) | Feedback::Music(_) => self.route_audio(f),
             }
+        }
+    }
+
+    /// Every sound cue and music change goes to the SID engine.
+    fn route_audio(&self, f: Feedback) {
+        if let Ok(mut a) = self.audio.lock() {
+            game::sound::play(&mut a, f);
+        }
+    }
+
+    /// Browsers allow audio only from a user gesture: open or resume the device here.
+    fn unlock_audio(&mut self) {
+        match &self.output {
+            Some(o) => {
+                let _ = o.resume();
+            }
+            None => match audio::start_output(self.audio.clone()) {
+                Ok(o) => {
+                    log(&format!("audio: {} Hz", o.sample_rate()));
+                    self.output = Some(o);
+                }
+                Err(e) => log(&format!("audio unavailable: {e}")),
+            },
         }
     }
 
@@ -291,9 +319,6 @@ impl App {
     }
 }
 
-/// AUDIO ROUTING POINT: every sound cue and music change arrives here.
-/// The web build plays no audio yet. Route `Feedback::Sound` and `Feedback::Music` to the audio crate or Web Audio here.
-fn route_audio(_f: Feedback) {}
 
 // ---- events ----
 
@@ -361,6 +386,7 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
     listen(canvas_t, "pointerdown", Some(false), move |e: PointerEvent| {
         e.prevent_default();
         let mut s = a.borrow_mut();
+        s.unlock_audio();
         let _ = s.canvas.set_pointer_capture(e.pointer_id());
         let _ = s.canvas.focus();
         let (x, y) = s.to_px(e.client_x(), e.client_y());
@@ -443,7 +469,9 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
         let Some(k) = key_for(&e.code()) else { return };
         e.prevent_default();
         if !e.repeat() {
-            a.borrow_mut().game.key(k);
+            let mut s = a.borrow_mut();
+            s.unlock_audio();
+            s.game.key(k);
         }
     })?;
 
