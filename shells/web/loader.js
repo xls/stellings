@@ -80,6 +80,37 @@ if (canFullscreen && !standalone) {
   });
 }
 
+// ---- visible area ----
+
+// iOS Safari in landscape shifts the visible area by the address bar while a
+// position: fixed canvas stays on the layout viewport, so taps land an address-bar
+// height away from what is drawn. Pin the canvas to the visual viewport instead.
+const canvasEl = document.getElementById("game");
+const vv = window.visualViewport;
+
+function pinCanvas() {
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  if (!vv) return;
+  const st = canvasEl.style;
+  st.left = vv.offsetLeft + "px";
+  st.top = vv.offsetTop + "px";
+  st.width = vv.width + "px";
+  st.height = vv.height + "px";
+}
+
+if (vv) {
+  vv.addEventListener("resize", pinCanvas);
+  vv.addEventListener("scroll", pinCanvas);
+}
+window.addEventListener("resize", pinCanvas);
+window.addEventListener("orientationchange", () => {
+  pinCanvas();
+  // iOS settles the toolbars after the rotation animation
+  setTimeout(pinCanvas, 300);
+  setTimeout(pinCanvas, 1000);
+});
+pinCanvas();
+
 // ---- rotate hint ----
 
 const rotate = document.getElementById("rotate");

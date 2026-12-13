@@ -1,7 +1,7 @@
 //! Platform-neutral game layer. Shells feed it a wgpu surface, input events and frame ticks,
 //! and drain feedback events (sound, music, haptics) each frame.
 
-use render::{Quad, Renderer};
+use render::{Quad, Renderer, Space};
 use sim::{Job, Level, Outcome, State, Walker, World, walker};
 
 mod camera;
@@ -116,6 +116,8 @@ pub struct Game {
     /// Seconds since start, real time.
     time: f64,
     pointer: (f32, f32),
+    /// Draws a crosshair at `pointer`, for checking input mapping on a device.
+    debug_pointer: bool,
     pointer_is_touch: bool,
     /// Latched on the first touch: touch layout and fit-to-height zoom.
     touch_ui: bool,
@@ -208,6 +210,7 @@ impl Game {
             acc: 0.0,
             time: 0.0,
             pointer: (-1.0, -1.0),
+            debug_pointer: false,
             pointer_is_touch: false,
             touch_ui: false,
             tap_highlight_until: 0.0,
@@ -394,6 +397,11 @@ impl Game {
     }
 
     /// New surface size, also on rotation and fold changes. The view keeps its world center.
+    /// Draws a crosshair where the game sees the pointer or the last touch.
+    pub fn set_debug_pointer(&mut self, on: bool) {
+        self.debug_pointer = on;
+    }
+
     pub fn resize(&mut self, width: u32, height: u32) {
         self.renderer.resize(width, height);
     }
@@ -733,6 +741,12 @@ impl Game {
             Some(Overlay::Settings) => self.draw_settings(&mut q),
             Some(Overlay::JobIntro) => self.draw_intro(&mut q),
             None => {}
+        }
+        if self.debug_pointer {
+            let (x, y) = self.pointer;
+            let red = [1.0, 0.2, 0.3, 1.0];
+            q.push(Quad::rounded(Space::Screen, x - 40.0, y - 1.5, 80.0, 3.0, 0.0, red));
+            q.push(Quad::rounded(Space::Screen, x - 1.5, y - 40.0, 3.0, 80.0, 0.0, red));
         }
         self.renderer.set_time(self.time as f32);
         self.renderer.render(cam, &q, [0.03, 0.04, 0.08, 1.0]);

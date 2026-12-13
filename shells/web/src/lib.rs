@@ -45,6 +45,8 @@ struct App {
     size_dirty: bool,
     /// Safe area insets last given to the game.
     insets: [f32; 4],
+    /// `?debug` in the URL: log tap mapping and draw a crosshair where the game sees the pointer.
+    debug_taps: bool,
     dpr: f64,
     last_ts: Option<f64>,
     /// Mouse buttons held, as the `MouseEvent.buttons` bit mask.
@@ -140,6 +142,7 @@ async fn run() -> Result<(), String> {
     canvas.set_width(w);
     canvas.set_height(h);
 
+    let debug_taps = window.location().search().unwrap_or_default().contains("debug");
     let force_gl = window.location().search().unwrap_or_default().contains("webgl");
     let webgpu = !force_gl && wgpu::util::is_browser_webgpu_supported().await;
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
@@ -189,6 +192,7 @@ async fn run() -> Result<(), String> {
 
     let navigator = window.navigator();
     let can_vibrate = js_sys::Reflect::has(&navigator, &"vibrate".into()).unwrap_or(false);
+    game.set_debug_pointer(debug_taps);
     let app = Rc::new(RefCell::new(App {
         game,
         canvas: canvas.clone(),
@@ -196,6 +200,7 @@ async fn run() -> Result<(), String> {
         document: document.clone(),
         size_dirty: true,
         insets: [0.0; 4],
+        debug_taps,
         dpr,
         last_ts: None,
         mouse_buttons: 0,
@@ -296,15 +301,23 @@ impl App {
 
     /// Event position in canvas physical pixels.
     /// The canvas size is brought up to date first, so a rotation never leaves taps
-    /// mapped against the old layout. The position comes from offsetX/offsetY, which
-    /// are relative to the canvas itself: after a rotation iOS Safari can report
-    /// clientY and getBoundingClientRect against different viewports.
+    /// mapped against the old layout. loader.js pins the canvas to the visual viewport,
+    /// so its client rect and the event client position share one coordinate space.
     fn event_px(&mut self, e: &web_sys::MouseEvent) -> (f32, f32) {
         self.apply_size();
         let r = self.canvas.get_bounding_client_rect();
         let sx = if r.width() > 0.0 { self.canvas.width() as f64 / r.width() } else { 1.0 };
         let sy = if r.height() > 0.0 { self.canvas.height() as f64 / r.height() } else { 1.0 };
-        ((e.offset_x() as f64 * sx) as f32, (e.offset_y() as f64 * sy) as f32)
+        let x = ((e.client_x() as f64 - r.left()) * sx) as f32;
+        let y = ((e.client_y() as f64 - r.top()) * sy) as f32;
+        if self.debug_taps {
+            log(&format!(
+                "tap client {},{} rect {:.0},{:.0} {:.0}x{:.0} canvas {}x{} -> {:.0},{:.0}",
+                e.client_x(), e.client_y(), r.left(), r.top(), r.width(), r.height(),
+                self.canvas.width(), self.canvas.height(), x, y
+            ));
+        }
+        (x, y)
     }
 
     fn frame(&mut self, ts: f64) {
