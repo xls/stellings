@@ -88,7 +88,7 @@ xcodegen generate
 open Stellings.xcodeproj
 ```
 
-Pick your device and run. To build and install on a connected iPhone in one step, run `bash shells/ios/install-device.sh`. See `shells/ios/README.md` for details, including how to sign with another team.
+Pick your device and run. To build and install on a connected iPhone in one step, run `bash shells/ios/install-device.sh`. To send a build to TestFlight, run `bash shells/ios/upload-testflight.sh`. See `shells/ios/README.md` for details, including how to sign with another team.
 
 ### Android
 

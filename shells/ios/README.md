@@ -38,6 +38,21 @@ and run `xcodegen generate` again.
 `bash shells/ios/install-device.sh` builds a signed Release app, installs it on the first available
 paired iPhone or iPad, and opens it. Pass a device name or UDID to choose a device.
 
+## TestFlight
+
+`bash shells/ios/upload-testflight.sh` archives a Release build and uploads it to App Store Connect.
+It uses the Apple account that is signed in to Xcode. Xcode creates the distribution certificate and
+profile when they are missing. The app record for `net.rizos.stellings` must exist in App Store Connect.
+
+Each upload gets the date and time as its build number, for example `20261214.1530`.
+Set `BUILD_NUMBER` to choose another. For a new version, change `MARKETING_VERSION` in `project.yml`.
+After an upload, the build shows in App Store Connect under TestFlight when processing is done.
+
+## App icon
+
+The icon is `App/Stellings/Assets.xcassets/AppIcon.appiconset/icon-1024.png` (1024 x 1024, no transparency).
+It is a placeholder made from the game sprites by `tools/make-ios-icon.py`. To change it, replace the PNG.
+
 The pre-build phase runs `build-rust.sh --xcode`. It builds only the slice for the current destination.
 If Xcode does not find `cargo`, make sure that `~/.cargo/bin` exists or set `PATH` in the script phase.
 
@@ -57,4 +72,4 @@ The app passes `Bundle.main.resourcePath` to `stellings_create`.
 ## Release build
 
 Use `bash shells/ios/build-rust.sh` for all slices with the release profile.
-Use `--debug` for the debug profile. Archive in Xcode with Product > Archive.
+Use `--debug` for the debug profile. Archive in Xcode with Product > Archive, or use `upload-testflight.sh`.
