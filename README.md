@@ -29,7 +29,7 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 
 | Action | Mouse and keyboard | Touch |
 |---|---|---|
-| Pick a job | Click a card, or keys 1 to 8 | Tap a card |
+| Pick a job | Click a card, or keys 1, 2, 3... for the cards from left to right | Tap a card |
 | Give the job | Click a walker | Tap a walker |
 | Zoom | Mouse wheel | Pinch |
 | Move the view | Right-drag or arrow keys | Drag with one finger |

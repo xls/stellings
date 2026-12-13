@@ -58,6 +58,7 @@ pub enum Key {
     Pause,
     FastForward,
     Restart,
+    /// Number key n+1: the nth job card, counting only the jobs this level hands out.
     Job(usize),
     /// First press arms, second press within a few seconds fires.
     Nuke,

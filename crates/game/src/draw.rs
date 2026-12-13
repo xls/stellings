@@ -345,7 +345,8 @@ impl Game {
         let b = bold.unwrap_or(f);
         b.draw(q, &n, bx + (bw - b.measure(&n, bs)) * 0.5, by + (bh - bs * 1.2) * 0.5, bs, DARK);
         if !self.touch_ui {
-            f.draw(q, &(i + 1).to_string(), r.x + 7.0 * s, r.y + 4.0 * s, 13.0 * s, MUTED);
+            let slot = crate::hud::stocked_jobs(&self.level.job_stock).iter().position(|&j| j == i).unwrap_or(0);
+            f.draw(q, &(slot + 1).to_string(), r.x + 7.0 * s, r.y + 4.0 * s, 13.0 * s, MUTED);
         }
         let label = job_short(job);
         let ls = if touch { 11.5 * s } else { 14.0 * s };

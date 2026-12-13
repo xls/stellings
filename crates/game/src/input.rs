@@ -59,10 +59,10 @@ impl Game {
                 self.restart();
                 self.emit(Feedback::Sound(Cue::Click));
             }
-            Key::Job(i) => {
-                // only jobs this level hands out have a card
-                if let Some(j) = Job::ALL.get(i).filter(|_| self.level.job_stock[i] > 0) {
-                    self.selected = *j;
+            Key::Job(n) => {
+                // key n picks the nth card: the level's jobs in their usual order
+                if let Some(j) = crate::hud::stocked_jobs(&self.level.job_stock).get(n).map(|&i| Job::ALL[i]) {
+                    self.selected = j;
                     self.emit(Feedback::Sound(Cue::Select));
                     self.emit(Feedback::Haptic(Haptic::Selection));
                 }
@@ -450,7 +450,10 @@ impl Game {
     fn press_control(&mut self, x: f32, y: f32) -> Option<Ctrl> {
         let (c, _) = self.controls().into_iter().find(|(_, r)| r.contains(x, y))?;
         match c {
-            Ctrl::Job(i) => self.play_key(Key::Job(i)),
+            Ctrl::Job(i) => {
+                let slot = crate::hud::stocked_jobs(&self.level.job_stock).iter().position(|&j| j == i).unwrap_or(0);
+                self.play_key(Key::Job(slot))
+            }
             _ if self.ready => self.start_level(),
             Ctrl::Pause => self.play_key(Key::Pause),
             Ctrl::Speed => self.play_key(Key::FastForward),
