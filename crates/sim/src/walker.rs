@@ -40,8 +40,8 @@ pub const SPRING_PLACE_TICKS: u8 = 20;
 pub const SPRING_PLACE_AT: u8 = 14;
 pub const FREEZE_TICKS: u8 = 28;
 /// Crystal block size.
-pub const CRYSTAL_W: i32 = 8;
-pub const CRYSTAL_H: i32 = 10;
+pub const CRYSTAL_W: i32 = 12;
+pub const CRYSTAL_H: i32 = 12;
 /// Horizontal reach of a stopper on each side.
 pub const STOP_REACH: i32 = 4;
 /// Spring launch: horizontal speed and initial upward speed, in quarter pixels per tick.

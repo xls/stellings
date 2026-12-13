@@ -61,8 +61,8 @@ L("Spring Fever", "Spring pads launch walkers high into the air.",
 
 # 8 Cold Feet: freeze into a pit to bridge it
 L("Cold Feet", "A Freezer turns into a crystal block others can walk over.",
-  [R(0, G, 480, 40), R(220, G, 7, 10, "air"), R(216, G + 10, 15, 4, "rock"), R(0, 150, 14, 80, "rock")],
-  (80, 190), exit_at(430, G), 10, 8, {"freeze": 2}, [S("freeze", 223, G + 9, tol=0)])
+  [R(0, G, 480, 40), R(220, G, 6, 10, "air"), R(216, G + 10, 14, 4, "rock"), R(0, 150, 14, 80, "rock")],
+  (80, 190), exit_at(430, G), 10, 8, {"freeze": 2}, [S("freeze", 222, G + 9, tol=3)])
 
 # 9 Cliffhanger: climbers
 L("Cliffhanger", "Climbers scale walls that block everyone else.",

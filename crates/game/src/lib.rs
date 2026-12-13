@@ -562,7 +562,7 @@ impl Game {
             let fuse_secs = w.fuse.map(|f| f.div_ceil(30));
             let now = Seen { state: w.state, x: w.x, y: w.y, fuse_secs };
             let Some(old) = self.seen.get(i).copied() else {
-                out.push(Feedback::Sound(Cue::Spawn));
+                // no spawn sound: a cue every couple of seconds wore on players
                 self.seen.push(now);
                 continue;
             };
