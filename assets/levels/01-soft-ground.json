@@ -1,0 +1,100 @@
+{
+  "name": "Soft Ground",
+  "hint": "A Digger digs straight down through soil.",
+  "group": "Meadow",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    40,
+    130
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 442,
+    "y": 214,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 7,
+  "spawn_interval": 60,
+  "jobs": {
+    "dig": 3
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 405,
+      "cy": 230,
+      "rx": 75,
+      "ry": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 40,
+      "cy": 230,
+      "rx": 80,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 160,
+      "w": 380,
+      "h": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 120,
+      "cy": 172,
+      "rx": 70,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 300,
+      "cy": 172,
+      "rx": 60,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 100,
+      "w": 12,
+      "h": 72,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 100,
+      "w": 12,
+      "h": 72,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "dig",
+      "x": 290,
+      "y": 159,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

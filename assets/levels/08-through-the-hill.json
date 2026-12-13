@@ -1,22 +1,23 @@
 {
-  "name": "Under the Hill",
-  "hint": "Tunnelers drill straight through soil.",
+  "name": "Through the Hill",
+  "hint": "A Tunneler drills straight ahead through any soil it walks up to.",
+  "group": "Meadow",
   "width": 480,
   "height": 270,
   "spawn": [
-    60,
-    190
+    30,
+    170
   ],
   "spawn_dir": 1,
   "exit": {
-    "x": 422,
+    "x": 437,
     "y": 216,
     "w": 16,
     "h": 14
   },
   "walker_count": 10,
-  "quota": 9,
-  "spawn_interval": 40,
+  "quota": 8,
+  "spawn_interval": 50,
   "jobs": {
     "tunnel": 2
   },
@@ -31,17 +32,33 @@
     },
     {
       "kind": "ellipse",
-      "cx": 240,
+      "cx": 345,
       "cy": 230,
-      "rx": 90,
-      "ry": 80,
+      "rx": 70,
+      "ry": 70,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 315,
+      "cy": 175,
+      "rx": 30,
+      "ry": 20,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 90,
+      "cy": 230,
+      "rx": 70,
+      "ry": 5,
       "material": "soil"
     },
     {
       "kind": "rect",
       "x": 0,
       "y": 150,
-      "w": 14,
+      "w": 8,
       "h": 80,
       "material": "rock"
     }
@@ -50,9 +67,9 @@
   "solution": [
     {
       "job": "tunnel",
-      "x": 152,
+      "x": 265,
       "y": 229,
-      "tol": 3,
+      "tol": 2,
       "dir": 1
     }
   ]

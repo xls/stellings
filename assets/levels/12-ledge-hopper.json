@@ -1,0 +1,165 @@
+{
+  "name": "Ledge Hopper",
+  "hint": "A spring can lift the crowd onto the ledge, but mind where the ledge ends.",
+  "group": "Caverns",
+  "width": 720,
+  "height": 360,
+  "spawn": [
+    60,
+    220
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 632,
+    "y": 276,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 12,
+  "quota": 9,
+  "spawn_interval": 50,
+  "jobs": {
+    "spring": 2,
+    "dig": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 720,
+      "h": 360,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 110,
+      "w": 680,
+      "h": 180,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 330,
+      "cy": 120,
+      "rx": 300,
+      "ry": 80,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          250,
+          100
+        ],
+        [
+          280,
+          100
+        ],
+        [
+          262,
+          150
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 290,
+      "w": 680,
+      "h": 70,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 140,
+      "cy": 290,
+      "rx": 110,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 420,
+      "y": 250,
+      "w": 260,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 420,
+      "y": 250,
+      "w": 6,
+      "h": 40,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 550,
+      "cy": 250,
+      "rx": 110,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 500,
+      "y": 268,
+      "w": 170,
+      "h": 22,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 585,
+      "cy": 268,
+      "rx": 85,
+      "ry": 6,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 680,
+      "y": 250,
+      "w": 40,
+      "h": 110,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 680,
+      "y": 330,
+      "w": 40,
+      "h": 30,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 680,
+      "y": 260,
+      "w": 40,
+      "h": 70
+    }
+  ],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 395,
+      "y": 289,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 560,
+      "y": 249,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

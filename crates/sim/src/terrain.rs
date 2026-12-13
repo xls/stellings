@@ -126,7 +126,9 @@ impl Terrain {
         self.mark(Rect::new(cx - rx, cy - ry, 2 * rx + 1, 2 * ry + 1).clip(self.width, self.height).unwrap_or_default());
     }
 
-    /// Fills a closed polygon, sampling pixel centers (even-odd rule).
+    /// Fills a closed polygon, sampling pixel centers (even-odd rule). Integer math only: pixel
+    /// (x, y) is filled when its center (x + 1/2, y + 1/2) lies between a pair of edge crossings,
+    /// edges included.
     pub fn fill_poly(&mut self, pts: &[[i32; 2]], m: Material) {
         if pts.len() < 3 {
             return;
@@ -135,20 +137,28 @@ impl Terrain {
         let x1 = pts.iter().map(|p| p[0]).max().unwrap().min(self.width - 1);
         let y0 = pts.iter().map(|p| p[1]).min().unwrap().max(0);
         let y1 = pts.iter().map(|p| p[1]).max().unwrap().min(self.height - 1);
+        // crossings as fractions num / den (den > 0) of X - 1/2, where X is the crossing x at y + 1/2
+        let mut xs: Vec<(i64, i64)> = Vec::new();
         for y in y0..=y1 {
-            let py = y as f64 + 0.5;
-            let mut xs: Vec<f64> = Vec::new();
+            xs.clear();
             for i in 0..pts.len() {
                 let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
-                let (ay, by) = (a[1] as f64, b[1] as f64);
-                if (ay <= py) != (by <= py) {
-                    xs.push(a[0] as f64 + (py - ay) / (by - ay) * (b[0] - a[0]) as f64);
+                if (a[1] <= y) != (b[1] <= y) {
+                    let (ax, ay, bx, by) = (a[0] as i64, a[1] as i64, b[0] as i64, b[1] as i64);
+                    let d = by - ay;
+                    let mut num = 2 * ax * d + (2 * y as i64 + 1 - 2 * ay) * (bx - ax) - d;
+                    let mut den = 2 * d;
+                    if den < 0 {
+                        num = -num;
+                        den = -den;
+                    }
+                    xs.push((num, den));
                 }
             }
-            xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
-            for pair in xs.chunks_exact(2) {
-                let xa = (pair[0] - 0.5).ceil().max(x0 as f64) as i32;
-                let xb = (pair[1] - 0.5).floor().min(x1 as f64) as i32;
+            xs.sort_by(|p, q| (p.0 * q.1).cmp(&(q.0 * p.1)));
+            for (&(na, da), &(nb, db)) in xs.iter().step_by(2).zip(xs.iter().skip(1).step_by(2)) {
+                let xa = (-((-na).div_euclid(da))).max(x0 as i64) as i32;
+                let xb = nb.div_euclid(db).min(x1 as i64) as i32;
                 for x in xa..=xb {
                     self.cells[(y * self.width + x) as usize] = m as u8;
                 }

@@ -45,6 +45,9 @@ pub struct Step {
     /// Do not fire before this tick.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<u64>,
+    /// The step only works at this exact spot. Level tests skip the tolerance check for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exact: bool,
 }
 
 fn default_tol() -> i32 {
@@ -56,6 +59,9 @@ pub struct Level {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub hint: String,
+    /// Name of the chapter the level belongs to.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub group: String,
     pub width: i32,
     pub height: i32,
     pub spawn: (i32, i32),
@@ -133,6 +139,7 @@ impl Level {
         Level {
             name: "First Steps".into(),
             hint: String::new(),
+            group: String::new(),
             width: 480,
             height: 240,
             spawn: (60, 40),

@@ -1,0 +1,147 @@
+{
+  "name": "Stony Ground",
+  "hint": "Rock will not give way, but soft ground can hide more than one floor.",
+  "group": "Meadow",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    30,
+    70
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 22,
+    "y": 216,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 50,
+  "jobs": {
+    "dig": 3
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 310,
+      "cy": 230,
+      "rx": 110,
+      "ry": 7,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 100,
+      "w": 330,
+      "h": 12,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 250,
+      "y": 100,
+      "w": 36,
+      "h": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 268,
+      "cy": 112,
+      "rx": 18,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 60,
+      "y": 165,
+      "w": 400,
+      "h": 12,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 60,
+      "y": 165,
+      "w": 140,
+      "h": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 130,
+      "cy": 177,
+      "rx": 60,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 50,
+      "w": 12,
+      "h": 62,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 350,
+      "y": 50,
+      "w": 12,
+      "h": 62,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 48,
+      "y": 130,
+      "w": 12,
+      "h": 47,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 460,
+      "y": 130,
+      "w": 12,
+      "h": 47,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 8,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "dig",
+      "x": 268,
+      "y": 99,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 150,
+      "y": 164,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

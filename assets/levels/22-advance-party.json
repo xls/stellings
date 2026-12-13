@@ -1,0 +1,211 @@
+{
+  "name": "Advance Party",
+  "hint": "The crowd will pour out of any tunnel at once, so someone should go ahead first.",
+  "group": "Stardust",
+  "width": 800,
+  "height": 360,
+  "spawn": [
+    60,
+    250
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 732,
+    "y": 286,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 20,
+  "quota": 16,
+  "spawn_interval": 20,
+  "jobs": {
+    "climb": 1,
+    "tunnel": 1,
+    "ramp": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 800,
+      "h": 360,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 60,
+      "w": 760,
+      "h": 240,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 400,
+      "cy": 70,
+      "rx": 380,
+      "ry": 40,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 800,
+      "h": 60,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 115,
+      "cy": 300,
+      "rx": 85,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 585,
+      "cy": 300,
+      "rx": 115,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 230,
+      "w": 60,
+      "h": 70,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 330,
+      "cy": 232,
+      "rx": 30,
+      "ry": 8,
+      "material": "soil"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          300,
+          240
+        ],
+        [
+          290,
+          300
+        ],
+        [
+          300,
+          300
+        ]
+      ],
+      "material": "soil"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          360,
+          240
+        ],
+        [
+          370,
+          300
+        ],
+        [
+          360,
+          300
+        ]
+      ],
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 440,
+      "y": 300,
+      "w": 16,
+      "h": 60,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 440,
+      "y": 340,
+      "w": 16,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          150,
+          60
+        ],
+        [
+          180,
+          60
+        ],
+        [
+          166,
+          120
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          560,
+          60
+        ],
+        [
+          600,
+          60
+        ],
+        [
+          584,
+          140
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 440,
+      "y": 304,
+      "w": 16,
+      "h": 36
+    }
+  ],
+  "solution": [
+    {
+      "job": "climb",
+      "x": 200,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 436,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 282,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

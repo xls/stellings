@@ -1,0 +1,197 @@
+{
+  "name": "Over the Top",
+  "hint": "The crowd has a slow way through, but the stream needs someone who went over the top.",
+  "group": "Caverns",
+  "width": 760,
+  "height": 380,
+  "spawn": [
+    40,
+    220
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 682,
+    "y": 286,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 60,
+  "jobs": {
+    "climb": 1,
+    "glide": 1,
+    "ramp": 1,
+    "dig": 1,
+    "tunnel": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 760,
+      "h": 380,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 60,
+      "w": 720,
+      "h": 300,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 380,
+      "cy": 70,
+      "rx": 360,
+      "ry": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 250,
+      "w": 300,
+      "h": 50,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 65,
+      "cy": 250,
+      "rx": 45,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 160,
+      "w": 8,
+      "h": 90,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 170,
+      "w": 24,
+      "h": 110,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 312,
+      "cy": 170,
+      "rx": 12,
+      "ry": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 280,
+      "w": 24,
+      "h": 20,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 324,
+      "h": 80,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 140,
+      "y": 270,
+      "w": 8,
+      "h": 30,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 324,
+      "y": 300,
+      "w": 436,
+      "h": 80,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 460,
+      "cy": 300,
+      "rx": 60,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 580,
+      "y": 300,
+      "w": 12,
+      "h": 80,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 580,
+      "y": 360,
+      "w": 12,
+      "h": 20,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 580,
+      "y": 304,
+      "w": 12,
+      "h": 56
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 150,
+      "y": 249,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "climb",
+      "x": 180,
+      "y": 249,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 262,
+      "y": 249,
+      "tol": 2,
+      "dir": 1,
+      "after": 250
+    },
+    {
+      "job": "tunnel",
+      "x": 262,
+      "y": 299,
+      "tol": 4,
+      "dir": 1,
+      "after": 570
+    },
+    {
+      "job": "ramp",
+      "x": 574,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

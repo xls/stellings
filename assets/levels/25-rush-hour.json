@@ -1,0 +1,249 @@
+{
+  "name": "Rush Hour",
+  "hint": "They come quickly and they do not wait, and neither can you.",
+  "group": "Stardust",
+  "width": 680,
+  "height": 300,
+  "spawn": [
+    40,
+    110
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 42,
+    "y": 196,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 30,
+  "quota": 27,
+  "spawn_interval": 12,
+  "jobs": {
+    "stop": 1,
+    "dig": 1,
+    "tunnel": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 680,
+      "h": 300,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 40,
+      "w": 640,
+      "h": 220,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 340,
+      "cy": 50,
+      "rx": 320,
+      "ry": 30,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 300,
+      "h": 14,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 85,
+      "cy": 150,
+      "rx": 55,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 200,
+      "cy": 164,
+      "rx": 90,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 290,
+      "y": 164,
+      "w": 10,
+      "h": 46,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 210,
+      "w": 300,
+      "h": 90,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 80,
+      "y": 164,
+      "w": 40,
+      "h": 46,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 100,
+      "cy": 170,
+      "rx": 20,
+      "ry": 8,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 150,
+      "w": 360,
+      "h": 150,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 270,
+      "w": 360,
+      "h": 30,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          380,
+          200
+        ],
+        [
+          600,
+          200
+        ],
+        [
+          596,
+          208
+        ],
+        [
+          585,
+          215
+        ],
+        [
+          568,
+          221
+        ],
+        [
+          545,
+          226
+        ],
+        [
+          518,
+          239
+        ],
+        [
+          490,
+          250
+        ],
+        [
+          462,
+          239
+        ],
+        [
+          435,
+          226
+        ],
+        [
+          412,
+          221
+        ],
+        [
+          395,
+          215
+        ],
+        [
+          384,
+          208
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          200,
+          40
+        ],
+        [
+          230,
+          40
+        ],
+        [
+          214,
+          100
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          480,
+          40
+        ],
+        [
+          500,
+          40
+        ],
+        [
+          490,
+          90
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 300,
+      "y": 240,
+      "w": 360,
+      "h": 30
+    }
+  ],
+  "solution": [
+    {
+      "job": "stop",
+      "x": 270,
+      "y": 149,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 200,
+      "y": 149,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 130,
+      "y": 209,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

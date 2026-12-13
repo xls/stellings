@@ -1,0 +1,284 @@
+{
+  "name": "Crystal Depths",
+  "hint": "A long way down through the caves, and every obstacle needs its own answer.",
+  "group": "Caverns",
+  "width": 960,
+  "height": 400,
+  "spawn": [
+    50,
+    90
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 922,
+    "y": 296,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 12,
+  "quota": 10,
+  "spawn_interval": 50,
+  "jobs": {
+    "spring": 2,
+    "freeze": 2,
+    "dig": 2,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 960,
+      "h": 400,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 40,
+      "w": 920,
+      "h": 330,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 480,
+      "cy": 50,
+      "rx": 460,
+      "ry": 40,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 130,
+      "w": 260,
+      "h": 270,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 130,
+      "w": 260,
+      "h": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 85,
+      "cy": 130,
+      "rx": 55,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 60,
+      "w": 8,
+      "h": 70,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 260,
+      "y": 190,
+      "w": 440,
+      "h": 210,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 260,
+      "y": 190,
+      "w": 440,
+      "h": 14,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 450,
+      "y": 190,
+      "w": 6,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 480,
+      "cy": 300,
+      "rx": 170,
+      "ry": 45,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 420,
+      "cy": 330,
+      "rx": 60,
+      "ry": 25,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          330,
+          270
+        ],
+        [
+          360,
+          270
+        ],
+        [
+          346,
+          300
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 370,
+      "y": 154,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 376,
+      "cy": 154,
+      "rx": 6,
+      "ry": 3,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 700,
+      "y": 250,
+      "w": 240,
+      "h": 14,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 700,
+      "y": 310,
+      "w": 240,
+      "h": 90,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 700,
+      "y": 264,
+      "w": 240,
+      "h": 46,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 880,
+      "cy": 310,
+      "rx": 40,
+      "ry": 60,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 870,
+      "cy": 265,
+      "rx": 20,
+      "ry": 20,
+      "material": "soil"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          520,
+          40
+        ],
+        [
+          550,
+          40
+        ],
+        [
+          536,
+          100
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          640,
+          40
+        ],
+        [
+          660,
+          40
+        ],
+        [
+          650,
+          120
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          180,
+          40
+        ],
+        [
+          205,
+          40
+        ],
+        [
+          192,
+          90
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 344,
+      "y": 189,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 453,
+      "y": 201,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 780,
+      "y": 249,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 830,
+      "y": 309,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

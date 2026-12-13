@@ -42,7 +42,7 @@ pub struct World {
     pub lost: u32,
     /// Remaining uses per job, indexed by `Job as usize`.
     pub job_stock: [u32; Job::COUNT],
-    stoppers: Vec<(usize, i32, i32)>,
+    stoppers: Vec<(usize, i32, i32, i32)>,
     /// Set by `nuke`: no more walkers come out.
     pub nuked: bool,
     /// Set by `finish`: the player ended the level after meeting the quota.
@@ -96,7 +96,7 @@ impl World {
 
         self.stoppers.clear();
         self.stoppers.extend(
-            self.walkers.iter().enumerate().filter(|(_, w)| w.state == State::Stopping).map(|(i, w)| (i, w.x, w.y)),
+            self.walkers.iter().enumerate().filter(|(_, w)| w.state == State::Stopping).map(|(i, w)| (i, w.x, w.y, w.dir)),
         );
 
         let exit = self.level.exit;
@@ -115,7 +115,9 @@ impl World {
                     w.fuse = Some(f - 1);
                 }
             }
-            if exit.contains(w.x, w.y) {
+            // only walkers on their feet go home: a walker falling or flying through the gate is not saved,
+            // and a fall too long to survive is not forgiven by the gate
+            if exit.contains(w.x, w.y) && w.state == State::Walking {
                 w.enter_exit();
             } else if self.level.water.iter().any(|r| r.contains(w.x, w.y)) {
                 w.drown();
@@ -133,14 +135,25 @@ impl World {
                     _ => {}
                 }
             }
-            if let Some(Event::PlaceSpring { x, y }) = event {
-                self.springs.push(Spring { x, y, last_launch: None });
+            match event {
+                Some(Event::PlaceSpring { x, y }) => self.springs.push(Spring { x, y, last_launch: None }),
+                Some(Event::Crystal { rect }) => self.lift_out_of_crystal(i, rect),
+                None => {}
             }
         }
         // springs fall away when the ground under them is removed
         let t = &self.terrain;
-        self.springs.retain(|s| t.solid(s.x, s.y + 1));
+        self.springs.retain(|s| walker::grounded(t, s.x, s.y));
         self.tick += 1;
+    }
+
+    /// Lifts every other walker whose feet are inside a new crystal block out of it, in index order.
+    fn lift_out_of_crystal(&mut self, freezer: usize, rect: Rect) {
+        for (j, w) in self.walkers.iter_mut().enumerate() {
+            if j != freezer && !w.is_out_of_play() && rect.contains(w.x, w.y) {
+                w.lift_out_of(&self.terrain, rect);
+            }
+        }
     }
 
     pub fn outcome(&self) -> Outcome {

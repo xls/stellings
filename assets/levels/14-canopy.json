@@ -1,0 +1,210 @@
+{
+  "name": "Canopy",
+  "hint": "The valley has only one way out, and it is not over the hill.",
+  "group": "Caverns",
+  "width": 760,
+  "height": 380,
+  "spawn": [
+    40,
+    90
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 702,
+    "y": 316,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 6,
+  "spawn_interval": 50,
+  "jobs": {
+    "glide": 7,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 760,
+      "h": 380,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 40,
+      "w": 720,
+      "h": 290,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 380,
+      "cy": 60,
+      "rx": 360,
+      "ry": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 120,
+      "w": 300,
+      "h": 260,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 120,
+      "w": 300,
+      "h": 14,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 90,
+      "cy": 120,
+      "rx": 70,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 40,
+      "w": 8,
+      "h": 80,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 330,
+      "w": 460,
+      "h": 50,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 385,
+      "cy": 330,
+      "rx": 85,
+      "ry": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 560,
+      "cy": 330,
+      "rx": 70,
+      "ry": 90,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 540,
+      "cy": 250,
+      "rx": 40,
+      "ry": 30,
+      "material": "soil"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          600,
+          330
+        ],
+        [
+          660,
+          330
+        ],
+        [
+          620,
+          230
+        ]
+      ],
+      "material": "soil"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          450,
+          40
+        ],
+        [
+          480,
+          40
+        ],
+        [
+          466,
+          110
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 230,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 230,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 230,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 230,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 230,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 230,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 230,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 482,
+      "y": 329,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

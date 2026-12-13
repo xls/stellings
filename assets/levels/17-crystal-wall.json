@@ -1,0 +1,133 @@
+{
+  "name": "Crystal Wall",
+  "hint": "A Freezer turns into a block of crystal that nobody can walk through.",
+  "group": "Caverns",
+  "width": 720,
+  "height": 340,
+  "spawn": [
+    200,
+    250
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 42,
+    "y": 286,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 50,
+  "jobs": {
+    "freeze": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 720,
+      "h": 340,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 100,
+      "w": 680,
+      "h": 200,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 300,
+      "cy": 110,
+      "rx": 280,
+      "ry": 60,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 600,
+      "cy": 120,
+      "rx": 100,
+      "ry": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 600,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 95,
+      "cy": 300,
+      "rx": 65,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 350,
+      "cy": 300,
+      "rx": 100,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 600,
+      "y": 200,
+      "w": 100,
+      "h": 140,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 600,
+      "y": 320,
+      "w": 100,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          380,
+          100
+        ],
+        [
+          410,
+          100
+        ],
+        [
+          396,
+          160
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 600,
+      "y": 270,
+      "w": 100,
+      "h": 50
+    }
+  ],
+  "solution": [
+    {
+      "job": "freeze",
+      "x": 570,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

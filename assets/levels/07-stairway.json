@@ -1,0 +1,115 @@
+{
+  "name": "Stairway",
+  "hint": "Two steps up and one floor down, the gate waits inside the hill.",
+  "group": "Meadow",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    30,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 437,
+    "y": 242,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 50,
+  "jobs": {
+    "ramp": 3,
+    "dig": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 300,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 120,
+      "cy": 230,
+      "rx": 80,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 222,
+      "w": 60,
+      "h": 48,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 360,
+      "y": 214,
+      "w": 120,
+      "h": 56,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 390,
+      "y": 234,
+      "w": 80,
+      "h": 22,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 430,
+      "cy": 234,
+      "rx": 40,
+      "ry": 6,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 256,
+      "w": 180,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 8,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 279,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 339,
+      "y": 221,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 410,
+      "y": 213,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

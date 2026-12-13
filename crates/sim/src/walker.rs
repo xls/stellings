@@ -136,12 +136,20 @@ pub enum State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
     PlaceSpring { x: i32, y: i32 },
+    /// A freezer turned into this crystal block. The world lifts other walkers out of it.
+    Crystal { rect: Rect },
+}
+
+/// True when a walker with feet at (x, y) stands on something. A one pixel gap with solid
+/// ground on both sides counts as ground, so walkers step over it.
+pub fn grounded(t: &Terrain, x: i32, y: i32) -> bool {
+    t.solid(x, y + 1) || (t.solid(x - 1, y + 1) && t.solid(x + 1, y + 1))
 }
 
 /// What a walker sees of other walkers during its step.
 pub struct Context<'a> {
-    /// Feet positions of stoppers, with their walker index.
-    pub stoppers: &'a [(usize, i32, i32)],
+    /// Stoppers: walker index, feet x, feet y, facing.
+    pub stoppers: &'a [(usize, i32, i32, i32)],
     pub me: usize,
 }
 
@@ -313,7 +321,7 @@ impl Walker {
             State::OutOfPlanks { timer: 0 } => State::Shrug { timer: SHRUG_TICKS },
             State::OutOfPlanks { timer } => State::OutOfPlanks { timer: timer - 1 },
             State::PlacingSpring { timer } => {
-                if !t.solid(self.x, self.y + 1) {
+                if !grounded(t, self.x, self.y) {
                     State::Falling { dist: 0 }
                 } else if timer == 0 {
                     State::Walking
@@ -326,16 +334,18 @@ impl Walker {
                 }
             }
             State::Stopping => {
-                if t.solid(self.x, self.y + 1) { State::Stopping } else { State::Falling { dist: 0 } }
+                if grounded(t, self.x, self.y) { State::Stopping } else { State::Falling { dist: 0 } }
             }
             State::Freezing { timer: 0 } => {
-                t.fill(Rect::new(self.x - CRYSTAL_W / 2, self.y - CRYSTAL_H + 1, CRYSTAL_W, CRYSTAL_H), Material::Crystal);
+                let rect = self.crystal_rect();
+                t.fill(rect, Material::Crystal);
+                event = Some(Event::Crystal { rect });
                 State::Frozen
             }
             State::Freezing { timer } => State::Freezing { timer: timer - 1 },
             State::Shrug { timer: 0 } => State::Walking,
             State::Shrug { timer } => {
-                if t.solid(self.x, self.y + 1) { State::Shrug { timer: timer - 1 } } else { State::Falling { dist: 0 } }
+                if grounded(t, self.x, self.y) { State::Shrug { timer: timer - 1 } } else { State::Falling { dist: 0 } }
             }
             State::Splat { timer: 0 } => State::Dead,
             State::Splat { timer } => State::Splat { timer: timer - 1 },
@@ -354,13 +364,48 @@ impl Walker {
         event
     }
 
+    /// A stopper turns walkers that walk toward it. A walker on the stopper's own pixel turns
+    /// when it faces the way the stopper faced when it stopped, and walks out otherwise.
     fn blocked_by_stopper(&self, nx: i32, ctx: &Context) -> bool {
-        ctx.stoppers.iter().any(|&(i, sx, sy)| {
-            i != ctx.me
-                && (sx - self.x).signum() == self.dir
-                && (nx - sx).abs() <= STOP_REACH
-                && (sy - self.y).abs() < HEIGHT
+        ctx.stoppers.iter().any(|&(i, sx, sy, sdir)| {
+            if i == ctx.me || (sy - self.y).abs() >= HEIGHT {
+                return false;
+            }
+            match (sx - self.x).signum() {
+                0 => self.dir == sdir,
+                side => side == self.dir && (nx - sx).abs() <= STOP_REACH,
+            }
         })
+    }
+
+    /// The block a freezer becomes.
+    pub fn crystal_rect(&self) -> Rect {
+        Rect::new(self.x - CRYSTAL_W / 2, self.y - CRYSTAL_H + 1, CRYSTAL_W, CRYSTAL_H)
+    }
+
+    /// Moves a walker whose feet are inside a new crystal block `r` onto its top, or out to the
+    /// nearest side when the top has no head room. Walkers on the ground drop their task.
+    pub fn lift_out_of(&mut self, t: &Terrain, r: Rect) {
+        let clear = |x: i32, y: i32| (y - HEIGHT + 1..=y).all(|yy| !t.solid(x, yy));
+        let top = r.y - 1;
+        let (left, right) = (r.x - 1, r.x + r.w);
+        let near_left = self.x - left <= right - self.x;
+        let sides = if near_left { [left, right] } else { [right, left] };
+        let (x, y) = if clear(self.x, top) {
+            (self.x, top)
+        } else if let Some(&sx) = sides.iter().find(|&&sx| clear(sx, self.y)) {
+            (sx, self.y)
+        } else {
+            (self.x, top)
+        };
+        self.x = x;
+        self.y = y;
+        if !matches!(
+            self.state,
+            State::Falling { .. } | State::Gliding | State::Launched { .. } | State::Stopping | State::Splat { .. }
+        ) {
+            self.set(State::Walking);
+        }
     }
 
     fn walk(&mut self, t: &Terrain, ctx: &Context) -> State {
@@ -390,10 +435,10 @@ impl Walker {
 
     /// Follows small drops after a horizontal move.
     fn settle(&mut self, t: &Terrain) -> State {
-        if t.solid(self.x, self.y + 1) {
+        if grounded(t, self.x, self.y) {
             return State::Walking;
         }
-        match (1..=STEP_DOWN).find(|&d| t.solid(self.x, self.y + 1 + d)) {
+        match (1..=STEP_DOWN).find(|&d| grounded(t, self.x, self.y + d)) {
             Some(d) => {
                 self.y += d;
                 State::Walking
@@ -408,7 +453,7 @@ impl Walker {
 
     fn fall(&mut self, t: &Terrain, mut dist: i32) -> State {
         for _ in 0..FALL_SPEED {
-            if t.solid(self.x, self.y + 1) {
+            if grounded(t, self.x, self.y) {
                 return self.land(dist);
             }
             self.y += 1;
@@ -424,7 +469,7 @@ impl Walker {
     }
 
     fn glide(&mut self, t: &Terrain) -> State {
-        if t.solid(self.x, self.y + 1) {
+        if grounded(t, self.x, self.y) {
             return State::Walking;
         }
         // drift forward half a pixel per tick
@@ -462,14 +507,14 @@ impl Walker {
                 }
                 self.y -= 1;
             } else {
-                if t.solid(self.x, self.y + 1) {
+                if grounded(t, self.x, self.y) {
                     return self.land(self.y - peak);
                 }
                 self.y += 1;
             }
         }
         peak = peak.min(self.y);
-        if vy4 > 0 && t.solid(self.x, self.y + 1) {
+        if vy4 > 0 && grounded(t, self.x, self.y) {
             return self.land(self.y - peak);
         }
         if self.y > t.height + HEIGHT {
@@ -497,13 +542,13 @@ impl Walker {
     }
 
     fn dig(&mut self, t: &mut Terrain, timer: u8) -> State {
-        if !t.solid(self.x, self.y + 1) {
+        if !grounded(t, self.x, self.y) {
             return State::Falling { dist: 0 };
         }
         if timer > 0 {
             return State::Digging { timer: timer - 1 };
         }
-        if !t.get(self.x, self.y + 1).diggable() {
+        if !self.ground_below(t).diggable() {
             return State::Shrug { timer: SHRUG_TICKS };
         }
         t.dig_row(self.x - DIG_REACH, self.x + DIG_REACH, self.y + 1);
@@ -514,9 +559,17 @@ impl Walker {
     /// True when the job would do something here: soil under a digger, soil ahead of a tunneler.
     pub fn job_useful(&self, t: &Terrain, job: Job) -> bool {
         match job {
-            Job::Dig => t.get(self.x, self.y + 1).diggable(),
+            Job::Dig => grounded(t, self.x, self.y) && self.ground_below(t).diggable(),
             Job::Tunnel => self.dirt_ahead(t, TUNNEL_LOOKAHEAD),
             _ => true,
+        }
+    }
+
+    /// Material the walker stands on. Over a one pixel gap, the left side.
+    fn ground_below(&self, t: &Terrain) -> Material {
+        match t.get(self.x, self.y + 1) {
+            Material::Air => t.get(self.x - 1, self.y + 1),
+            m => m,
         }
     }
 
@@ -526,7 +579,7 @@ impl Walker {
     }
 
     fn tunnel(&mut self, t: &mut Terrain, timer: u8, ctx: &Context) -> State {
-        if !t.solid(self.x, self.y + 1) {
+        if !grounded(t, self.x, self.y) {
             return State::Falling { dist: 0 };
         }
         if timer > 0 {
@@ -556,7 +609,7 @@ impl Walker {
     }
 
     fn build(&mut self, t: &mut Terrain, timer: u8, planks: u8) -> State {
-        if !t.solid(self.x, self.y + 1) {
+        if !grounded(t, self.x, self.y) {
             return State::Falling { dist: 0 };
         }
         if timer > 0 {

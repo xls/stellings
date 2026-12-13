@@ -1,0 +1,149 @@
+{
+  "name": "Leap of Faith",
+  "hint": "A Glider opens a leaf cape on long falls and drifts gently down.",
+  "group": "Caverns",
+  "width": 640,
+  "height": 360,
+  "spawn": [
+    40,
+    80
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 552,
+    "y": 284,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 6,
+  "spawn_interval": 50,
+  "jobs": {
+    "glide": 7
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 110,
+      "w": 270,
+      "h": 250,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 90,
+      "cy": 110,
+      "rx": 60,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 640,
+      "h": 60,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 490,
+      "cy": 300,
+      "rx": 150,
+      "ry": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 270,
+      "y": 280,
+      "w": 70,
+      "h": 80,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 270,
+      "y": 340,
+      "w": 70,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 40,
+      "w": 8,
+      "h": 70,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 330,
+      "cy": 300,
+      "rx": 12,
+      "ry": 6,
+      "material": "air"
+    }
+  ],
+  "water": [
+    {
+      "x": 270,
+      "y": 290,
+      "w": 70,
+      "h": 50
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 200,
+      "y": 109,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 200,
+      "y": 109,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 200,
+      "y": 109,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 200,
+      "y": 109,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 200,
+      "y": 109,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 200,
+      "y": 109,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "glide",
+      "x": 200,
+      "y": 109,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

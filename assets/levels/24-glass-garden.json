@@ -1,0 +1,261 @@
+{
+  "name": "Glass Garden",
+  "hint": "Crystal can be dug and drilled, but rock cannot.",
+  "group": "Stardust",
+  "width": 840,
+  "height": 360,
+  "spawn": [
+    60,
+    250
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 682,
+    "y": 324,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 18,
+  "quota": 13,
+  "spawn_interval": 30,
+  "jobs": {
+    "freeze": 1,
+    "tunnel": 1,
+    "dig": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 840,
+      "h": 360,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 70,
+      "w": 800,
+      "h": 230,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 420,
+      "cy": 80,
+      "rx": 400,
+      "ry": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 840,
+      "h": 60,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 90,
+      "cy": 300,
+      "rx": 70,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 200,
+      "y": 300,
+      "w": 6,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 360,
+      "cy": 250,
+      "rx": 40,
+      "ry": 60,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          320,
+          300
+        ],
+        [
+          340,
+          200
+        ],
+        [
+          360,
+          300
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          380,
+          300
+        ],
+        [
+          400,
+          210
+        ],
+        [
+          410,
+          300
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 360,
+      "cy": 300,
+      "rx": 50,
+      "ry": 6,
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 420,
+      "y": 300,
+      "w": 420,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 600,
+      "y": 300,
+      "w": 60,
+      "h": 12,
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 560,
+      "y": 312,
+      "w": 160,
+      "h": 26,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 640,
+      "cy": 312,
+      "rx": 80,
+      "ry": 6,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 760,
+      "y": 300,
+      "w": 60,
+      "h": 60,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 760,
+      "y": 340,
+      "w": 60,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          250,
+          70
+        ],
+        [
+          270,
+          70
+        ],
+        [
+          262,
+          130
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          520,
+          70
+        ],
+        [
+          560,
+          70
+        ],
+        [
+          544,
+          150
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          700,
+          70
+        ],
+        [
+          720,
+          70
+        ],
+        [
+          712,
+          110
+        ]
+      ],
+      "material": "crystal"
+    }
+  ],
+  "water": [
+    {
+      "x": 760,
+      "y": 310,
+      "w": 60,
+      "h": 30
+    }
+  ],
+  "solution": [
+    {
+      "job": "freeze",
+      "x": 203,
+      "y": 311,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 310,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 630,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "name": "Meadow's End",
+  "hint": "Every obstacle has its own job, so keep the crowd safe while the work is done.",
+  "group": "Meadow",
+  "width": 640,
+  "height": 320,
+  "spawn": [
+    60,
+    210
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 602,
+    "y": 292,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 14,
+  "quota": 12,
+  "spawn_interval": 50,
+  "jobs": {
+    "tunnel": 2,
+    "ramp": 2,
+    "stop": 2,
+    "dig": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 250,
+      "w": 520,
+      "h": 70,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 70,
+      "cy": 250,
+      "rx": 50,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 290,
+      "cy": 250,
+      "rx": 55,
+      "ry": 75,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 275,
+      "cy": 190,
+      "rx": 30,
+      "ry": 22,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 310,
+      "cy": 205,
+      "rx": 30,
+      "ry": 20,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 440,
+      "y": 250,
+      "w": 16,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 440,
+      "y": 300,
+      "w": 16,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 484,
+      "cy": 250,
+      "rx": 28,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 520,
+      "y": 270,
+      "w": 120,
+      "h": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 580,
+      "cy": 282,
+      "rx": 50,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 520,
+      "y": 282,
+      "w": 120,
+      "h": 38,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 520,
+      "y": 306,
+      "w": 120,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 512,
+      "y": 252,
+      "w": 8,
+      "h": 54,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 160,
+      "w": 8,
+      "h": 90,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 440,
+      "y": 254,
+      "w": 16,
+      "h": 46
+    }
+  ],
+  "solution": [
+    {
+      "job": "tunnel",
+      "x": 228,
+      "y": 249,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 434,
+      "y": 249,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "stop",
+      "x": 390,
+      "y": 249,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "release": true,
+      "x": 390,
+      "y": 249,
+      "tol": 8,
+      "after": 1500
+    },
+    {
+      "job": "dig",
+      "x": 570,
+      "y": 269,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

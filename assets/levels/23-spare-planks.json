@@ -1,0 +1,198 @@
+{
+  "name": "Spare Planks",
+  "hint": "Several jobs could clear the first obstacle, so look at all of them before you spend one.",
+  "group": "Stardust",
+  "width": 800,
+  "height": 330,
+  "spawn": [
+    40,
+    240
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 732,
+    "y": 275,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 20,
+  "quota": 15,
+  "spawn_interval": 25,
+  "jobs": {
+    "ramp": 1,
+    "spring": 1,
+    "tunnel": 1,
+    "stop": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 290,
+      "w": 800,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 90,
+      "cy": 290,
+      "rx": 70,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 180,
+      "y": 280,
+      "w": 30,
+      "h": 10,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 195,
+      "cy": 280,
+      "rx": 15,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 290,
+      "w": 14,
+      "h": 40,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 495,
+      "cy": 290,
+      "rx": 65,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 600,
+      "y": 260,
+      "w": 12,
+      "h": 30,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 606,
+      "cy": 260,
+      "rx": 6,
+      "ry": 3,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 720,
+      "cy": 290,
+      "rx": 80,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 200,
+      "w": 8,
+      "h": 90,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 792,
+      "y": 200,
+      "w": 8,
+      "h": 90,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          240,
+          290
+        ],
+        [
+          300,
+          290
+        ],
+        [
+          270,
+          284
+        ]
+      ],
+      "material": "soil"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          470,
+          298
+        ],
+        [
+          520,
+          330
+        ],
+        [
+          440,
+          330
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 400,
+      "y": 294,
+      "w": 14,
+      "h": 36
+    }
+  ],
+  "solution": [
+    {
+      "job": "tunnel",
+      "x": 170,
+      "y": 289,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 395,
+      "y": 289,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "stop",
+      "x": 360,
+      "y": 289,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "release": true,
+      "x": 360,
+      "y": 289,
+      "tol": 8,
+      "after": 1100
+    },
+    {
+      "job": "spring",
+      "x": 580,
+      "y": 289,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

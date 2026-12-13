@@ -240,3 +240,183 @@ fn useless_jobs_are_refused_and_not_charged() {
     assert!(!world.assign(0, sim::Job::Tunnel), "tunneler on open ground");
     assert_eq!(world.job_stock[sim::Job::Tunnel as usize], 1);
 }
+
+#[test]
+fn new_crystal_lifts_walkers_inside_onto_its_top() {
+    let mut world = flat_world(200);
+    world.walkers.push(walking(103, 99, 1));
+    world.walkers.push(walking(100, 99, 1));
+    world.walkers[1].state = State::Freezing { timer: 0 };
+    world.step();
+    assert_eq!(world.walkers[1].state, State::Frozen);
+    let w = &world.walkers[0];
+    assert_eq!(w.y, 87, "{w:?}");
+    assert_eq!(w.state, State::Walking);
+    assert!(!world.terrain.solid(w.x, w.y), "walker still inside the block: {w:?}");
+}
+
+#[test]
+fn new_crystal_pushes_walkers_out_sideways_under_a_low_ceiling() {
+    let mut world = flat_world(200);
+    world.terrain.fill(Rect::new(80, 78, 40, 6), Material::Rock);
+    world.walkers.push(walking(100, 99, 1));
+    world.walkers.push(walking(103, 99, -1));
+    world.walkers.push(walking(96, 99, 1));
+    world.walkers[0].state = State::Freezing { timer: 0 };
+    world.step();
+    let (a, b) = (&world.walkers[1], &world.walkers[2]);
+    // nearest side: 103 goes right of the block, 96 goes left of it
+    assert!(a.x >= 105 && a.y == 99, "{a:?}");
+    assert!(b.x <= 94 && b.y == 99, "{b:?}");
+    for _ in 0..30 {
+        world.step();
+    }
+    for w in &world.walkers[1..] {
+        assert!(!world.terrain.solid(w.x, w.y), "{w:?}");
+    }
+}
+
+#[test]
+fn walkers_step_over_one_pixel_gaps() {
+    let mut t = flat(200, 100);
+    t.fill(Rect::new(60, 100, 1, 50), Material::Air);
+    let mut w = walking(50, 99, 1);
+    run(&mut w, &mut t, 30);
+    assert_eq!((w.y, w.state), (99, State::Walking), "{w:?}");
+    assert!(w.x > 70);
+}
+
+#[test]
+fn walkers_still_fall_into_two_pixel_gaps() {
+    let mut t = flat(200, 100);
+    t.fill(Rect::new(60, 100, 2, 50), Material::Air);
+    let mut w = walking(50, 99, 1);
+    run(&mut w, &mut t, 30);
+    assert!(w.y > 110, "{w:?}");
+}
+
+#[test]
+fn stopper_on_a_one_pixel_gap_stays() {
+    let mut world = flat_world(200);
+    world.terrain.fill(Rect::new(100, 100, 1, 50), Material::Air);
+    world.walkers.push(walking(100, 99, 1));
+    assert!(world.assign(0, Job::Stop));
+    for _ in 0..20 {
+        world.step();
+    }
+    assert_eq!((world.walkers[0].y, world.walkers[0].state), (99, State::Stopping));
+}
+
+#[test]
+fn walkers_on_the_stoppers_pixel_turn_away_from_its_facing() {
+    let mut world = flat_world(200);
+    world.walkers.push(walking(100, 99, 1));
+    world.walkers.push(walking(100, 99, 1));
+    world.walkers.push(walking(100, 99, -1));
+    assert!(world.assign(0, Job::Stop));
+    for _ in 0..40 {
+        world.step();
+    }
+    let (a, b) = (&world.walkers[1], &world.walkers[2]);
+    assert!(a.dir == -1 && a.x < 100, "same facing as the stopper: turned back {a:?}");
+    assert!(b.dir == -1 && b.x < 100, "facing away: walks out {b:?}");
+    // and the crowd stays on the near side from then on
+    for _ in 0..200 {
+        world.step();
+        assert!(world.walkers[1].x < 100 && world.walkers[2].x < 100);
+    }
+}
+
+#[test]
+fn falling_through_the_exit_does_not_save() {
+    // a tall gate from y 20 down to the floor: a lethal fall through it still kills
+    let mut world = flat_world(200);
+    world.level.exit = Rect::new(90, 20, 20, 80);
+    world.walkers.push(Walker::new(100, 0, 1));
+    world.walkers.push(Walker::new(150, 0, 1));
+    for _ in 0..100 {
+        world.step();
+    }
+    assert_eq!(world.saved, 0);
+    assert!(matches!(world.walkers[0].state, State::Splat { .. } | State::Dead), "{:?}", world.walkers[0]);
+}
+
+#[test]
+fn safe_landing_in_the_exit_saves() {
+    let mut world = flat_world(200);
+    world.level.exit = Rect::new(90, 20, 20, 80);
+    world.walkers.push(Walker::new(100, 60, 1));
+    for _ in 0..60 {
+        world.step();
+    }
+    assert_eq!(world.saved, 1);
+}
+
+#[test]
+fn launched_walker_flying_through_the_exit_is_not_saved_in_the_air() {
+    let mut world = flat_world(300);
+    world.level.exit = Rect::new(120, 40, 10, 30);
+    world.walkers.push(walking(100, 99, 1));
+    world.walkers[0].launch();
+    let mut inside_in_air = false;
+    for _ in 0..80 {
+        world.step();
+        let w = &world.walkers[0];
+        inside_in_air |= world.level.exit.contains(w.x, w.y) && matches!(w.state, State::Launched { .. });
+    }
+    assert!(inside_in_air, "test arc must cross the gate");
+    assert_eq!(world.saved, 0);
+}
+
+/// The old floating point polygon fill, kept as a reference for the integer version.
+fn fill_poly_f64(w: i32, h: i32, pts: &[[i32; 2]]) -> Vec<bool> {
+    let mut out = vec![false; (w * h) as usize];
+    let x0 = pts.iter().map(|p| p[0]).min().unwrap().max(0);
+    let x1 = pts.iter().map(|p| p[0]).max().unwrap().min(w - 1);
+    let y0 = pts.iter().map(|p| p[1]).min().unwrap().max(0);
+    let y1 = pts.iter().map(|p| p[1]).max().unwrap().min(h - 1);
+    for y in y0..=y1 {
+        let py = y as f64 + 0.5;
+        let mut xs: Vec<f64> = Vec::new();
+        for i in 0..pts.len() {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            let (ay, by) = (a[1] as f64, b[1] as f64);
+            if (ay <= py) != (by <= py) {
+                xs.push(a[0] as f64 + (py - ay) / (by - ay) * (b[0] - a[0]) as f64);
+            }
+        }
+        xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        for (a, b) in xs.iter().step_by(2).zip(xs.iter().skip(1).step_by(2)) {
+            let xa = (a - 0.5).ceil().max(x0 as f64) as i32;
+            let xb = (b - 0.5).floor().min(x1 as f64) as i32;
+            for x in xa..=xb {
+                out[(y * w + x) as usize] = true;
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn polygon_fill_is_integer_exact() {
+    let mut t = Terrain::new(120, 100);
+    t.fill_poly(&[[10, 10], [30, 10], [30, 40], [10, 40]], Material::Soil);
+    let mut r = Terrain::new(120, 100);
+    r.fill(Rect::new(10, 10, 20, 30), Material::Soil);
+    assert_eq!(t.cells(), r.cells(), "an axis aligned polygon fills like the same rectangle");
+
+    let polys: [&[[i32; 2]]; 4] = [
+        &[[5, 90], [40, 12], [61, 70], [80, 5], [117, 95], [60, 50]],
+        &[[0, 0], [119, 33], [7, 99]],
+        &[[-20, 50], [50, -10], [140, 60], [60, 120], [55, 60], [30, 75]],
+        &[[20, 20], [100, 20], [100, 80], [80, 80], [80, 40], [40, 40], [40, 80], [20, 80], [21, 51]],
+    ];
+    for pts in polys {
+        let mut t = Terrain::new(120, 100);
+        t.fill_poly(pts, Material::Rock);
+        let reference = fill_poly_f64(120, 100, pts);
+        let got: Vec<bool> = t.cells().iter().map(|&c| c != 0).collect();
+        assert_eq!(got, reference, "{pts:?}");
+        assert!(got.iter().any(|&b| b));
+    }
+}

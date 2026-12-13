@@ -1,0 +1,106 @@
+{
+  "name": "Steady Now",
+  "hint": "Hold the crowd until the bridge is finished, then click the Stopper again to let them go.",
+  "group": "Meadow",
+  "width": 640,
+  "height": 270,
+  "spawn": [
+    30,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 592,
+    "y": 213,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 12,
+  "quota": 11,
+  "spawn_interval": 60,
+  "jobs": {
+    "ramp": 2,
+    "stop": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 400,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 416,
+      "y": 230,
+      "w": 224,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 150,
+      "cy": 230,
+      "rx": 90,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 545,
+      "cy": 230,
+      "rx": 95,
+      "ry": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 262,
+      "w": 16,
+      "h": 8,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 8,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 400,
+      "y": 234,
+      "w": 16,
+      "h": 28
+    }
+  ],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 394,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "stop",
+      "x": 350,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "release": true,
+      "x": 350,
+      "y": 229,
+      "tol": 8,
+      "after": 700
+    }
+  ]
+}

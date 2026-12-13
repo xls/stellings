@@ -1,0 +1,182 @@
+{
+  "name": "Ice Steps",
+  "hint": "Narrow pits swallow walkers whole, but a crystal block fills one to the brim.",
+  "group": "Caverns",
+  "width": 760,
+  "height": 360,
+  "spawn": [
+    60,
+    250
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 682,
+    "y": 332,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 12,
+  "quota": 8,
+  "spawn_interval": 50,
+  "jobs": {
+    "freeze": 4,
+    "dig": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 760,
+      "h": 360,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 100,
+      "w": 720,
+      "h": 200,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 380,
+      "cy": 110,
+      "rx": 360,
+      "ry": 60,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 760,
+      "h": 60,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 100,
+      "cy": 300,
+      "rx": 80,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 220,
+      "y": 300,
+      "w": 6,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 330,
+      "y": 300,
+      "w": 6,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 440,
+      "y": 300,
+      "w": 6,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 520,
+      "y": 322,
+      "w": 200,
+      "h": 24,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 620,
+      "cy": 322,
+      "rx": 100,
+      "ry": 6,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 500,
+      "y": 346,
+      "w": 260,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          280,
+          100
+        ],
+        [
+          310,
+          100
+        ],
+        [
+          296,
+          150
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          560,
+          100
+        ],
+        [
+          590,
+          100
+        ],
+        [
+          576,
+          170
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "freeze",
+      "x": 223,
+      "y": 311,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 333,
+      "y": 311,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 443,
+      "y": 311,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 600,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "name": "Spring Loaded",
+  "hint": "A Spring pad stays where it is put and throws everyone who walks onto it.",
+  "group": "Caverns",
+  "width": 720,
+  "height": 340,
+  "spawn": [
+    70,
+    200
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 642,
+    "y": 254,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 12,
+  "quota": 9,
+  "spawn_interval": 50,
+  "jobs": {
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 720,
+      "h": 340,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 120,
+      "w": 680,
+      "h": 150,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 200,
+      "cy": 130,
+      "rx": 160,
+      "ry": 70,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 520,
+      "cy": 125,
+      "rx": 170,
+      "ry": 80,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          120,
+          120
+        ],
+        [
+          150,
+          120
+        ],
+        [
+          136,
+          168
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          560,
+          100
+        ],
+        [
+          600,
+          100
+        ],
+        [
+          584,
+          160
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 270,
+      "w": 720,
+      "h": 70,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 170,
+      "cy": 270,
+      "rx": 130,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 565,
+      "cy": 270,
+      "rx": 135,
+      "ry": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 234,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 406,
+      "cy": 234,
+      "rx": 6,
+      "ry": 3,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 378,
+      "y": 269,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

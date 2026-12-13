@@ -1,0 +1,319 @@
+{
+  "name": "Shortcut",
+  "hint": "One cape is enough to be waiting at the bottom while the crowd takes the long way.",
+  "group": "Stardust",
+  "width": 900,
+  "height": 400,
+  "spawn": [
+    40,
+    90
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 842,
+    "y": 316,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 20,
+  "quota": 16,
+  "spawn_interval": 25,
+  "jobs": {
+    "glide": 1,
+    "stop": 1,
+    "ramp": 1,
+    "dig": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 120,
+      "w": 400,
+      "h": 280,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 120,
+      "w": 400,
+      "h": 14,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 115,
+      "cy": 120,
+      "rx": 85,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 60,
+      "w": 8,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 30,
+      "y": 134,
+      "w": 360,
+      "h": 46,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 360,
+      "y": 180,
+      "w": 30,
+      "h": 20,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 30,
+      "y": 200,
+      "w": 360,
+      "h": 40,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 30,
+      "y": 240,
+      "w": 30,
+      "h": 20,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 30,
+      "y": 260,
+      "w": 370,
+      "h": 40,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 210,
+      "cy": 134,
+      "rx": 150,
+      "ry": 6,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 200,
+      "cy": 240,
+      "rx": 140,
+      "ry": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 330,
+      "w": 500,
+      "h": 70,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 520,
+      "cy": 330,
+      "rx": 100,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 790,
+      "cy": 330,
+      "rx": 110,
+      "ry": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 640,
+      "y": 330,
+      "w": 14,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 640,
+      "y": 380,
+      "w": 14,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 892,
+      "y": 260,
+      "w": 8,
+      "h": 70,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          500,
+          150
+        ],
+        [
+          700,
+          150
+        ],
+        [
+          697,
+          158
+        ],
+        [
+          687,
+          165
+        ],
+        [
+          671,
+          171
+        ],
+        [
+          650,
+          176
+        ],
+        [
+          626,
+          191
+        ],
+        [
+          600,
+          205
+        ],
+        [
+          574,
+          191
+        ],
+        [
+          550,
+          176
+        ],
+        [
+          529,
+          171
+        ],
+        [
+          513,
+          165
+        ],
+        [
+          503,
+          158
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          740,
+          210
+        ],
+        [
+          860,
+          210
+        ],
+        [
+          858,
+          215
+        ],
+        [
+          852,
+          220
+        ],
+        [
+          842,
+          224
+        ],
+        [
+          830,
+          227
+        ],
+        [
+          816,
+          237
+        ],
+        [
+          800,
+          245
+        ],
+        [
+          784,
+          237
+        ],
+        [
+          770,
+          227
+        ],
+        [
+          758,
+          224
+        ],
+        [
+          748,
+          220
+        ],
+        [
+          742,
+          215
+        ]
+      ],
+      "material": "soil"
+    }
+  ],
+  "water": [
+    {
+      "x": 640,
+      "y": 334,
+      "w": 14,
+      "h": 46
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 340,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "stop",
+      "x": 330,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 634,
+      "y": 329,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 100,
+      "y": 119,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}
