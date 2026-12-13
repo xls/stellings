@@ -32,7 +32,9 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 | Pick a job | Click a card, or keys 1 to 8 | Tap a card |
 | Give the job | Click a walker | Tap a walker |
 | Zoom | Mouse wheel | Pinch |
-| Move the view | Right-drag | Drag with one finger |
+| Move the view | Right-drag or arrow keys | Drag with one finger |
+| Whole level / close view | Double-click empty ground | Double-tap empty ground |
+| Release a stopper | Click it with the Stopper card, or click twice | Tap it with the Stopper card, or tap twice |
 | Pause | Space or P | Pause button |
 | Speed 1x / 3x | F | Speed button |
 | Restart | R | Restart button |
@@ -41,7 +43,7 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 | Menu (restart, levels, settings) | Esc | Menu button, top right |
 | Mute | M | Settings |
 
-On a phone, the web version goes fullscreen and turns to landscape on your first tap where the browser allows it. On iPhone, use Share, then Add to Home Screen for true fullscreen.
+On a phone, the camera starts close and follows the crowd. The web version goes fullscreen and turns to landscape on your first tap where the browser allows it. On iPhone, use Share, then Add to Home Screen for true fullscreen.
 
 ## Build and run
 
