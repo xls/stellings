@@ -2,7 +2,7 @@
   "name": "Plank Road",
   "hint": "A Ramp builder lays twelve planks, each one a step higher than the last.",
   "group": "Meadow",
-  "width": 480,
+  "width": 560,
   "height": 270,
   "spawn": [
     30,
@@ -10,55 +10,71 @@
   ],
   "spawn_dir": 1,
   "exit": {
-    "x": 437,
+    "x": 512,
     "y": 206,
     "w": 16,
     "h": 14
   },
   "walker_count": 10,
-  "quota": 8,
-  "spawn_interval": 50,
+  "quota": 7,
+  "spawn_interval": 60,
   "jobs": {
-    "ramp": 2
+    "ramp": 3
   },
   "shapes": [
     {
       "kind": "rect",
       "x": 0,
       "y": 230,
-      "w": 480,
+      "w": 560,
       "h": 40,
       "material": "soil"
     },
     {
       "kind": "ellipse",
-      "cx": 140,
+      "cx": 110,
       "cy": 230,
-      "rx": 80,
-      "ry": 5,
+      "rx": 70,
+      "ry": 4,
       "material": "soil"
     },
     {
       "kind": "rect",
-      "x": 300,
+      "x": 280,
       "y": 222,
-      "w": 180,
+      "w": 280,
       "h": 48,
       "material": "soil"
     },
     {
       "kind": "ellipse",
-      "cx": 300,
+      "cx": 280,
       "cy": 226,
       "rx": 6,
       "ry": 4,
       "material": "soil"
     },
     {
+      "kind": "rect",
+      "x": 390,
+      "y": 222,
+      "w": 10,
+      "h": 30,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 390,
+      "y": 252,
+      "w": 10,
+      "h": 18,
+      "material": "rock"
+    },
+    {
       "kind": "ellipse",
-      "cx": 405,
+      "cx": 500,
       "cy": 222,
-      "rx": 75,
+      "rx": 60,
       "ry": 4,
       "material": "soil"
     },
@@ -75,8 +91,15 @@
   "solution": [
     {
       "job": "ramp",
-      "x": 279,
+      "x": 259,
       "y": 229,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 382,
+      "y": 221,
       "tol": 2,
       "dir": 1
     }

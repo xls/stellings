@@ -2,7 +2,7 @@
   "name": "Through the Hill",
   "hint": "A Tunneler drills straight ahead through any soil it walks up to.",
   "group": "Meadow",
-  "width": 480,
+  "width": 640,
   "height": 270,
   "spawn": [
     30,
@@ -10,7 +10,7 @@
   ],
   "spawn_dir": 1,
   "exit": {
-    "x": 437,
+    "x": 602,
     "y": 216,
     "w": 16,
     "h": 14
@@ -19,39 +19,55 @@
   "quota": 8,
   "spawn_interval": 50,
   "jobs": {
-    "tunnel": 2
+    "tunnel": 3
   },
   "shapes": [
     {
       "kind": "rect",
       "x": 0,
       "y": 230,
-      "w": 480,
+      "w": 640,
       "h": 40,
       "material": "soil"
     },
     {
       "kind": "ellipse",
-      "cx": 345,
+      "cx": 310,
       "cy": 230,
-      "rx": 70,
+      "rx": 50,
+      "ry": 60,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 292,
+      "cy": 185,
+      "rx": 22,
+      "ry": 16,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 85,
+      "cy": 230,
+      "rx": 65,
+      "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 510,
+      "cy": 230,
+      "rx": 55,
       "ry": 70,
       "material": "soil"
     },
     {
       "kind": "ellipse",
-      "cx": 315,
+      "cx": 530,
       "cy": 175,
-      "rx": 30,
+      "rx": 26,
       "ry": 20,
-      "material": "soil"
-    },
-    {
-      "kind": "ellipse",
-      "cx": 90,
-      "cy": 230,
-      "rx": 70,
-      "ry": 5,
       "material": "soil"
     },
     {
@@ -67,7 +83,14 @@
   "solution": [
     {
       "job": "tunnel",
-      "x": 265,
+      "x": 253,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 449,
       "y": 229,
       "tol": 2,
       "dir": 1

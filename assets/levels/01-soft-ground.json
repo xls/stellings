@@ -96,5 +96,6 @@
       "tol": 2,
       "dir": 1
     }
-  ]
+  ],
+  "tutorial": true
 }

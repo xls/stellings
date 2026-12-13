@@ -19,7 +19,8 @@
   "quota": 8,
   "spawn_interval": 50,
   "jobs": {
-    "freeze": 2
+    "freeze": 2,
+    "tunnel": 2
   },
   "shapes": [
     {
@@ -64,18 +65,26 @@
     },
     {
       "kind": "ellipse",
-      "cx": 95,
-      "cy": 300,
-      "rx": 65,
-      "ry": 4,
-      "material": "soil"
-    },
-    {
-      "kind": "ellipse",
       "cx": 350,
       "cy": 300,
       "rx": 100,
       "ry": 5,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 125,
+      "cy": 300,
+      "rx": 40,
+      "ry": 50,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 110,
+      "cy": 255,
+      "rx": 20,
+      "ry": 14,
       "material": "soil"
     },
     {
@@ -128,6 +137,13 @@
       "y": 299,
       "tol": 2,
       "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 176,
+      "y": 299,
+      "tol": 2,
+      "dir": -1
     }
   ]
 }

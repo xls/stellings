@@ -1,6 +1,6 @@
 {
   "name": "Glass Garden",
-  "hint": "Crystal can be dug and drilled, but rock cannot.",
+  "hint": "Crystal can be dug and drilled, but rock cannot, so save the drill for where it is needed.",
   "group": "Stardust",
   "width": 840,
   "height": 360,
@@ -16,10 +16,10 @@
     "h": 14
   },
   "walker_count": 18,
-  "quota": 13,
+  "quota": 15,
   "spawn_interval": 30,
   "jobs": {
-    "freeze": 1,
+    "spring": 2,
     "tunnel": 1,
     "dig": 1
   },
@@ -54,83 +54,55 @@
       "y": 300,
       "w": 840,
       "h": 60,
-      "material": "soil"
+      "material": "rock"
     },
     {
       "kind": "ellipse",
       "cx": 90,
       "cy": 300,
       "rx": 70,
-      "ry": 4,
-      "material": "soil"
+      "ry": 3,
+      "material": "rock"
     },
     {
       "kind": "rect",
-      "x": 200,
-      "y": 300,
-      "w": 6,
-      "h": 12,
-      "material": "air"
-    },
-    {
-      "kind": "ellipse",
-      "cx": 360,
-      "cy": 250,
-      "rx": 40,
-      "ry": 60,
-      "material": "crystal"
-    },
-    {
-      "kind": "poly",
-      "points": [
-        [
-          320,
-          300
-        ],
-        [
-          340,
-          200
-        ],
-        [
-          360,
-          300
-        ]
-      ],
-      "material": "crystal"
-    },
-    {
-      "kind": "poly",
-      "points": [
-        [
-          380,
-          300
-        ],
-        [
-          400,
-          210
-        ],
-        [
-          410,
-          300
-        ]
-      ],
+      "x": 220,
+      "y": 284,
+      "w": 22,
+      "h": 16,
       "material": "crystal"
     },
     {
       "kind": "ellipse",
-      "cx": 360,
-      "cy": 300,
+      "cx": 231,
+      "cy": 284,
+      "rx": 11,
+      "ry": 4,
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 380,
+      "y": 70,
+      "w": 100,
+      "h": 206,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 430,
+      "cy": 276,
       "rx": 50,
-      "ry": 6,
-      "material": "crystal"
+      "ry": 4,
+      "material": "rock"
     },
     {
       "kind": "rect",
       "x": 420,
-      "y": 300,
-      "w": 420,
-      "h": 60,
-      "material": "rock"
+      "y": 276,
+      "w": 40,
+      "h": 24,
+      "material": "crystal"
     },
     {
       "kind": "rect",
@@ -194,24 +166,6 @@
       "kind": "poly",
       "points": [
         [
-          520,
-          70
-        ],
-        [
-          560,
-          70
-        ],
-        [
-          544,
-          150
-        ]
-      ],
-      "material": "rock"
-    },
-    {
-      "kind": "poly",
-      "points": [
-        [
           700,
           70
         ],
@@ -237,15 +191,15 @@
   ],
   "solution": [
     {
-      "job": "freeze",
-      "x": 203,
-      "y": 311,
+      "job": "spring",
+      "x": 196,
+      "y": 299,
       "tol": 2,
       "dir": 1
     },
     {
       "job": "tunnel",
-      "x": 310,
+      "x": 410,
       "y": 299,
       "tol": 2,
       "dir": 1

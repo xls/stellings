@@ -1,6 +1,6 @@
 {
   "name": "Mine Shaft",
-  "hint": "The way home runs underground.",
+  "hint": "The way home runs underground, under a roof of rock.",
   "group": "Meadow",
   "width": 480,
   "height": 270,
@@ -62,6 +62,22 @@
       "rx": 70,
       "ry": 10,
       "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 126,
+      "w": 180,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 390,
+      "cy": 140,
+      "rx": 90,
+      "ry": 6,
+      "material": "rock"
     },
     {
       "kind": "rect",

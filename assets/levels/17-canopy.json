@@ -1,0 +1,208 @@
+{
+  "name": "Canopy",
+  "hint": "The crowd will come out of the cave all at once, so have the chasm walled off by then.",
+  "group": "Caverns",
+  "width": 800,
+  "height": 400,
+  "spawn": [
+    40,
+    90
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 462,
+    "y": 286,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 14,
+  "quota": 11,
+  "spawn_interval": 15,
+  "jobs": {
+    "glide": 2,
+    "dig": 1,
+    "freeze": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 800,
+      "h": 400,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 40,
+      "w": 760,
+      "h": 260,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 400,
+      "cy": 50,
+      "rx": 380,
+      "ry": 30,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 120,
+      "w": 560,
+      "h": 180,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 115,
+      "cy": 120,
+      "rx": 85,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 160,
+      "w": 560,
+      "h": 140,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 60,
+      "y": 160,
+      "w": 340,
+      "h": 30,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 160,
+      "w": 140,
+      "h": 80,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 440,
+      "y": 250,
+      "w": 120,
+      "h": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 522,
+      "y": 240,
+      "w": 18,
+      "h": 10,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 800,
+      "h": 100,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 740,
+      "y": 300,
+      "w": 60,
+      "h": 100,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 740,
+      "y": 380,
+      "w": 60,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 660,
+      "cy": 300,
+      "rx": 60,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          250,
+          40
+        ],
+        [
+          280,
+          40
+        ],
+        [
+          266,
+          90
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          640,
+          40
+        ],
+        [
+          680,
+          40
+        ],
+        [
+          662,
+          120
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 740,
+      "y": 306,
+      "w": 60,
+      "h": 74
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 100,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 120,
+      "y": 119,
+      "tol": 2,
+      "dir": 1,
+      "after": 105
+    },
+    {
+      "job": "freeze",
+      "x": 720,
+      "y": 299,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

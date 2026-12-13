@@ -1,73 +1,114 @@
 {
   "name": "Leap of Faith",
-  "hint": "A Glider opens a leaf cape on long falls and drifts gently down.",
+  "hint": "A Glider drifts forward as it falls, so it can land where nobody else can.",
   "group": "Caverns",
   "width": 640,
-  "height": 360,
+  "height": 320,
   "spawn": [
     40,
-    80
+    70
   ],
   "spawn_dir": 1,
   "exit": {
-    "x": 552,
-    "y": 284,
+    "x": 592,
+    "y": 196,
     "w": 16,
     "h": 14
   },
   "walker_count": 10,
-  "quota": 6,
-  "spawn_interval": 50,
+  "quota": 8,
+  "spawn_interval": 25,
   "jobs": {
-    "glide": 7
+    "glide": 3,
+    "ramp": 2
   },
   "shapes": [
     {
       "kind": "rect",
       "x": 0,
-      "y": 110,
-      "w": 270,
-      "h": 250,
-      "material": "soil"
-    },
-    {
-      "kind": "ellipse",
-      "cx": 90,
-      "cy": 110,
-      "rx": 60,
-      "ry": 5,
-      "material": "soil"
-    },
-    {
-      "kind": "rect",
-      "x": 0,
-      "y": 300,
+      "y": 100,
       "w": 640,
-      "h": 60,
-      "material": "soil"
-    },
-    {
-      "kind": "ellipse",
-      "cx": 490,
-      "cy": 300,
-      "rx": 150,
-      "ry": 6,
+      "h": 220,
       "material": "soil"
     },
     {
       "kind": "rect",
-      "x": 270,
-      "y": 280,
-      "w": 70,
-      "h": 80,
+      "x": 200,
+      "y": 100,
+      "w": 16,
+      "h": 70,
       "material": "air"
     },
     {
       "kind": "rect",
-      "x": 270,
-      "y": 340,
-      "w": 70,
+      "x": 216,
+      "y": 100,
+      "w": 424,
+      "h": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 216,
+      "y": 150,
+      "w": 284,
       "h": 20,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 160,
+      "w": 180,
+      "h": 10,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 160,
+      "w": 20,
+      "h": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 200,
+      "w": 480,
+      "h": 10,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 500,
+      "y": 100,
+      "w": 140,
+      "h": 110,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 540,
+      "y": 210,
+      "w": 12,
+      "h": 40,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 540,
+      "y": 250,
+      "w": 12,
+      "h": 70,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 270,
+      "w": 640,
+      "h": 50,
       "material": "rock"
     },
     {
@@ -75,73 +116,70 @@
       "x": 0,
       "y": 40,
       "w": 8,
-      "h": 70,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 632,
+      "y": 100,
+      "w": 8,
+      "h": 110,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 216,
+      "y": 160,
+      "w": 4,
+      "h": 10,
       "material": "rock"
     },
     {
       "kind": "ellipse",
-      "cx": 330,
-      "cy": 300,
-      "rx": 12,
-      "ry": 6,
+      "cx": 596,
+      "cy": 210,
+      "rx": 36,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 420,
+      "cy": 150,
+      "rx": 70,
+      "ry": 4,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 260,
+      "cy": 210,
+      "rx": 120,
+      "ry": 4,
       "material": "air"
     }
   ],
   "water": [
     {
-      "x": 270,
-      "y": 290,
-      "w": 70,
-      "h": 50
+      "x": 540,
+      "y": 214,
+      "w": 12,
+      "h": 36
     }
   ],
   "solution": [
     {
       "job": "glide",
-      "x": 200,
-      "y": 109,
+      "x": 150,
+      "y": 99,
       "tol": 2,
       "dir": 1
     },
     {
-      "job": "glide",
-      "x": 200,
-      "y": 109,
-      "tol": 2,
-      "dir": 1
-    },
-    {
-      "job": "glide",
-      "x": 200,
-      "y": 109,
-      "tol": 2,
-      "dir": 1
-    },
-    {
-      "job": "glide",
-      "x": 200,
-      "y": 109,
-      "tol": 2,
-      "dir": 1
-    },
-    {
-      "job": "glide",
-      "x": 200,
-      "y": 109,
-      "tol": 2,
-      "dir": 1
-    },
-    {
-      "job": "glide",
-      "x": 200,
-      "y": 109,
-      "tol": 2,
-      "dir": 1
-    },
-    {
-      "job": "glide",
-      "x": 200,
-      "y": 109,
+      "job": "ramp",
+      "x": 534,
+      "y": 209,
       "tol": 2,
       "dir": 1
     }

@@ -1,0 +1,160 @@
+{
+  "name": "Glass Door",
+  "hint": "A crystal block can hold the crowd back until someone drills it open.",
+  "group": "Caverns",
+  "width": 640,
+  "height": 320,
+  "spawn": [
+    60,
+    220
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 572,
+    "y": 244,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 14,
+  "quota": 12,
+  "spawn_interval": 40,
+  "jobs": {
+    "freeze": 2,
+    "ramp": 1,
+    "tunnel": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 640,
+      "h": 320,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 80,
+      "w": 600,
+      "h": 180,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 320,
+      "cy": 90,
+      "rx": 300,
+      "ry": 40,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 260,
+      "w": 640,
+      "h": 60,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 115,
+      "cy": 260,
+      "rx": 85,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 530,
+      "cy": 260,
+      "rx": 90,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 260,
+      "w": 18,
+      "h": 60,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 400,
+      "y": 300,
+      "w": 18,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          200,
+          80
+        ],
+        [
+          230,
+          80
+        ],
+        [
+          216,
+          130
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          500,
+          80
+        ],
+        [
+          530,
+          80
+        ],
+        [
+          516,
+          140
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 400,
+      "y": 264,
+      "w": 18,
+      "h": 36
+    }
+  ],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 396,
+      "y": 259,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 362,
+      "y": 259,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 340,
+      "y": 259,
+      "tol": 2,
+      "dir": 1,
+      "after": 900
+    }
+  ]
+}

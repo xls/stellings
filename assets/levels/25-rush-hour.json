@@ -2,15 +2,15 @@
   "name": "Rush Hour",
   "hint": "They come quickly and they do not wait, and neither can you.",
   "group": "Stardust",
-  "width": 680,
+  "width": 720,
   "height": 300,
   "spawn": [
-    40,
+    180,
     110
   ],
   "spawn_dir": 1,
   "exit": {
-    "x": 42,
+    "x": 26,
     "y": 196,
     "w": 16,
     "h": 14
@@ -19,7 +19,7 @@
   "quota": 27,
   "spawn_interval": 12,
   "jobs": {
-    "stop": 1,
+    "stop": 2,
     "dig": 1,
     "tunnel": 1
   },
@@ -28,7 +28,7 @@
       "kind": "rect",
       "x": 0,
       "y": 0,
-      "w": 680,
+      "w": 720,
       "h": 300,
       "material": "rock"
     },
@@ -36,15 +36,15 @@
       "kind": "rect",
       "x": 20,
       "y": 40,
-      "w": 640,
+      "w": 680,
       "h": 220,
       "material": "air"
     },
     {
       "kind": "ellipse",
-      "cx": 340,
+      "cx": 360,
       "cy": 50,
-      "rx": 320,
+      "rx": 340,
       "ry": 30,
       "material": "air"
     },
@@ -52,29 +52,37 @@
       "kind": "rect",
       "x": 0,
       "y": 150,
-      "w": 300,
+      "w": 360,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 250,
+      "cy": 164,
+      "rx": 100,
+      "ry": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 90,
+      "y": 150,
+      "w": 50,
       "h": 14,
       "material": "soil"
     },
     {
       "kind": "ellipse",
-      "cx": 85,
+      "cx": 230,
       "cy": 150,
-      "rx": 55,
-      "ry": 3,
-      "material": "soil"
-    },
-    {
-      "kind": "ellipse",
-      "cx": 200,
-      "cy": 164,
-      "rx": 90,
-      "ry": 5,
-      "material": "soil"
+      "rx": 70,
+      "ry": 2,
+      "material": "rock"
     },
     {
       "kind": "rect",
-      "x": 290,
+      "x": 350,
       "y": 164,
       "w": 10,
       "h": 46,
@@ -84,39 +92,39 @@
       "kind": "rect",
       "x": 0,
       "y": 210,
-      "w": 300,
+      "w": 360,
       "h": 90,
       "material": "soil"
     },
     {
       "kind": "rect",
-      "x": 80,
+      "x": 50,
       "y": 164,
-      "w": 40,
+      "w": 30,
       "h": 46,
       "material": "soil"
     },
     {
       "kind": "ellipse",
-      "cx": 100,
+      "cx": 65,
       "cy": 170,
-      "rx": 20,
+      "rx": 15,
       "ry": 8,
       "material": "soil"
     },
     {
       "kind": "rect",
-      "x": 300,
+      "x": 360,
       "y": 150,
-      "w": 360,
+      "w": 340,
       "h": 150,
       "material": "air"
     },
     {
       "kind": "rect",
-      "x": 300,
+      "x": 360,
       "y": 270,
-      "w": 360,
+      "w": 340,
       "h": 30,
       "material": "rock"
     },
@@ -124,55 +132,55 @@
       "kind": "poly",
       "points": [
         [
-          380,
+          420,
           200
         ],
         [
-          600,
+          640,
           200
         ],
         [
-          596,
+          636,
           208
         ],
         [
-          585,
+          625,
           215
         ],
         [
-          568,
+          608,
           221
         ],
         [
-          545,
+          585,
           226
         ],
         [
-          518,
+          558,
           239
         ],
         [
-          490,
+          530,
           250
         ],
         [
-          462,
+          502,
           239
         ],
         [
-          435,
+          475,
           226
         ],
         [
-          412,
+          452,
           221
         ],
         [
-          395,
+          435,
           215
         ],
         [
-          384,
+          424,
           208
         ]
       ],
@@ -200,15 +208,15 @@
       "kind": "poly",
       "points": [
         [
-          480,
+          520,
           40
         ],
         [
-          500,
+          540,
           40
         ],
         [
-          490,
+          530,
           90
         ]
       ],
@@ -217,30 +225,30 @@
   ],
   "water": [
     {
-      "x": 300,
+      "x": 360,
       "y": 240,
-      "w": 360,
+      "w": 340,
       "h": 30
     }
   ],
   "solution": [
     {
       "job": "stop",
-      "x": 270,
+      "x": 330,
       "y": 149,
       "tol": 2,
       "dir": 1
     },
     {
       "job": "dig",
-      "x": 200,
+      "x": 115,
       "y": 149,
       "tol": 2,
       "dir": -1
     },
     {
       "job": "tunnel",
-      "x": 130,
+      "x": 90,
       "y": 209,
       "tol": 2,
       "dir": -1

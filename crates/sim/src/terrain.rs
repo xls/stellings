@@ -65,6 +65,7 @@ impl Rect {
     }
 }
 
+#[derive(Clone)]
 pub struct Terrain {
     pub width: i32,
     pub height: i32,

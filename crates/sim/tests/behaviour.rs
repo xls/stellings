@@ -420,3 +420,78 @@ fn polygon_fill_is_integer_exact() {
         assert!(got.iter().any(|&b| b));
     }
 }
+
+/// Flat world with a gate on the floor at x 140 to 155 and the given quota.
+fn gate_world(quota: u32) -> World {
+    let mut world = flat_world(200);
+    world.level.exit = Rect::new(140, 86, 16, 14);
+    world.level.quota = quota;
+    world
+}
+
+#[test]
+fn a_standing_stopper_that_could_make_the_quota_keeps_the_level_running() {
+    let mut world = gate_world(2);
+    world.walkers.push(walking(40, 99, 1));
+    world.walkers.push(walking(120, 99, 1));
+    assert!(world.assign(0, Job::Stop));
+    for _ in 0..200 {
+        world.step();
+    }
+    assert_eq!(world.saved, 1);
+    assert_eq!(world.outcome(), Outcome::Running, "the stopper can still be released and reach the gate");
+    assert!(world.release(0));
+    for _ in 0..200 {
+        world.step();
+    }
+    assert_eq!((world.saved, world.outcome()), (2, Outcome::Won));
+}
+
+#[test]
+fn quota_met_with_only_stoppers_left_ends_the_level() {
+    let mut world = gate_world(1);
+    world.walkers.push(walking(40, 99, 1));
+    world.walkers.push(walking(120, 99, 1));
+    assert!(world.assign(0, Job::Stop));
+    for _ in 0..200 {
+        world.step();
+    }
+    assert_eq!((world.saved, world.outcome()), (1, Outcome::Won));
+}
+
+#[test]
+fn stoppers_that_cannot_make_the_quota_do_not_keep_the_level_running() {
+    let mut world = gate_world(3);
+    world.walkers.push(walking(40, 99, 1));
+    world.walkers.push(walking(120, 99, 1));
+    assert!(world.assign(0, Job::Stop));
+    for _ in 0..200 {
+        world.step();
+    }
+    assert_eq!((world.saved, world.outcome()), (1, Outcome::Lost));
+}
+
+#[test]
+fn ramp_without_head_room_is_refused_and_not_charged() {
+    let mut world = flat_world(200);
+    world.terrain.fill(Rect::new(100, 90, 40, 4), Material::Rock);
+    world.walkers.push(walking(99, 99, 1));
+    world.walkers.push(walking(60, 99, 1));
+    let stock = world.job_stock[Job::Ramp as usize];
+    assert!(!world.assign(0, Job::Ramp), "ceiling right ahead");
+    assert_eq!(world.job_stock[Job::Ramp as usize], stock);
+    assert!(world.assign(1, Job::Ramp), "open ground");
+}
+
+#[test]
+fn tunnel_with_rock_right_in_front_is_refused() {
+    let mut world = flat_world(200);
+    world.terrain.fill(Rect::new(101, 90, 2, 10), Material::Rock);
+    world.terrain.fill(Rect::new(103, 80, 30, 20), Material::Soil);
+    world.walkers.push(walking(100, 99, 1));
+    world.walkers.push(walking(140, 99, -1));
+    let stock = world.job_stock[Job::Tunnel as usize];
+    assert!(!world.assign(0, Job::Tunnel), "rock face in front, soil behind it");
+    assert_eq!(world.job_stock[Job::Tunnel as usize], stock);
+    assert!(world.assign(1, Job::Tunnel), "soil face");
+}

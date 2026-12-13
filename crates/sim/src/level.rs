@@ -48,6 +48,9 @@ pub struct Step {
     /// The step only works at this exact spot. Level tests skip the tolerance check for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub exact: bool,
+    /// The level is still won without this step. Level tests skip the needed-step check for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spare: bool,
 }
 
 fn default_tol() -> i32 {
@@ -80,6 +83,9 @@ pub struct Level {
     pub water: Vec<Rect>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub solution: Vec<Step>,
+    /// A teaching level that one job may win. Level tests allow this only near the start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tutorial: bool,
 }
 
 fn default_dir() -> i32 {
@@ -159,6 +165,7 @@ impl Level {
             ],
             water: Vec::new(),
             solution: Vec::new(),
+            tutorial: false,
         }
     }
 }

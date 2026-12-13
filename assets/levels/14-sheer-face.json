@@ -1,0 +1,199 @@
+{
+  "name": "Sheer Face",
+  "hint": "A Climber scales walls that turn everyone else back.",
+  "group": "Caverns",
+  "width": 720,
+  "height": 360,
+  "spawn": [
+    150,
+    170
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 672,
+    "y": 186,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 20,
+  "jobs": {
+    "climb": 3,
+    "ramp": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 0,
+      "w": 720,
+      "h": 360,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 40,
+      "w": 680,
+      "h": 160,
+      "material": "air"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 360,
+      "cy": 50,
+      "rx": 340,
+      "ry": 30,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 200,
+      "w": 720,
+      "h": 160,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 120,
+      "cy": 200,
+      "rx": 80,
+      "ry": 3,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 130,
+      "w": 290,
+      "h": 70,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 130,
+      "w": 20,
+      "h": 70,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 450,
+      "cy": 130,
+      "rx": 120,
+      "ry": 4,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 200,
+      "w": 20,
+      "h": 40,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 230,
+      "w": 510,
+      "h": 10,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          520,
+          228
+        ],
+        [
+          520,
+          240
+        ],
+        [
+          530,
+          240
+        ],
+        [
+          594,
+          199
+        ],
+        [
+          594,
+          190
+        ]
+      ],
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 300,
+      "w": 720,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 630,
+      "y": 200,
+      "w": 12,
+      "h": 40,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 630,
+      "y": 240,
+      "w": 12,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          150,
+          40
+        ],
+        [
+          180,
+          40
+        ],
+        [
+          166,
+          100
+        ]
+      ],
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 630,
+      "y": 204,
+      "w": 12,
+      "h": 36
+    }
+  ],
+  "solution": [
+    {
+      "job": "climb",
+      "x": 250,
+      "y": 199,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 624,
+      "y": 199,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

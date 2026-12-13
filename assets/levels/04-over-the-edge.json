@@ -1,11 +1,11 @@
 {
   "name": "Over the Edge",
-  "hint": "The shelf ends above deep water, so keep the crowd up here until there is a way down.",
+  "hint": "The shelf ends above deep water, so turn the crowd back before they reach it.",
   "group": "Meadow",
   "width": 480,
   "height": 270,
   "spawn": [
-    30,
+    120,
     120
   ],
   "spawn_dir": 1,
@@ -53,14 +53,30 @@
       "y": 150,
       "w": 380,
       "h": 12,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 240,
+      "cy": 162,
+      "rx": 150,
+      "ry": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 40,
+      "y": 150,
+      "w": 60,
+      "h": 12,
       "material": "soil"
     },
     {
       "kind": "ellipse",
-      "cx": 200,
+      "cx": 70,
       "cy": 162,
-      "rx": 150,
-      "ry": 5,
+      "rx": 30,
+      "ry": 4,
       "material": "soil"
     },
     {
@@ -69,7 +85,7 @@
       "cy": 156,
       "rx": 8,
       "ry": 6,
-      "material": "soil"
+      "material": "rock"
     },
     {
       "kind": "rect",
@@ -91,14 +107,14 @@
   "solution": [
     {
       "job": "stop",
-      "x": 370,
+      "x": 380,
       "y": 149,
       "tol": 2,
       "dir": 1
     },
     {
       "job": "dig",
-      "x": 150,
+      "x": 70,
       "y": 149,
       "tol": 2,
       "dir": -1

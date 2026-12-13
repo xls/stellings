@@ -1,8 +1,13 @@
-//! Checks on every shipped level: the stored solution wins without the bomb, every step fires,
-//! the level is not won with no input, each job step has an 8 pixel window, no walker leaves the
-//! level, and the level set as a whole teaches and paces the jobs properly.
+//! Checks on every shipped level: the stored solution wins without the bomb, every step fires and
+//! is needed, the level is not won with no input or with any one job, each job step has an 8 pixel
+//! window, no walker leaves the level, and the level set as a whole teaches and paces the jobs properly.
+//!
+//! The single job search is slow in debug builds. `cargo test` there runs it on a coarse grid;
+//! release builds, or STELLINGS_FULL_SEARCH=1, run the full grid. The ignored test
+//! `no_single_job_wins_on_the_full_grid` always runs the full grid:
+//! `cargo test --release -p sim --test levels -- --ignored`.
 
-use sim::solution::{self, Audit};
+use sim::solution::{self, Audit, Grid};
 use sim::{Job, Level, Outcome};
 
 fn levels() -> Vec<(String, String, Level)> {
@@ -177,12 +182,81 @@ fn the_finale_needs_most_of_its_jobs() {
     let kinds = Job::ALL.iter().filter(|j| steps.contains(j)).count();
     assert!(kinds >= 6, "{file} uses only {kinds} kinds of job");
     assert!(steps.len() as u32 * 4 >= stock * 3, "{file} uses {} of {stock} jobs", steps.len());
-    // no job step can be left out
-    for k in 0..l.solution.len() {
-        if l.solution[k].release {
-            continue;
+    assert!(l.solution.iter().all(|s| !s.spare), "{file}: the finale has no spare steps");
+}
+
+#[test]
+fn only_the_first_levels_may_be_tutorials() {
+    for (i, (file, _, l)) in levels().iter().enumerate() {
+        assert!(!l.tutorial || i < 3, "{file} is marked tutorial, which only the first three levels may be");
+    }
+}
+
+/// Fails with every level that one assignment wins, unless it is a tutorial.
+fn check_single_jobs(grid: Grid) {
+    let all = levels();
+    let lv: Vec<Level> = all.iter().map(|(_, _, l)| l.clone()).collect();
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let found = solution::single_job_wins_all(&lv, grid, threads, 1);
+    let mut failed = Vec::new();
+    for ((file, _, l), (wins, _)) in all.iter().zip(&found) {
+        if let Some(w) = wins.first().filter(|_| !l.tutorial) {
+            failed.push(format!(
+                "{file}: {:?} on walker {} at tick {} ({}, {}), release {:?}, saves {}/{}",
+                w.job, w.walker, w.tick, w.at.0, w.at.1, w.release, w.saved, l.quota
+            ));
         }
-        let r = solution::run(&solution::without_step(l, k), solution::MAX_TICKS);
-        assert_ne!(r.outcome, Outcome::Won, "{file} is won without step {k} {:?}", l.solution[k].job);
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// Coarse grid for debug builds: every 100 ticks, and a release every 5 seconds for 30 seconds.
+const COARSE_GRID: Grid = Grid { every: 100, after_spawns: 30 * 30, release_every: 150, release_span: 30 * 30 };
+
+#[test]
+fn no_single_job_wins() {
+    let full = !cfg!(debug_assertions) || std::env::var_os("STELLINGS_FULL_SEARCH").is_some();
+    check_single_jobs(if full { solution::FULL_GRID } else { COARSE_GRID });
+}
+
+#[test]
+#[ignore = "slow in debug builds: run with cargo test --release -p sim --test levels -- --ignored"]
+fn no_single_job_wins_on_the_full_grid() {
+    check_single_jobs(solution::FULL_GRID);
+}
+
+#[test]
+fn ramps_have_a_16_pixel_window_where_timing_matters() {
+    // the last group, where the crowd is fast, and the level that teaches holding a crowd for a bridge
+    let all = levels();
+    let last = &all.last().unwrap().2.group;
+    let mut failed = Vec::new();
+    for (file, _, l) in all.iter().filter(|(_, _, l)| &l.group == last || l.name == "Steady Now") {
+        for (k, step) in l.solution.iter().enumerate() {
+            if step.job != Some(Job::Ramp) || step.exact {
+                continue;
+            }
+            for dx in [-8, 8] {
+                let mut moved = l.clone();
+                moved.solution[k].x += dx;
+                let r = solution::run(&moved, solution::MAX_TICKS);
+                if r.outcome != Outcome::Won || r.fired.len() != l.solution.len() {
+                    failed.push(format!("{file}: ramp step {k} moved {dx:+}: {:?} saved {}/{}", r.outcome, r.saved, r.quota));
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+#[test]
+fn last_group_levels_stock_a_spare_job() {
+    let all = levels();
+    let last = &all.last().unwrap().2.group;
+    let n = all.len();
+    for (file, _, l) in all[..n - 1].iter().filter(|(_, _, l)| &l.group == last) {
+        let stock: u32 = l.job_stock.iter().sum();
+        let used = job_steps(l).len() as u32;
+        assert!(stock > used, "{file}: stocks {stock} jobs and uses all of them, so one slip loses the level");
     }
 }

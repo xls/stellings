@@ -34,12 +34,23 @@ def exit_at(x, ground):
     return {"x": x - 8, "y": ground - 14, "w": 16, "h": 14}
 
 
-def S(job, x, y, dir, tol=2, after=None):
-    """Give `job` to the first walker near (x, y) walking in `dir`."""
+def S(job, x, y, dir, tol=2, after=None, spare=False, exact=False):
+    """Give `job` to the first walker near (x, y) walking in `dir`. A spare step is not needed to win.
+    An exact step only works at this spot, so the level tests do not move it."""
     d = {"job": job, "x": x, "y": y, "tol": tol, "dir": dir}
     if after is not None:
         d["after"] = after
+    if spare:
+        d["spare"] = True
+    if exact:
+        d["exact"] = True
     return d
+
+
+def pit(x, y, w, h, m="air"):
+    """A pit cut into the ground: at least 8 px wide, so a crystal block (12 px) still fits only snugly."""
+    assert 8 <= w <= 12, ("pit width", x, y, w)
+    return R(x, y, w, h, m)
 
 
 def REL(x, y, after, tol=8):
@@ -75,11 +86,14 @@ def GROUP(name):
 
 
 def L(name, hint, shapes, spawn, exit, count, quota, jobs, solution, water=(), w=480, h=270, interval=40,
-      spawn_dir=1):
-    levels.append({"name": name, "hint": hint, "group": group, "width": w, "height": h, "spawn": list(spawn),
-                   "spawn_dir": spawn_dir, "exit": exit, "walker_count": count, "quota": quota,
-                   "spawn_interval": interval, "jobs": jobs, "shapes": shapes, "water": list(water),
-                   "solution": solution})
+      spawn_dir=1, tutorial=False):
+    lv = {"name": name, "hint": hint, "group": group, "width": w, "height": h, "spawn": list(spawn),
+          "spawn_dir": spawn_dir, "exit": exit, "walker_count": count, "quota": quota,
+          "spawn_interval": interval, "jobs": jobs, "shapes": shapes, "water": list(water),
+          "solution": solution}
+    if tutorial:
+        lv["tutorial"] = True
+    levels.append(lv)
 
 
 # ---------------------------------------------------------------- Meadow
@@ -91,7 +105,7 @@ L("Soft Ground", "A Digger digs straight down through soil.",
   [R(0, G, 480, 40), hill(330, 480, G, 6), hill(-40, 120, G, 5),
    R(20, 160, 380, 12), E(120, 172, 70, 5), E(300, 172, 60, 4),
    R(8, 100, 12, 72, "rock"), R(400, 100, 12, 72, "rock")],
-  (40, 130), exit_at(450, G - 2), 10, 7, {"dig": 3}, [S("dig", 290, 159, 1)], interval=60)
+  (40, 130), exit_at(450, G - 2), 10, 7, {"dig": 3}, [S("dig", 290, 159, 1)], interval=60, tutorial=True)
 
 # 2 Dig twice, and rock cannot be dug
 L("Stony Ground", "Rock will not give way, but soft ground can hide more than one floor.",
@@ -107,30 +121,32 @@ L("Hold the Line", "A Stopper stands with arms out and turns back every walker w
   [R(0, G, 500, 40), hill(120, 260, G, 6), hill(300, 440, G, 5), R(500, 262, 60, 8, "rock"),
    R(0, 150, 8, 80, "rock")],
   (60, 190), exit_at(26, G), 10, 8, {"stop": 2}, [S("stop", 470, G - 1, 1)],
-  water=[W(500, 236, 60, 26)], w=560, interval=60)
+  water=[W(500, 236, 60, 26)], w=560, interval=60, tutorial=True)
 
-# 4 Stop and dig: hold the crowd at the edge, then dig down
-L("Over the Edge", "The shelf ends above deep water, so keep the crowd up here until there is a way down.",
+# 4 Stop and dig: the crowd heads for the edge, and the only soft ground is behind them
+L("Over the Edge", "The shelf ends above deep water, so turn the crowd back before they reach it.",
   [R(0, 220, 330, 50), hill(40, 200, 220, 5), R(330, 262, 150, 8, "rock"),
-   R(20, 150, 380, 12), E(200, 162, 150, 5), E(395, 156, 8, 6),
+   R(20, 150, 380, 12, "rock"), E(240, 162, 150, 5, "rock"), R(40, 150, 60, 12), E(70, 162, 30, 4), E(395, 156, 8, 6, "rock"),
    R(8, 90, 12, 72, "rock")],
-  (30, 120), exit_at(40, 220), 10, 8, {"dig": 2, "stop": 2},
-  [S("stop", 370, 149, 1), S("dig", 150, 149, -1)],
+  (120, 120), exit_at(40, 220), 10, 8, {"dig": 2, "stop": 2},
+  [S("stop", 380, 149, 1), S("dig", 70, 149, -1)],
   water=[W(330, 226, 150, 36)], interval=60)
 
-# 5 Ramp: a low plateau the crowd cannot step onto
+# 5 Ramp: a low plateau the crowd cannot step onto, then a ditch to bridge
 L("Plank Road", "A Ramp builder lays twelve planks, each one a step higher than the last.",
-  [R(0, G, 480, 40), hill(60, 220, G, 5), R(300, 222, 180, 48), E(300, 226, 6, 4), hill(330, 480, 222, 4),
+  [R(0, G, 560, 40), hill(40, 180, G, 4), R(280, 222, 280, 48), E(280, 226, 6, 4),
+   R(390, 222, 10, 30, "air"), R(390, 252, 10, 18, "rock"), hill(440, 560, 222, 4),
    R(0, 150, 8, 80, "rock")],
-  (30, 190), exit_at(445, 220), 10, 8, {"ramp": 2}, [S("ramp", 279, G - 1, 1)], interval=50)
+  (30, 190), exit_at(520, 220), 10, 7, {"ramp": 3}, [S("ramp", 259, G - 1, 1), S("ramp", 382, 221, 1)], w=560,
+  interval=60)
 
 # 6 Release: hold the crowd until the bridge is done
 L("Steady Now", "Hold the crowd until the bridge is finished, then click the Stopper again to let them go.",
-  [R(0, G, 400, 40), R(416, G, 224, 40), hill(60, 240, G, 5), hill(450, 640, G, 6), R(400, 262, 16, 8, "rock"),
+  [R(0, G, 422, 40), R(430, G, 210, 40), hill(60, 240, G, 5), hill(470, 640, G, 6), R(422, 262, 8, 8, "rock"),
    R(0, 150, 8, 80, "rock")],
-  (30, 190), exit_at(600, G - 3), 12, 11, {"ramp": 2, "stop": 2},
-  [S("ramp", 394, G - 1, 1), S("stop", 350, G - 1, 1), REL(350, G - 1, 700)],
-  water=[W(400, 234, 16, 28)], w=640, interval=60)
+  (30, 190), exit_at(610, G - 3), 12, 10, {"ramp": 2, "stop": 2},
+  [S("stop", 362, G - 1, 1, after=354), S("ramp", 413, G - 1, 1), REL(362, G - 1, 720)],
+  water=[W(422, 234, 8, 28)], w=640, interval=15)
 
 # 7 Ramp and dig: two low walls in a row, then down into the hill
 L("Stairway", "Two steps up and one floor down, the gate waits inside the hill.",
@@ -140,16 +156,19 @@ L("Stairway", "Two steps up and one floor down, the gate waits inside the hill."
   (30, 190), exit_at(445, 256), 10, 8, {"ramp": 3, "dig": 2},
   [S("ramp", 279, G - 1, 1), S("ramp", 339, 221, 1), S("dig", 410, 213, 1)], interval=50)
 
-# 8 Tunnel: a hill too steep to walk over
+# 8 Tunnel: two hills too steep to walk over
 L("Through the Hill", "A Tunneler drills straight ahead through any soil it walks up to.",
-  [R(0, G, 480, 40), E(345, G, 70, 70), E(315, 175, 30, 20), hill(20, 160, G, 5),
+  [R(0, G, 640, 40), E(310, G, 50, 60), E(292, 185, 22, 16), hill(20, 150, G, 5),
+   E(510, G, 55, 70), E(530, 175, 26, 20),
    R(0, 150, 8, 80, "rock")],
-  (30, 170), exit_at(445, G), 10, 8, {"tunnel": 2}, [S("tunnel", 265, G - 1, 1)], interval=50)
+  (30, 170), exit_at(610, G), 10, 8, {"tunnel": 3}, [S("tunnel", 253, G - 1, 1), S("tunnel", 449, G - 1, 1)],
+  w=640, interval=50)
 
-# 9 Dig and tunnel: down to a buried passage, then sideways into the chamber
-L("Mine Shaft", "The way home runs underground.",
+# 9 Dig and tunnel: down to a buried passage, then sideways into the rock-roofed chamber
+L("Mine Shaft", "The way home runs underground, under a roof of rock.",
   [R(0, 130, 480, 140), hill(40, 160, 130, 4),
    R(120, 170, 180, 30, "air"), R(330, 160, 140, 40, "air"), E(400, 160, 70, 10, "air"),
+   R(300, 126, 180, 14, "rock"), E(390, 140, 90, 6, "rock"),
    R(0, 200, 480, 70, "rock"), R(0, 60, 8, 70, "rock")],
   (30, 100), exit_at(420, 200), 10, 8, {"dig": 2, "tunnel": 2},
   [S("dig", 262, 129, 1), S("tunnel", 290, 199, 1)], interval=50)
@@ -170,14 +189,16 @@ L("Meadow's End", "Every obstacle has its own job, so keep the crowd safe while 
 # ---------------------------------------------------------------- Caverns
 GROUP("Caverns")
 
-# 11 Spring: a rock fang too tall for any ramp
+# 11 Spring: two rock fangs too tall for any ramp, too far apart for one jump
 F = 270
 L("Spring Loaded", "A Spring pad stays where it is put and throws everyone who walks onto it.",
   [R(0, 0, 720, 340, "rock"), R(20, 120, 680, F - 120, "air"), E(200, 130, 160, 70, "air"), E(520, 125, 170, 80, "air"),
-   P([(120, 120), (150, 120), (136, 168)], "rock"), P([(560, 100), (600, 100), (584, 160)], "rock"),
-   R(0, F, 720, 70), hill(40, 300, F, 5), hill(430, 700, F, 6),
-   R(400, F - 36, 12, 36, "rock"), E(406, F - 36, 6, 3, "rock")],
-  (70, 200), exit_at(650, F - 2), 12, 9, {"spring": 2}, [S("spring", 378, F - 1, 1)], w=720, h=340, interval=50)
+   P([(120, 120), (150, 120), (136, 168)], "rock"), P([(600, 100), (640, 100), (624, 160)], "rock"),
+   R(0, F, 720, 70), hill(40, 300, F, 5), hill(610, 700, F, 4),
+   R(330, F - 36, 12, 36, "rock"), E(336, F - 36, 6, 3, "rock"),
+   R(520, F - 36, 12, 36, "rock"), E(526, F - 36, 6, 3, "rock")],
+  (70, 200), exit_at(660, F - 2), 12, 9, {"spring": 3}, [S("spring", 308, F - 1, 1), S("spring", 498, F - 1, 1)],
+  w=720, h=340, interval=50)
 
 # 12 Spring and dig: hop onto a high ledge, then dig into the chamber under it
 F = 290
@@ -190,66 +211,86 @@ L("Ledge Hopper", "A spring can lift the crowd onto the ledge, but mind where th
   (60, 220), exit_at(640, F), 12, 9, {"spring": 2, "dig": 2},
   [S("spring", 395, F - 1, 1), S("dig", 560, 249, 1)], water=[W(680, 260, 40, 70)], w=720, h=360, interval=50)
 
-# 13 Glide: a long drop with a pond at the foot of the cliff
-L("Leap of Faith", "A Glider opens a leaf cape on long falls and drifts gently down.",
-  [R(0, 110, 270, 250), E(90, 110, 60, 5), R(0, 300, 640, 60), hill(340, 640, 300, 6), R(270, 280, 70, 80, "air"),
-   R(270, 340, 70, 20, "rock"), R(0, 40, 8, 70, "rock"), E(330, 300, 12, 6, "air")],
-  (40, 80), exit_at(560, 298), 10, 6, {"glide": 7}, [S("glide", 200, 109, 1) for _ in range(7)],
-  water=[W(270, 290, 70, 50)], w=640, h=360, interval=50)
+# 13 Glide: the crowd lands in a pit and takes the long way round, a glider drifts over the pit wall
+# and has the stream bridged before they arrive
+L("Leap of Faith", "A Glider drifts forward as it falls, so it can land where nobody else can.",
+  [R(0, 100, 640, 220), R(200, 100, 16, 70, "air"), R(216, 100, 424, 50, "air"), R(216, 150, 284, 20, "air"),
+   R(20, 160, 180, 10, "air"), R(20, 160, 20, 50, "air"), R(20, 200, 480, 10, "air"), R(500, 100, 140, 110, "air"),
+   pit(540, 210, 12, 40), R(540, 250, 12, 70, "rock"), R(0, 270, 640, 50, "rock"), R(0, 40, 8, 60, "rock"),
+   R(632, 100, 8, 110, "rock"), R(216, 160, 4, 10, "rock"), hill(560, 632, 210, 3),
+   E(420, 150, 70, 4, "air"), E(260, 210, 120, 4, "air")],
+  (40, 70), exit_at(600, 210), 10, 8, {"glide": 3, "ramp": 2},
+  [S("glide", 150, 99, 1), S("ramp", 534, 209, 1)], water=[W(540, 214, 12, 36)], w=640, h=320, interval=25)
 
-# 14 Glide and tunnel: float into the valley, then drill out of it
-F = 330
-L("Canopy", "The valley has only one way out, and it is not over the hill.",
-  [R(0, 0, 760, 380, "rock"), R(20, 40, 720, F - 40, "air"), E(380, 60, 360, 50, "air"),
-   R(0, 120, 300, 260, "rock"), R(0, 120, 300, 14), E(90, 120, 70, 5), R(0, 40, 8, 80, "rock"),
-   R(300, F, 460, 50), hill(300, 470, F, 6), E(560, F, 70, 90), E(540, 250, 40, 30), P([(600, F), (660, F), (620, 230)]),
-   P([(450, 40), (480, 40), (466, 110)], "rock")],
-  (40, 90), exit_at(710, F), 10, 6, {"glide": 7, "tunnel": 2},
-  [S("glide", 230, 119, 1) for _ in range(7)] + [S("tunnel", 482, F - 1, 1)], w=760, h=380, interval=50)
-
-# 15 Climb: a sheer rock face
-F = 300
+# 14 Climb: a rock wall turns the crowd back into a long tunnel, a climber goes straight over it
+# and has the ditch bridged before they come up out of the ground
 L("Sheer Face", "A Climber scales walls that turn everyone else back.",
-  [R(0, 0, 640, 360, "rock"), R(20, 60, 600, F - 60, "air"), E(320, 70, 300, 50, "air"),
-   R(0, F, 640, 60), hill(20, 180, F, 4),
-   R(370, 200, 270, 100, "rock"),
-   P([(150, 60), (180, 60), (166, 120)], "rock")],
-  (60, 230), exit_at(590, 200), 10, 6, {"climb": 7}, [S("climb", 250, F - 1, 1) for _ in range(7)],
-  w=640, h=360, interval=50)
+  [R(0, 0, 720, 360, "rock"), R(20, 40, 680, 160, "air"), E(360, 50, 340, 30, "air"),
+   R(0, 200, 720, 160), hill(40, 200, 200, 3), R(300, 130, 290, 70), R(300, 130, 20, 70, "rock"),
+   E(450, 130, 120, 4), R(20, 200, 20, 40, "air"), R(20, 230, 510, 10, "air"), P([(520, 228), (520, 240), (530, 240), (594, 199), (594, 190)], "air"),
+   R(0, 300, 720, 60, "rock"), pit(630, 200, 12, 40), R(630, 240, 12, 60, "rock"),
+   P([(150, 40), (180, 40), (166, 100)], "rock")],
+  (150, 170), exit_at(680, 200), 10, 8, {"climb": 3, "ramp": 2},
+  [S("climb", 250, 199, 1), S("ramp", 624, 199, 1)], water=[W(630, 204, 12, 36)], w=720, h=360, interval=20)
 
-# 16 Climb and dig: up the face, then into the shelf before the far edge
-F = 320
-L("High Shelf", "The shelf hides a room, so do not let the climbers walk off the far end.",
-  [R(0, 0, 720, 380, "rock"), R(20, 80, 680, F - 80, "air"), E(360, 90, 340, 60, "air"),
-   R(0, F, 720, 60), hill(20, 220, F, 4),
-   R(300, 250, 20, 70, "rock"), R(320, 250, 320, 14), E(480, 264, 150, 5), R(630, 264, 10, 56, "rock"),
-   R(640, 250, 60, 130, "air"), R(640, 350, 60, 30, "rock"), P([(420, 80), (450, 80), (436, 140)], "rock")],
-  (60, 260), exit_at(590, F), 10, 6, {"climb": 7, "dig": 2},
-  [S("climb", 200, F - 1, 1), S("dig", 420, 249, 1)] + [S("climb", 200, F - 1, 1) for _ in range(6)],
-  water=[W(640, 280, 60, 70)], w=720, h=380, interval=50)
-
-# 17 Freeze as a wall: turn the crowd for good at the edge of the chasm
+# 15 Freeze as a wall: turn the crowd for good at the edge of the chasm, then drill home
 F = 300
 L("Crystal Wall", "A Freezer turns into a block of crystal that nobody can walk through.",
   [R(0, 0, 720, 340, "rock"), R(20, 100, 680, F - 100, "air"), E(300, 110, 280, 60, "air"), E(600, 120, 100, 50, "air"),
-   R(0, F, 600, 40), hill(30, 160, F, 4), hill(250, 450, F, 5),
+   R(0, F, 600, 40), hill(250, 450, F, 5), E(125, F, 40, 50), E(110, 255, 20, 14),
    R(600, 200, 100, 140, "air"), R(600, 320, 100, 20, "rock"), P([(380, 100), (410, 100), (396, 160)], "rock")],
-  (200, 250), exit_at(50, F), 10, 8, {"freeze": 2}, [S("freeze", 570, F - 1, 1)],
+  (200, 250), exit_at(50, F), 10, 8, {"freeze": 2, "tunnel": 2}, [S("freeze", 570, F - 1, 1), S("tunnel", 176, F - 1, -1)],
   water=[W(600, 270, 100, 50)], w=720, h=340, interval=50)
 
-# 18 Freeze into pits: fill each trap so the crowd walks over, then dig down
+# 16 Freeze twice: a crystal wall at the chasm, then a crystal block to fill the pit on the way back
 F = 300
-L("Ice Steps", "Narrow pits swallow walkers whole, but a crystal block fills one to the brim.",
-  [R(0, 0, 760, 360, "rock"), R(20, 100, 720, F - 100, "air"), E(380, 110, 360, 60, "air"),
-   R(0, F, 760, 60), hill(20, 180, F, 4),
-   R(220, F, 6, 12, "air"), R(330, F, 6, 12, "air"), R(440, F, 6, 12, "air"),
-   R(520, F + 22, 200, 24, "air"), E(620, F + 22, 100, 6, "air"), R(500, F + 46, 260, 14, "rock"),
-   P([(280, 100), (310, 100), (296, 150)], "rock"), P([(560, 100), (590, 100), (576, 170)], "rock")],
-  (60, 250), exit_at(690, F + 46), 12, 8, {"freeze": 4, "dig": 2},
-  [S("freeze", 223, F + 11, 1), S("freeze", 333, F + 11, 1), S("freeze", 443, F + 11, 1), S("dig", 600, F - 1, 1)],
-  w=760, h=360, interval=50)
+L("Ice Steps", "A pit swallows walkers whole, but a crystal block fills it to the brim.",
+  [R(0, 0, 720, 340, "rock"), R(20, 100, 680, F - 100, "air"), E(360, 110, 340, 60, "air"),
+   R(0, F, 600, 40), hill(30, 150, F, 4), hill(300, 520, F, 5), pit(200, F, 8, 12),
+   R(600, 200, 100, 140, "air"), R(600, 320, 100, 20, "rock"),
+   P([(280, 100), (310, 100), (296, 150)], "rock"), P([(480, 100), (510, 100), (496, 160)], "rock")],
+  (290, 250), exit_at(60, F), 12, 9, {"freeze": 3},
+  [S("freeze", 570, F - 1, 1), S("freeze", 204, F + 11, -1, tol=3)],
+  water=[W(600, 270, 100, 50)], w=720, h=340, interval=40)
 
-# 19 Climb, glide, ramp, dig, tunnel: a scout goes over the wall and bridges the stream while the crowd digs under
+# 17 Glide, dig, freeze: the crowd digs the slow way down and tumbles out of the cave in a bunch,
+# so a glider must already stand as a crystal wall at the chasm
+L("Canopy", "The crowd will come out of the cave all at once, so have the chasm walled off by then.",
+  [R(0, 0, 800, 400, "rock"), R(20, 40, 760, 260, "air"), E(400, 50, 380, 30, "air"),
+   R(0, 120, 560, 180), hill(30, 200, 120, 3), R(0, 160, 560, 140, "rock"),
+   R(60, 160, 340, 30, "air"), R(400, 160, 140, 80, "air"), R(440, 250, 120, 50, "air"), R(522, 240, 18, 10, "air"),
+   R(0, 300, 800, 100), R(740, 300, 60, 100, "air"), R(740, 380, 60, 20, "rock"), hill(600, 720, 300, 3),
+   P([(250, 40), (280, 40), (266, 90)], "rock"), P([(640, 40), (680, 40), (662, 120)], "rock")],
+  (40, 90), exit_at(470, 300), 14, 11, {"glide": 2, "dig": 1, "freeze": 2},
+  [S("glide", 100, 119, 1), S("dig", 120, 119, 1, after=105), S("freeze", 720, 299, 1)],
+  water=[W(740, 306, 60, 74)], w=800, h=400, interval=15)
+
+# 18 Freeze, ramp, tunnel: a crystal door holds the crowd while the bridge goes up, then gets drilled open
+F = 260
+L("Glass Door", "A crystal block can hold the crowd back until someone drills it open.",
+  [R(0, 0, 640, 320, "rock"), R(20, 80, 600, F - 80, "air"), E(320, 90, 300, 40, "air"),
+   R(0, F, 640, 60), hill(30, 200, F, 4), hill(440, 620, F, 4), R(400, F, 18, 60, "air"), R(400, 300, 18, 20, "rock"),
+   P([(200, 80), (230, 80), (216, 130)], "rock"), P([(500, 80), (530, 80), (516, 140)], "rock")],
+  (60, 220), exit_at(580, F - 2), 14, 12, {"freeze": 2, "ramp": 1, "tunnel": 1},
+  [S("ramp", 396, F - 1, 1), S("freeze", 362, F - 1, 1), S("tunnel", 340, F - 1, 1, after=900)],
+  water=[W(400, F + 4, 18, 36)], w=640, h=320, interval=40)
+
+# 19 Spring, freeze, dig, tunnel: over the fang, a crystal wall at the chasm sends the crowd back to the
+# only soft ground, which lies under the spring's flight path
+L("Crystal Depths", "A long way down through the caves, and every obstacle needs its own answer.",
+  [R(0, 0, 800, 400, "rock"), R(20, 40, 760, 150, "air"), E(400, 50, 380, 40, "air"),
+   R(0, 130, 260, 12), hill(30, 140, 130, 3), R(0, 60, 8, 70, "rock"),
+   R(260, 190, 440, 4), R(384, 190, 18, 15),
+   R(370, 154, 12, 36, "rock"), E(376, 154, 6, 3, "rock"),
+   R(100, 205, 340, 50, "air"), E(300, 205, 120, 8, "air"), R(100, 205, 30, 50), R(30, 205, 70, 50, "air"),
+   R(700, 190, 80, 210, "air"), R(700, 380, 80, 20, "rock"),
+   P([(520, 40), (550, 40), (536, 100)], "rock"), P([(640, 40), (660, 40), (650, 120)], "rock"),
+   P([(180, 40), (205, 40), (192, 90)], "rock")],
+  (50, 90), exit_at(60, 255), 12, 10, {"spring": 2, "freeze": 2, "dig": 2, "tunnel": 2},
+  [S("spring", 344, 189, 1), S("freeze", 690, 189, 1), S("dig", 392, 189, -1), S("tunnel", 140, 254, -1)],
+  water=[W(700, 340, 80, 40)], w=800, h=400, interval=50)
+
+# 20 Caverns finale. Climb, glide, ramp, dig, tunnel: a scout goes over the wall and bridges the stream while the crowd digs under
 F = 300
 L("Over the Top", "The crowd has a slow way through, but the stream needs someone who went over the top.",
   [R(0, 0, 760, 380, "rock"), R(20, 60, 720, 300, "air"), E(380, 70, 360, 50, "air"),
@@ -262,20 +303,6 @@ L("Over the Top", "The crowd has a slow way through, but the stream needs someon
    S("ramp", 574, F - 1, 1)],
   water=[W(580, 304, 12, 56)], w=760, h=380, interval=60)
 
-# 20 Caverns finale: spring, freeze, dig, tunnel on the way down
-L("Crystal Depths", "A long way down through the caves, and every obstacle needs its own answer.",
-  [R(0, 0, 960, 400, "rock"), R(20, 40, 920, 330, "air"), E(480, 50, 460, 40, "air"),
-   R(0, 130, 260, 270, "rock"), R(0, 130, 260, 12), hill(30, 140, 130, 3), R(0, 60, 8, 70, "rock"),
-   R(260, 190, 440, 210, "rock"), R(260, 190, 440, 14), R(450, 190, 6, 12, "air"),
-   E(480, 300, 170, 45, "air"), E(420, 330, 60, 25, "air"), P([(330, 270), (360, 270), (346, 300)], "rock"),
-   R(370, 154, 12, 36, "rock"), E(376, 154, 6, 3, "rock"),
-   R(700, 250, 240, 14), R(700, 310, 240, 90), R(700, 264, 240, 46, "air"),
-   E(880, 310, 40, 60), E(870, 265, 20, 20), P([(520, 40), (550, 40), (536, 100)], "rock"),
-   P([(640, 40), (660, 40), (650, 120)], "rock"), P([(180, 40), (205, 40), (192, 90)], "rock")],
-  (50, 90), exit_at(930, 310), 12, 10, {"spring": 2, "freeze": 2, "dig": 2, "tunnel": 2},
-  [S("spring", 344, 189, 1), S("freeze", 453, 201, 1), S("dig", 780, 249, 1), S("tunnel", 830, 309, 1)],
-  w=960, h=400, interval=50)
-
 # ---------------------------------------------------------------- Stardust
 GROUP("Stardust")
 
@@ -283,9 +310,9 @@ GROUP("Stardust")
 L("Drifting Isles", "The first gap is too wide to bridge, and the crowd is right behind you at the second.",
   [island(20, 260, 200, 40, tip=40), R(10, 170, 10, 40, "rock"),
    island(290, 560, 190, 36, tip=50), R(290, 184, 6, 6, "rock"),
-   island(572, 792, 184, 34, tip=30), R(782, 150, 10, 44, "rock")],
-  (60, 160), exit_at(740, 184), 20, 15, {"spring": 1, "ramp": 1, "stop": 1},
-  [S("spring", 250, 199, 1), S("ramp", 552, 189, 1), S("stop", 480, 189, 1), REL(480, 189, 1100)],
+   island(570, 792, 184, 34, tip=30), R(782, 150, 10, 44, "rock")],
+  (60, 160), exit_at(740, 184), 20, 16, {"spring": 1, "ramp": 2, "stop": 1},
+  [S("spring", 250, 199, 1), S("ramp", 553, 189, 1), S("stop", 480, 189, 1), REL(480, 189, 1100)],
   w=800, h=360, interval=25)
 
 # 22 Climb scout: get ahead of the crowd and bridge the stream before the tunnel opens
@@ -294,109 +321,110 @@ L("Advance Party", "The crowd will pour out of any tunnel at once, so someone sh
   [R(0, 0, 800, 360, "rock"), R(20, 60, 760, F - 60, "air"), E(400, 70, 380, 40, "air"),
    R(0, F, 800, 60), hill(30, 200, F, 4), hill(470, 700, F, 5),
    R(300, 230, 60, 70), E(330, 232, 30, 8), P([(300, 240), (290, F), (300, F)]), P([(360, 240), (370, F), (360, F)]),
-   R(440, F, 16, 60, "air"), R(440, 340, 16, 20, "rock"),
+   R(440, F, 10, 60, "air"), R(440, 340, 10, 20, "rock"),
    P([(150, 60), (180, 60), (166, 120)], "rock"), P([(560, 60), (600, 60), (584, 140)], "rock")],
-  (60, 250), exit_at(740, F), 20, 16, {"climb": 1, "tunnel": 1, "ramp": 1},
-  [S("climb", 200, F - 1, 1), S("ramp", 436, F - 1, 1), S("tunnel", 282, F - 1, 1)],
-  water=[W(440, 304, 16, 36)], w=800, h=360, interval=20)
+  (60, 250), exit_at(740, F), 20, 16, {"climb": 1, "tunnel": 1, "ramp": 2},
+  [S("climb", 200, F - 1, 1), S("ramp", 433, F - 1, 1), S("tunnel", 282, F - 1, 1)],
+  water=[W(440, 304, 10, 36)], w=800, h=360, interval=20)
 
 # 23 Choose: each obstacle accepts more than one job, but there is only one of each
 F = 290
 L("Spare Planks", "Several jobs could clear the first obstacle, so look at all of them before you spend one.",
   [R(0, F, 800, 40), hill(20, 160, F, 4), R(180, F - 10, 30, 10), E(195, F - 10, 15, 3),
-   R(400, F, 14, 40, "air"), hill(430, 560, F, 4), R(600, F - 30, 12, 30, "rock"), E(606, F - 30, 6, 3, "rock"),
+   R(400, F, 10, 40, "air"), hill(430, 560, F, 4), R(600, F - 30, 12, 30, "rock"), E(606, F - 30, 6, 3, "rock"),
    hill(640, 800, F, 3), R(0, 200, 8, 90, "rock"), R(792, 200, 8, 90, "rock"),
    P([(240, F), (300, F), (270, F - 6)]), P([(470, F + 8), (520, F + 40), (440, F + 40)], "rock")],
-  (40, 240), exit_at(740, F - 1), 20, 15, {"ramp": 1, "spring": 1, "tunnel": 1, "stop": 1},
-  [S("tunnel", 170, F - 1, 1), S("ramp", 395, F - 1, 1), S("stop", 360, F - 1, 1), REL(360, F - 1, 1100),
+  (40, 240), exit_at(740, F - 1), 20, 15, {"ramp": 1, "spring": 1, "tunnel": 1, "stop": 2},
+  [S("tunnel", 170, F - 1, 1), S("ramp", 393, F - 1, 1), S("stop", 360, F - 1, 1), REL(360, F - 1, 1100),
    S("spring", 580, F - 1, 1)],
-  water=[W(400, 294, 14, 36)], w=800, h=330, interval=25)
+  water=[W(400, 294, 10, 36)], w=800, h=330, interval=25)
 
-# 24 Crystal terrain: drill and dig through crystal, never through rock
+# 24 Choose, in crystal: the first wall can be jumped or drilled, the plug in the rock corridor only drilled
 F = 300
-L("Glass Garden", "Crystal can be dug and drilled, but rock cannot.",
+L("Glass Garden", "Crystal can be dug and drilled, but rock cannot, so save the drill for where it is needed.",
   [R(0, 0, 840, 360, "rock"), R(20, 70, 800, F - 70, "air"), E(420, 80, 400, 50, "air"),
-   R(0, F, 840, 60), hill(20, 160, F, 4), R(200, F, 6, 12, "air"),
-   E(360, 250, 40, 60, "crystal"), P([(320, F), (340, 200), (360, F)], "crystal"), P([(380, F), (400, 210), (410, F)], "crystal"),
-   E(360, 300, 50, 6, "crystal"),
-   R(420, F, 420, 60, "rock"), R(600, F, 60, 12, "crystal"), R(560, F + 12, 160, 26, "air"), E(640, F + 12, 80, 6, "air"),
+   R(0, F, 840, 60, "rock"), hill(20, 160, F, 3, "rock"),
+   R(220, F - 16, 22, 16, "crystal"), E(231, F - 16, 11, 4, "crystal"),
+   R(380, 70, 100, F - 94, "rock"), E(430, F - 24, 50, 4, "rock"), R(420, F - 24, 40, 24, "crystal"),
+   R(600, F, 60, 12, "crystal"), R(560, F + 12, 160, 26, "air"), E(640, F + 12, 80, 6, "air"),
    R(760, F, 60, 60, "air"), R(760, 340, 60, 20, "rock"),
-   P([(250, 70), (270, 70), (262, 130)], "crystal"), P([(520, 70), (560, 70), (544, 150)], "rock"),
-   P([(700, 70), (720, 70), (712, 110)], "crystal")],
-  (60, 250), exit_at(690, F + 38), 18, 13, {"freeze": 1, "tunnel": 1, "dig": 1},
-  [S("freeze", 203, F + 11, 1), S("tunnel", 310, F - 1, 1), S("dig", 630, F - 1, 1)],
+   P([(250, 70), (270, 70), (262, 130)], "crystal"), P([(700, 70), (720, 70), (712, 110)], "crystal")],
+  (60, 250), exit_at(690, F + 38), 18, 15, {"spring": 2, "tunnel": 1, "dig": 1},
+  [S("spring", 196, F - 1, 1), S("tunnel", 410, F - 1, 1), S("dig", 630, F - 1, 1)],
   water=[W(760, 310, 60, 30)], w=840, h=360, interval=30)
 
-# 25 Time pressure: a fast crowd and an edge close by
+# 25 Time pressure: a fast crowd runs for the edge, the only soft ground is behind them,
+# and the gate below sits behind a wall of soil
 L("Rush Hour", "They come quickly and they do not wait, and neither can you.",
-  [R(0, 0, 680, 300, "rock"), R(20, 40, 640, 220, "air"), E(340, 50, 320, 30, "air"),
-   R(0, 150, 300, 14), hill(30, 140, 150, 3), E(200, 164, 90, 5),
-   R(290, 164, 10, 46, "rock"), R(0, 210, 300, 90), R(80, 164, 40, 46), E(100, 170, 20, 8),
-   R(300, 150, 360, 150, "air"), R(300, 270, 360, 30, "rock"), island(380, 600, 200, 30, "rock", tip=20),
-   P([(200, 40), (230, 40), (214, 100)], "rock"), P([(480, 40), (500, 40), (490, 90)], "rock")],
-  (40, 110), exit_at(50, 210), 30, 27, {"stop": 1, "dig": 1, "tunnel": 1},
-  [S("stop", 270, 149, 1), S("dig", 200, 149, -1), S("tunnel", 130, 209, -1)],
-  water=[W(300, 240, 360, 30)], w=680, h=300, interval=12)
+  [R(0, 0, 720, 300, "rock"), R(20, 40, 680, 220, "air"), E(360, 50, 340, 30, "air"),
+   R(0, 150, 360, 14, "rock"), E(250, 164, 100, 5, "rock"), R(90, 150, 50, 14), hill(160, 300, 150, 2, "rock"),
+   R(350, 164, 10, 46, "rock"), R(0, 210, 360, 90), R(50, 164, 30, 46), E(65, 170, 15, 8),
+   R(360, 150, 340, 150, "air"), R(360, 270, 340, 30, "rock"), island(420, 640, 200, 30, "rock", tip=20),
+   P([(200, 40), (230, 40), (214, 100)], "rock"), P([(520, 40), (540, 40), (530, 90)], "rock")],
+  (180, 110), exit_at(34, 210), 30, 27, {"stop": 2, "dig": 1, "tunnel": 1},
+  [S("stop", 330, 149, 1), S("dig", 115, 149, -1), S("tunnel", 90, 209, -1)],
+  water=[W(360, 240, 340, 30)], w=720, h=300, interval=12)
 
 # 26 Glide scout: the crowd takes the long way down, one walker takes the short way
 L("Shortcut", "One cape is enough to be waiting at the bottom while the crowd takes the long way.",
   [R(0, 120, 400, 280, "rock"), R(0, 120, 400, 14), hill(30, 200, 120, 3), R(0, 60, 8, 60, "rock"),
    R(30, 134, 360, 46, "air"), R(360, 180, 30, 20, "air"), R(30, 200, 360, 40, "air"),
    R(30, 240, 30, 20, "air"), R(30, 260, 370, 40, "air"), E(210, 134, 150, 6, "air"), E(200, 240, 140, 5, "rock"),
-   R(400, 330, 500, 70), hill(420, 620, 330, 5), hill(680, 900, 330, 6), R(640, 330, 14, 70, "air"),
-   R(640, 380, 14, 20, "rock"), R(892, 260, 8, 70, "rock"),
+   R(400, 330, 500, 70), hill(420, 620, 330, 5), hill(680, 900, 330, 6), R(640, 330, 10, 70, "air"),
+   R(640, 380, 10, 20, "rock"), R(892, 260, 8, 70, "rock"),
    island(500, 700, 150, 30, "rock", tip=25), island(740, 860, 210, 20, tip=15)],
-  (40, 90), exit_at(850, 330), 20, 16, {"glide": 1, "stop": 1, "ramp": 1, "dig": 1},
-  [S("glide", 340, 119, 1), S("stop", 330, 119, 1), S("ramp", 634, 329, 1), S("dig", 100, 119, -1)],
-  water=[W(640, 334, 14, 46)], w=900, h=400, interval=25)
+  (40, 90), exit_at(850, 330), 20, 16, {"glide": 2, "stop": 1, "ramp": 1, "dig": 1},
+  [S("glide", 340, 119, 1), S("stop", 330, 119, 1), S("ramp", 633, 329, 1), S("dig", 100, 119, -1)],
+  water=[W(640, 334, 10, 46)], w=900, h=400, interval=25)
 
 # 27 Stop or freeze: one gate must open later, the other never
 F = 280
 L("Gatekeepers", "One gate will have to open again and the other must hold, so choose who stands where.",
-  [island(60, 520, F, 50, tip=60), island(534, 760, F, 40, tip=40), R(752, 230, 8, 50, "rock"),
+  [island(60, 520, F, 50, tip=60), island(530, 760, F, 40, tip=40), R(752, 230, 8, 50, "rock"),
    island(200, 330, 120, 20, "rock", tip=20), island(600, 700, 160, 16, tip=12),
    P([(300, F), (330, F), (316, F - 4)]), P([(400, F), (440, F), (420, F - 3)])],
-  (200, 230), exit_at(690, F), 25, 21, {"stop": 1, "freeze": 1, "ramp": 1},
-  [S("ramp", 512, F - 1, 1), S("stop", 470, F - 1, 1), S("freeze", 100, F - 1, -1), REL(470, F - 1, 900)],
+  (200, 230), exit_at(690, F), 25, 21, {"stop": 1, "freeze": 1, "ramp": 2},
+  [S("ramp", 513, F - 1, 1), S("stop", 470, F - 1, 1), S("freeze", 100, F - 1, -1), REL(470, F - 1, 900)],
   w=800, h=360, interval=20)
 
-# 28 Spring, freeze, dig: up onto a high island, over its trap, then down through it
-L("Comet Trail", "Up, across and down to the gate on the lowest island.",
-  [island(30, 330, 260, 50, tip=40), R(330, 214, 12, 46, "rock"), E(336, 214, 6, 4, "rock"), R(20, 220, 10, 40, "rock"),
-   island(342, 700, 220, 14, tip=0, steps=16), R(470, 220, 6, 12, "air"), R(700, 160, 10, 60, "rock"),
-   island(560, 860, 290, 40, tip=50), R(852, 240, 8, 50, "rock"), R(562, 272, 8, 18, "rock"),
-   island(150, 260, 120, 16, "rock", tip=14), island(760, 900, 150, 14, "rock", tip=10)],
-  (60, 210), exit_at(820, 290), 20, 16, {"spring": 1, "freeze": 1, "dig": 1},
-  [S("spring", 310, 259, 1), S("freeze", 473, 231, 1), S("dig", 640, 219, 1)],
-  w=900, h=380, interval=30)
+# 28 Choose, between islands: the low wall takes a ramp or a spring, the post and the gap behind it
+# only a spring, then dig down to the gate on the island below
+L("Comet Trail", "Look at every gap before you choose what to jump with.",
+  [island(30, 330, 240, 50, tip=40), R(20, 200, 10, 40, "rock"), R(220, 232, 16, 8, "crystal"),
+   R(330, 214, 10, 26, "rock"), island(360, 760, 236, 30, "rock", tip=20, steps=16), R(560, 236, 40, 14),
+   R(560, 250, 40, 40, "air"), island(500, 680, 290, 30, tip=30),
+   island(150, 260, 120, 16, "rock", tip=14), island(600, 760, 150, 14, "rock", tip=10)],
+  (60, 210), exit_at(630, 290), 20, 16, {"ramp": 1, "spring": 1, "dig": 2},
+  [S("ramp", 203, 239, 1), S("spring", 312, 239, 1), S("dig", 580, 235, 1)],
+  w=820, h=380, interval=30)
 
 # 29 Ramp, stop, spring, freeze: bridge a stream, jump past the gate, turn the crowd back to it
 F = 300
 L("Night Watch", "The gate is easy to fly over, so make sure the crowd comes back for it.",
-  [R(0, F, 200, 60), hill(20, 150, F, 4), R(200, F, 14, 60, "air"), R(200, 340, 14, 20, "rock"),
-   R(214, F - 8, 30, 68), R(244, F - 2, 156, 62), hill(270, 350, F - 2, 2), R(0, 200, 8, 100, "rock"),
+  [R(0, F, 200, 60), hill(20, 150, F, 4), R(200, F, 10, 60, "air"), R(200, 340, 10, 20, "rock"),
+   R(210, F - 8, 34, 68), R(244, F - 2, 156, 62), hill(270, 350, F - 2, 2), R(0, 200, 8, 100, "rock"),
    R(400, 254, 160, 106, "rock"), E(480, 254, 80, 5, "rock"), R(400, 250, 160, 4, "air"),
    R(560, 254, 240, 106, "air"), R(560, 340, 240, 20, "rock"), island(600, 760, 220, 30, "rock", tip=30),
    island(100, 220, 120, 16, tip=12), island(560, 700, 80, 14, "rock", tip=14)],
-  (40, 250), exit_at(407, 254), 25, 22, {"ramp": 1, "stop": 1, "spring": 1, "freeze": 1},
-  [S("ramp", 195, F - 1, 1), S("stop", 180, F - 1, 1), S("spring", 382, F - 3, 1), S("freeze", 545, 253, 1),
+  (40, 250), exit_at(407, 254), 25, 22, {"ramp": 2, "stop": 1, "spring": 1, "freeze": 1},
+  [S("ramp", 193, F - 1, 1), S("stop", 180, F - 1, 1), S("spring", 382, F - 3, 1), S("freeze", 545, 253, 1),
    REL(180, F - 1, 900)],
-  water=[W(200, F + 4, 14, 36), W(560, 300, 240, 40)], w=800, h=360, interval=25)
+  water=[W(200, F + 4, 10, 36), W(560, 300, 240, 40)], w=800, h=360, interval=25)
 
 # 30 Finale: every Stardust lesson on one long road home
 L("Homeward", "The last gate is far away, and every job you have will matter.",
-  [island(20, 312, 140, 40, tip=50), R(20, 140, 292, 20), R(180, 140, 6, 12, "air"), hill(40, 160, 140, 3),
+  [island(20, 312, 140, 40, tip=50), R(20, 140, 292, 20), pit(179, 140, 8, 12), hill(40, 160, 140, 3),
    R(300, 104, 12, 36, "rock"), E(306, 104, 6, 3, "rock"), R(10, 80, 10, 80, "rock"),
    R(312, 140, 208, 20, "rock"), R(450, 140, 40, 20), R(512, 104, 8, 36, "rock"), E(516, 104, 4, 3, "rock"),
    R(320, 205, 640, 195), R(312, 160, 8, 45, "rock"), hill(330, 440, 205, 3),
    E(560, 205, 34, 56), E(575, 160, 18, 16), P([(586, 205), (606, 205), (590, 172)]),
-   R(640, 205, 14, 195, "air"), R(640, 380, 14, 20, "rock"),
+   R(640, 205, 10, 195, "air"), R(640, 380, 10, 20, "rock"),
    hill(660, 800, 205, 5), hill(800, 960, 205, 4), R(952, 150, 8, 55, "rock"),
    island(580, 740, 50, 16, "rock", tip=14), island(780, 900, 110, 14, tip=12), island(330, 420, 50, 10, "rock", tip=10)],
-  (50, 100), exit_at(920, 205), 30, 28, {"freeze": 1, "spring": 1, "dig": 1, "stop": 1, "ramp": 1, "tunnel": 1},
-  [S("freeze", 183, 151, 1), S("spring", 278, 139, 1), S("dig", 470, 139, 1), S("stop", 440, 139, 1),
-   S("tunnel", 518, 204, 1), S("ramp", 635, 204, 1), REL(440, 139, 1600)],
-  water=[W(640, 209, 14, 171)], w=960, h=400, interval=40)
+  (50, 100), exit_at(920, 205), 30, 28, {"freeze": 2, "spring": 1, "dig": 1, "stop": 1, "ramp": 1, "tunnel": 1},
+  [S("freeze", 183, 151, 1, exact=True), S("spring", 278, 139, 1), S("dig", 470, 139, 1), S("stop", 440, 139, 1),
+   S("tunnel", 518, 204, 1), S("ramp", 633, 204, 1), REL(440, 139, 1600)],
+  water=[W(640, 209, 10, 171)], w=960, h=400, interval=40)
 
 level_count = len(levels)
 

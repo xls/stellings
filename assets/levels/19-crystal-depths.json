@@ -2,7 +2,7 @@
   "name": "Crystal Depths",
   "hint": "A long way down through the caves, and every obstacle needs its own answer.",
   "group": "Caverns",
-  "width": 960,
+  "width": 800,
   "height": 400,
   "spawn": [
     50,
@@ -10,8 +10,8 @@
   ],
   "spawn_dir": 1,
   "exit": {
-    "x": 922,
-    "y": 296,
+    "x": 52,
+    "y": 241,
     "w": 16,
     "h": 14
   },
@@ -29,7 +29,7 @@
       "kind": "rect",
       "x": 0,
       "y": 0,
-      "w": 960,
+      "w": 800,
       "h": 400,
       "material": "rock"
     },
@@ -37,25 +37,17 @@
       "kind": "rect",
       "x": 20,
       "y": 40,
-      "w": 920,
-      "h": 330,
+      "w": 760,
+      "h": 150,
       "material": "air"
     },
     {
       "kind": "ellipse",
-      "cx": 480,
+      "cx": 400,
       "cy": 50,
-      "rx": 460,
+      "rx": 380,
       "ry": 40,
       "material": "air"
-    },
-    {
-      "kind": "rect",
-      "x": 0,
-      "y": 130,
-      "w": 260,
-      "h": 270,
-      "material": "rock"
     },
     {
       "kind": "rect",
@@ -86,58 +78,16 @@
       "x": 260,
       "y": 190,
       "w": 440,
-      "h": 210,
-      "material": "rock"
-    },
-    {
-      "kind": "rect",
-      "x": 260,
-      "y": 190,
-      "w": 440,
-      "h": 14,
+      "h": 4,
       "material": "soil"
     },
     {
       "kind": "rect",
-      "x": 450,
+      "x": 384,
       "y": 190,
-      "w": 6,
-      "h": 12,
-      "material": "air"
-    },
-    {
-      "kind": "ellipse",
-      "cx": 480,
-      "cy": 300,
-      "rx": 170,
-      "ry": 45,
-      "material": "air"
-    },
-    {
-      "kind": "ellipse",
-      "cx": 420,
-      "cy": 330,
-      "rx": 60,
-      "ry": 25,
-      "material": "air"
-    },
-    {
-      "kind": "poly",
-      "points": [
-        [
-          330,
-          270
-        ],
-        [
-          360,
-          270
-        ],
-        [
-          346,
-          300
-        ]
-      ],
-      "material": "rock"
+      "w": 18,
+      "h": 15,
+      "material": "soil"
     },
     {
       "kind": "rect",
@@ -157,43 +107,51 @@
     },
     {
       "kind": "rect",
-      "x": 700,
-      "y": 250,
-      "w": 240,
-      "h": 14,
-      "material": "soil"
-    },
-    {
-      "kind": "rect",
-      "x": 700,
-      "y": 310,
-      "w": 240,
-      "h": 90,
-      "material": "soil"
-    },
-    {
-      "kind": "rect",
-      "x": 700,
-      "y": 264,
-      "w": 240,
-      "h": 46,
+      "x": 100,
+      "y": 205,
+      "w": 340,
+      "h": 50,
       "material": "air"
     },
     {
       "kind": "ellipse",
-      "cx": 880,
-      "cy": 310,
-      "rx": 40,
-      "ry": 60,
+      "cx": 300,
+      "cy": 205,
+      "rx": 120,
+      "ry": 8,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 100,
+      "y": 205,
+      "w": 30,
+      "h": 50,
       "material": "soil"
     },
     {
-      "kind": "ellipse",
-      "cx": 870,
-      "cy": 265,
-      "rx": 20,
-      "ry": 20,
-      "material": "soil"
+      "kind": "rect",
+      "x": 30,
+      "y": 205,
+      "w": 70,
+      "h": 50,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 700,
+      "y": 190,
+      "w": 80,
+      "h": 210,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 700,
+      "y": 380,
+      "w": 80,
+      "h": 20,
+      "material": "rock"
     },
     {
       "kind": "poly",
@@ -250,7 +208,14 @@
       "material": "rock"
     }
   ],
-  "water": [],
+  "water": [
+    {
+      "x": 700,
+      "y": 340,
+      "w": 80,
+      "h": 40
+    }
+  ],
   "solution": [
     {
       "job": "spring",
@@ -261,24 +226,24 @@
     },
     {
       "job": "freeze",
-      "x": 453,
-      "y": 201,
+      "x": 690,
+      "y": 189,
       "tol": 2,
       "dir": 1
     },
     {
       "job": "dig",
-      "x": 780,
-      "y": 249,
+      "x": 392,
+      "y": 189,
       "tol": 2,
-      "dir": 1
+      "dir": -1
     },
     {
       "job": "tunnel",
-      "x": 830,
-      "y": 309,
+      "x": 140,
+      "y": 254,
       "tol": 2,
-      "dir": 1
+      "dir": -1
     }
   ]
 }

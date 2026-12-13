@@ -31,6 +31,7 @@ pub struct Spring {
     pub last_launch: Option<u64>,
 }
 
+#[derive(Clone)]
 pub struct World {
     pub tick: u64,
     pub terrain: Terrain,
@@ -156,21 +157,20 @@ impl World {
         }
     }
 
+    /// Lost once the quota is out of reach. Won when the player finishes, or when the quota is met and
+    /// nobody but stoppers is left moving. Below the quota the level keeps running while standing
+    /// stoppers could still be released and make up the difference.
     pub fn outcome(&self) -> Outcome {
-        if self.max_possible() < self.level.quota {
+        let quota = self.level.quota;
+        if self.max_possible() < quota {
             return Outcome::Lost;
         }
-        let all_out = self.nuked || self.spawned == self.level.walker_count;
-        // stoppers alone cannot change the result, so they do not keep the level running
-        let moving = self.walkers.iter().any(|w| w.is_pending() || matches!(w.state, State::Exiting { .. }));
-        let done = self.finished || (all_out && !moving);
-        if !done {
-            Outcome::Running
-        } else if self.saved >= self.level.quota {
-            Outcome::Won
-        } else {
-            Outcome::Lost
+        if self.finished {
+            return if self.saved >= quota { Outcome::Won } else { Outcome::Lost };
         }
+        let all_out = self.nuked || self.spawned == self.level.walker_count;
+        let moving = self.walkers.iter().any(|w| w.is_pending() || matches!(w.state, State::Exiting { .. }));
+        if all_out && !moving && self.saved >= quota { Outcome::Won } else { Outcome::Running }
     }
 
     /// The most walkers that could still be saved: saved, coming, and every walker still in play.

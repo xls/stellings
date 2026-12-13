@@ -10,14 +10,14 @@
   ],
   "spawn_dir": 1,
   "exit": {
-    "x": 592,
+    "x": 602,
     "y": 213,
     "w": 16,
     "h": 14
   },
   "walker_count": 12,
-  "quota": 11,
-  "spawn_interval": 60,
+  "quota": 10,
+  "spawn_interval": 15,
   "jobs": {
     "ramp": 2,
     "stop": 2
@@ -27,15 +27,15 @@
       "kind": "rect",
       "x": 0,
       "y": 230,
-      "w": 400,
+      "w": 422,
       "h": 40,
       "material": "soil"
     },
     {
       "kind": "rect",
-      "x": 416,
+      "x": 430,
       "y": 230,
-      "w": 224,
+      "w": 210,
       "h": 40,
       "material": "soil"
     },
@@ -49,17 +49,17 @@
     },
     {
       "kind": "ellipse",
-      "cx": 545,
+      "cx": 555,
       "cy": 230,
-      "rx": 95,
+      "rx": 85,
       "ry": 6,
       "material": "soil"
     },
     {
       "kind": "rect",
-      "x": 400,
+      "x": 422,
       "y": 262,
-      "w": 16,
+      "w": 8,
       "h": 8,
       "material": "rock"
     },
@@ -74,33 +74,34 @@
   ],
   "water": [
     {
-      "x": 400,
+      "x": 422,
       "y": 234,
-      "w": 16,
+      "w": 8,
       "h": 28
     }
   ],
   "solution": [
     {
-      "job": "ramp",
-      "x": 394,
+      "job": "stop",
+      "x": 362,
       "y": 229,
       "tol": 2,
-      "dir": 1
+      "dir": 1,
+      "after": 354
     },
     {
-      "job": "stop",
-      "x": 350,
+      "job": "ramp",
+      "x": 413,
       "y": 229,
       "tol": 2,
       "dir": 1
     },
     {
       "release": true,
-      "x": 350,
+      "x": 362,
       "y": 229,
       "tol": 8,
-      "after": 700
+      "after": 720
     }
   ]
 }

@@ -104,7 +104,7 @@ impl Job {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum State {
     Walking,
     Falling { dist: i32 },
@@ -556,13 +556,27 @@ impl Walker {
         State::Digging { timer: DIG_PERIOD }
     }
 
-    /// True when the job would do something here: soil under a digger, soil ahead of a tunneler.
+    /// True when the job would do something here and not give up at once: soil under a digger,
+    /// soil ahead of a tunneler with no rock right in front, head room ahead of a ramp builder.
     pub fn job_useful(&self, t: &Terrain, job: Job) -> bool {
         match job {
             Job::Dig => grounded(t, self.x, self.y) && self.ground_below(t).diggable(),
-            Job::Tunnel => self.dirt_ahead(t, TUNNEL_LOOKAHEAD),
+            Job::Tunnel => self.dirt_ahead(t, TUNNEL_LOOKAHEAD) && !self.rock_in_front(t),
+            Job::Ramp => self.ramp_head_room(t),
             _ => true,
         }
+    }
+
+    /// True when the column right in front of the body holds something solid that cannot be dug.
+    fn rock_in_front(&self, t: &Terrain) -> bool {
+        let front = self.x + self.dir;
+        (self.y - HEIGHT + 1..=self.y).any(|y| !t.get(front, y).diggable() && t.solid(front, y))
+    }
+
+    /// True when a ramp builder here has room to lay its next plank and step up onto it.
+    fn ramp_head_room(&self, t: &Terrain) -> bool {
+        let nx = self.x + 2 * self.dir;
+        (self.y - HEIGHT..self.y).all(|y| !t.solid(nx, y) && !t.solid(self.x + self.dir, y))
     }
 
     /// Material the walker stands on. Over a one pixel gap, the left side.
@@ -585,11 +599,11 @@ impl Walker {
         if timer > 0 {
             return State::Tunneling { timer: timer - 1 };
         }
-        let body = self.y - HEIGHT + 1..=self.y;
-        let front = self.x + self.dir;
-        if body.clone().any(|y| !t.get(front, y).diggable() && t.solid(front, y)) {
+        if self.rock_in_front(t) {
             return State::Shrug { timer: SHRUG_TICKS };
         }
+        let body = self.y - HEIGHT + 1..=self.y;
+        let front = self.x + self.dir;
         if !self.dirt_ahead(t, TUNNEL_REACH + 1) {
             // walk on toward soil that is close, then start drilling
             if self.dirt_ahead(t, TUNNEL_LOOKAHEAD) {
@@ -621,8 +635,7 @@ impl Walker {
         // plank on the feet row, reaching forward; then step up onto it
         let (a, b) = if self.dir > 0 { (self.x, self.x + PLANK_LEN - 1) } else { (self.x - PLANK_LEN + 1, self.x) };
         let nx = self.x + 2 * self.dir;
-        let head_room = (self.y - HEIGHT..self.y).all(|y| !t.solid(nx, y) && !t.solid(self.x + self.dir, y));
-        if !head_room {
+        if !self.ramp_head_room(t) {
             self.dir = -self.dir;
             return State::Shrug { timer: SHRUG_TICKS };
         }

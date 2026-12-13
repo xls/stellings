@@ -12,8 +12,8 @@ fn main() {
             }
             let r = sim::solution::run(&sim::solution::without_step(&level, k), sim::solution::MAX_TICKS);
             let job = level.solution[k].job.map_or("?", |j| j.key());
-            let verdict = if r.outcome == sim::Outcome::Won { "SPARE".to_string() } else { format!("{:?}", r.outcome) };
-            line += &format!(" {k}:{job}={verdict}");
+            let verdict = if r.saved >= r.quota { "SPARE".to_string() } else { format!("{:?}", r.outcome) };
+            line += &format!(" {k}:{job}={verdict}({})", r.saved);
         }
         println!("{line}");
     }
