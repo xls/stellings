@@ -282,7 +282,7 @@ impl Game {
         self.fast = false;
         self.paused = false;
         self.restart();
-        self.feedback.push(Feedback::Music(Tune::Level((self.level_index % 4) as u8)));
+        self.feedback.push(Feedback::Music(Tune::Level((self.level_index % 10) as u8)));
     }
 
     /// Physical pixels per logical pixel, from the platform.

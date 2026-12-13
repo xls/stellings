@@ -133,6 +133,8 @@ const EMPTY_ROW: Row = Row { note: NoteCmd::None, inst: None, fx: Effect::None }
 #[derive(Clone, Copy, Debug)]
 pub struct SongDef {
     pub tempo: u8,
+    /// SID master volume 0-15 (15 for most songs; lower to balance loud songs).
+    pub volume: u8,
     pub patterns: &'static [&'static str],
     /// Each entry: (pattern index, transpose in semitones) for voices 1, 2, 3.
     pub order: &'static [[(u8, i8); 3]],
@@ -144,6 +146,8 @@ pub struct SongDef {
 #[derive(Clone, Debug)]
 pub struct Song {
     pub tempo: u8,
+    /// SID master volume 0-15.
+    pub volume: u8,
     pub patterns: Vec<Vec<Row>>,
     pub order: Vec<[(u8, i8); 3]>,
     pub loop_to: Option<usize>,
@@ -167,6 +171,7 @@ impl Song {
         }
         Ok(Song {
             tempo: def.tempo.max(1),
+            volume: def.volume.min(15),
             patterns,
             order: def.order.to_vec(),
             loop_to: def.loop_to.map(|l| l as usize),
@@ -368,6 +373,7 @@ pub struct MusicPlayer {
     row: usize,
     tick: u8,
     tempo: u8,
+    volume: u8,
     chans: [Chan; 3],
     filter_owner: Option<usize>,
     filter_prog: Option<FilterProg>,
@@ -386,6 +392,7 @@ impl MusicPlayer {
             row: 0,
             tick: 0,
             tempo: 6,
+            volume: 15,
             chans: [Chan::new(); 3],
             filter_owner: None,
             filter_prog: None,
@@ -407,12 +414,13 @@ impl MusicPlayer {
         self.row = 0;
         self.tick = 0;
         self.tempo = song.tempo;
+        self.volume = song.volume;
         self.chans = [Chan::new(); 3];
         self.filter_owner = None;
         self.filter_prog = None;
         self.filter_mode = 0;
         sid.write(0x17, 0x00);
-        sid.write(0x18, 0x0f);
+        sid.write(0x18, self.volume);
     }
 
     /// Stop playing. With `fast`, use a short release so the music fades quickly.
@@ -670,7 +678,7 @@ impl MusicPlayer {
         sid.write(0x15, (c & 7) as u8);
         sid.write(0x16, (c >> 3) as u8);
         let mode = if self.filter_owner.is_some() { self.filter_mode } else { 0 };
-        sid.write(0x18, mode | 0x0f);
+        sid.write(0x18, mode | self.volume);
     }
 }
 
@@ -836,7 +844,7 @@ mod tests {
     }
 
     fn run(pattern: &'static [&'static str], frames: usize) -> Vec<[u8; 0x19]> {
-        let def = SongDef { tempo: 4, patterns: pattern, order: &[[(0, 0), (1, 0), (1, 0)]], loop_to: Some(0) };
+        let def = SongDef { tempo: 4, volume: 15, patterns: pattern, order: &[[(0, 0), (1, 0), (1, 0)]], loop_to: Some(0) };
         let song = Song::compile(&def).unwrap();
         let mut sid = Sid::new(44_100);
         let mut p = MusicPlayer::new(&crate::music::INSTRUMENTS);

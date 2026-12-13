@@ -35,13 +35,47 @@ pub enum Track {
     Level2,
     Level3,
     Level4,
+    Level5,
+    Level6,
+    Level7,
+    Level8,
+    Level9,
+    Level10,
     Win,
     Lose,
 }
 
 impl Track {
-    pub const ALL: [Track; 7] =
-        [Track::Title, Track::Level1, Track::Level2, Track::Level3, Track::Level4, Track::Win, Track::Lose];
+    /// All tracks, in declaration order.
+    pub const ALL: [Track; 13] = [
+        Track::Title,
+        Track::Level1,
+        Track::Level2,
+        Track::Level3,
+        Track::Level4,
+        Track::Level5,
+        Track::Level6,
+        Track::Level7,
+        Track::Level8,
+        Track::Level9,
+        Track::Level10,
+        Track::Win,
+        Track::Lose,
+    ];
+
+    /// The ten level songs, in play order.
+    pub const LEVELS: [Track; 10] = [
+        Track::Level1,
+        Track::Level2,
+        Track::Level3,
+        Track::Level4,
+        Track::Level5,
+        Track::Level6,
+        Track::Level7,
+        Track::Level8,
+        Track::Level9,
+        Track::Level10,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -50,6 +84,12 @@ impl Track {
             Track::Level2 => "level2",
             Track::Level3 => "level3",
             Track::Level4 => "level4",
+            Track::Level5 => "level5",
+            Track::Level6 => "level6",
+            Track::Level7 => "level7",
+            Track::Level8 => "level8",
+            Track::Level9 => "level9",
+            Track::Level10 => "level10",
             Track::Win => "win",
             Track::Lose => "lose",
         }
@@ -67,6 +107,12 @@ impl Track {
             Track::Level2 => &music::LEVEL2,
             Track::Level3 => &music::LEVEL3,
             Track::Level4 => &music::LEVEL4,
+            Track::Level5 => &music::LEVEL5,
+            Track::Level6 => &music::LEVEL6,
+            Track::Level7 => &music::LEVEL7,
+            Track::Level8 => &music::LEVEL8,
+            Track::Level9 => &music::LEVEL9,
+            Track::Level10 => &music::LEVEL10,
             Track::Win => &music::WIN,
             Track::Lose => &music::LOSE,
         }
@@ -361,12 +407,26 @@ mod tests {
                     assert!((3.5..=4.5).contains(&len), "{:?} {len} s", t);
                     assert!(a.track_loop_seconds(t).is_none());
                 }
-                _ => {
+                Track::Level1 | Track::Level2 | Track::Level3 | Track::Level4 => {
                     let lp = a.track_loop_seconds(t).unwrap();
                     assert!((45.0..=90.0).contains(&lp), "{:?} loop {lp} s", t);
                 }
+                _ => {
+                    let lp = a.track_loop_seconds(t).unwrap();
+                    assert!((45.0..=75.0).contains(&lp), "{:?} loop {lp} s", t);
+                    assert!(len <= 80.0, "{:?} pass {len} s", t);
+                }
             }
         }
+    }
+
+    #[test]
+    fn track_order_matches_enum() {
+        for (i, t) in Track::ALL.iter().enumerate() {
+            assert_eq!(*t as usize, i);
+        }
+        assert_eq!(Track::LEVELS.len(), 10);
+        assert!(Track::LEVELS.iter().all(|t| t.loops()));
     }
 
     #[test]

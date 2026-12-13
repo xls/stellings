@@ -8,7 +8,9 @@
 //! Instruments (two-digit numbers in the pattern text):
 //! 00 pulse bass, 01 pulse lead, 02 arp chord, 03 kick, 04 snare,
 //! 05 hi-hat, 06 triangle pad lead, 07 filtered saw bass, 08 pluck lead,
-//! 09 glass arp, 10 saw lead, 11 soft triangle bass.
+//! 09 glass arp, 10 saw lead, 11 soft triangle bass, 12 PWM brass lead,
+//! 13 tuned tom, 14 filter-sweep arp, 15 slap bass, 16 chase lead,
+//! 17 waltz lead.
 
 use crate::sid::fmode;
 use crate::tracker::{FilterProg, Instrument, Pitch, PulseProg, SongDef, WaveStep};
@@ -54,7 +56,7 @@ const fn filt(mut i: Instrument, f: FilterProg) -> Instrument {
 
 use Pitch::{Abs, Rel};
 
-pub static INSTRUMENTS: [Instrument; 12] = [
+pub static INSTRUMENTS: [Instrument; 18] = [
     // 00 pulse bass
     inst(0x09, 0x58, &[w(PULSE, Rel(0))], PulseProg { start: 0x300, speed: 0x18, lo: 0x200, hi: 0xa00 }),
     // 01 pulse lead
@@ -118,6 +120,58 @@ pub static INSTRUMENTS: [Instrument; 12] = [
     vib(inst(0x19, 0xa9, &[w(SAW, Rel(0))], NO_PULSE), 10, 5, 3),
     // 11 soft triangle bass
     inst(0x0a, 0x8a, &[w(TRI, Rel(0))], NO_PULSE),
+    // 12 PWM brass lead: wide, fast pulse-width sweep
+    vib(
+        inst(0x48, 0x89, &[w(PULSE, Rel(0))], PulseProg { start: 0x200, speed: 0x30, lo: 0x200, hi: 0xd00 }),
+        14,
+        5,
+        3,
+    ),
+    // 13 tuned tom: noise hit, then a falling square at the played note
+    inst(
+        0x08,
+        0x00,
+        &[
+            w(NOISE, Abs(70)),
+            w(PULSE, Rel(0)),
+            w(PULSE, Rel(-1)),
+            w(PULSE, Rel(-2)),
+            w(PULSE, Rel(-3)),
+            w(PULSE, Rel(-4)),
+        ],
+        NO_PULSE,
+    ),
+    // 14 filter-sweep arp: resonant low-pass opening on every note
+    filt(
+        inst(0x09, 0x6a, &[w(PULSE, Rel(0))], PulseProg { start: 0x500, speed: 0x14, lo: 0x300, hi: 0xb00 }),
+        FilterProg { mode: fmode::LP, res: 8, start: 0x180, speed: 3, lo: 0x100, hi: 0x600 },
+    ),
+    // 15 slap bass: saw octave snap, then pulse
+    inst(
+        0x08,
+        0x48,
+        &[w(SAW, Rel(12)), w(PULSE, Rel(0))],
+        PulseProg { start: 0x300, speed: 0x20, lo: 0x200, hi: 0x900 },
+    ),
+    // 16 chase lead: narrow pulse with an octave blip
+    vib(
+        inst(
+            0x08,
+            0x88,
+            &[w(PULSE, Rel(12)), w(PULSE, Rel(0))],
+            PulseProg { start: 0x180, speed: 0x10, lo: 0x100, hi: 0x600 },
+        ),
+        8,
+        7,
+        2,
+    ),
+    // 17 waltz lead: soft attack, slow pulse drift, gentle vibrato
+    vib(
+        inst(0x4a, 0x9a, &[w(PULSE, Rel(0))], PulseProg { start: 0x800, speed: 0x08, lo: 0x500, hi: 0xb00 }),
+        10,
+        4,
+        4,
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -136,6 +190,7 @@ const T_L: u8 = 7; // first lead pattern
 
 pub static TITLE: SongDef = SongDef {
     tempo: 6,
+    volume: 15,
     patterns: &[
         // 0 groove: kick, bass, snare
         "C-303 ... C-200 C-3 D-404 ... C-200 G-2 C-303 ... C-300 ... D-404 ... C-200 G-2",
@@ -231,6 +286,7 @@ const B_L: u8 = 6;
 
 pub static LEVEL1: SongDef = SongDef {
     tempo: 5,
+    volume: 15,
     patterns: &[
         "C-303 ... C-300 C-3 C-2 ... D-404 ... C-303 C-200 C-3 ... D-404 ... C-200 C-3",
         "C-303 ... C-300 C-3 C-2 ... D-404 ... D-404 ... D-4 D-4 D-4 ... D-4 D-4",
@@ -313,6 +369,7 @@ const M_L: u8 = 4;
 
 pub static LEVEL2: SongDef = SongDef {
     tempo: 7,
+    volume: 15,
     patterns: &[
         "C-207 ...*7 C-2 ...*3 D-404 ...*3",
         "C-207 ... ... C-2 ... ... C-3 ... C-303 ... C-207 ... D-404 ... C-207 G-2",
@@ -382,6 +439,7 @@ const D_L: u8 = 4;
 
 pub static LEVEL3: SongDef = SongDef {
     tempo: 5,
+    volume: 15,
     patterns: &[
         "C-303 C-200 C-3 C-2 D-404 C-200 C-3 C-2 C-303 C-200 C-3 C-2 D-404 C-200 C-3 C-2",
         "C-303 C-200 C-3 C-2 D-404 C-200 C-3 C-2 D-404 D-4 C-303 D-404 D-4 D-4 D-4 D-4",
@@ -460,6 +518,7 @@ const R_L: u8 = 4;
 
 pub static LEVEL4: SongDef = SongDef {
     tempo: 8,
+    volume: 15,
     patterns: &[
         "C-211 ...*5 G-2 ...*5 C-3 ...*3",
         "C-211 ...*3 C-305 ... G-211 ...*3 C-305 ... C-311 ...*3",
@@ -524,6 +583,7 @@ pub static LEVEL4: SongDef = SongDef {
 /// Win: a rising sparkle run that lands on a long high C. 50 rows at tempo 4.
 pub static WIN: SongDef = SongDef {
     tempo: 4,
+    volume: 15,
     patterns: &[
         "C-303 ...*3 D-404 ...*3 C-303 ... D-404 D-4 C-200 ...*23 === ...*13",
         "C-508 E-5 G-5 C-6 E-5 G-5 C-6 E-6 G-5 C-6 E-6 G-6 C-601 ...*23 === ...*13",
@@ -536,6 +596,7 @@ pub static WIN: SongDef = SongDef {
 /// Lose: a slow falling minor line ending on a sighing leading tone. 32 rows at tempo 6.
 pub static LOSE: SongDef = SongDef {
     tempo: 6,
+    volume: 15,
     patterns: &[
         "A-211 ...*11 E-2 ...*15 === ...*3",
         "E-506 ...*3 C-5 ...*3 A-4 ...*3 G#4 ...*15 === ...*3",
@@ -543,4 +604,574 @@ pub static LOSE: SongDef = SongDef {
     ],
     order: &[[(0, 0), (1, 0), (2, 0)]],
     loop_to: None,
+};
+
+// ---------------------------------------------------------------------------
+// Level 5 "heroic march": G major, tempo 6, snare-roll drums, PWM brass lead.
+// Intro (2 bars), A: G D Em C G D C D. B: Em Bm C G Am D G G.
+// Bridge: F C D D. A again with high glass stabs. Loops after the intro.
+// ---------------------------------------------------------------------------
+
+const H_MARCH: u8 = 0;
+const H_ROLL: u8 = 1;
+const H_INTRO: u8 = 2;
+const H_MAJ: u8 = 3;
+const H_MIN: u8 = 4;
+const H_REST: u8 = 5;
+const H_HI: u8 = 6;
+const H_L: u8 = 7;
+
+pub static LEVEL5: SongDef = SongDef {
+    tempo: 6,
+    volume: 15,
+    patterns: &[
+        "C-303 ... C-200 ... D-404 ... D-4 D-4 C-303 ... G-200 ... D-404 ... C-300 ...",
+        "C-303 ... C-200 ... D-404 ... D-4 D-4 D-404 D-4 D-4 D-4 D-4 D-4 D-4 D-4",
+        "D-404 ... D-4 D-4 D-4 ... D-4 D-4 D-4 ... D-4 D-4 D-4 D-4 D-4 D-4",
+        "C-402A47 ...*3 C-4A47 ...*3 C-4A47 ...*3 C-4A47 ... C-4A47 ...",
+        "C-402A37 ...*3 C-4A37 ...*3 C-4A37 ...*3 C-4A37 ... C-4A37 ...",
+        "=== ...*15",
+        "... C-509A47 ... C-5A47 ... C-5A47 ... C-5A47 ... C-5A47 ... C-5A47 ... C-5A47 ... C-5A47",
+        // A
+        "D-512 ... ... G-5 ... ... B-5 ... D-6 ... ... ... B-5 ... G-5 ...",
+        "A-512 ... ... F#5 ... ... D-5 ... A-5 ... B-5 ... C-6 ... A-5 ...",
+        "B-512 ... ... ... G-5 ... E-5 ... G-5 ... B-5 ... E-6 ... D-6 ...",
+        "E-612 ... ... ... D-6 ... C-6 ... B-5 ... ... ... A-5 ... G-5 ...",
+        "D-512 ... G-5 ... B-5 ... D-6 ... G-6 ... ... ... F#6 ... E-6 ...",
+        "D-612 ... ... ... A-5 ... F#5 ... A-5 ... D-6 ... E-6 ... F#6 ...",
+        "G-612 ... ... ... E-6 ... C-6 ... E-6 ... G-6 ... A-6 ... G-6 ...",
+        "F#612 ...*5 E-6 ... D-6 ... ... ... === ... ... ...",
+        // B
+        "E-512 ... G-5 ... B-5 ... ... ... A-5 ... G-5 ... F#5 ... E-5 ...",
+        "D-512 ... F#5 ... B-5 ... ... ... A-5 ... F#5 ... D-5 ... ... ...",
+        "E-512 ... G-5 ... C-6 ... ... ... B-5 ... C-6 ... D-6 ... E-6 ...",
+        "D-612 ...*7 B-5 ... G-5 ... === ...*3",
+        "C-612 ... ... A-5 ... ... E-5 ... ... A-5 ... C-6 ... E-6 ... ...",
+        "F#612 ... ... D-6 ... ... A-5 ... ... D-6 ... F#6 ... A-6 ... ...",
+        "G-612 ...*11 F#6 ... E-6 ...",
+        "D-612 ...*7 === ...*7",
+        // bridge
+        "C-612 ...*5 A-5 ... F-5 ...*3 A-5 ... C-6 ...",
+        "G-612 ...*5 E-6 ... C-6 ...*3 E-6 ... G-6 ...",
+        "F#612 ...*3 E-6 ...*3 D-6 ...*3 C-6 ...*3",
+        "A-512 ... B-5 ... C-6 ... D-6 ... E-6 ... F#6 ... G-6 ... A-6 ...",
+    ],
+    order: &[
+        // intro: G D
+        [(H_INTRO, 0), (H_REST, 0), (H_MAJ, 7)],
+        [(H_ROLL, 2), (H_REST, 0), (H_MAJ, 2)],
+        // A: G D Em C G D C D
+        [(H_MARCH, -5), (H_L, 0), (H_MAJ, 7)],
+        [(H_MARCH, 2), (H_L + 1, 0), (H_MAJ, 2)],
+        [(H_MARCH, 4), (H_L + 2, 0), (H_MIN, 4)],
+        [(H_MARCH, 0), (H_L + 3, 0), (H_MAJ, 0)],
+        [(H_MARCH, -5), (H_L + 4, 0), (H_MAJ, 7)],
+        [(H_MARCH, 2), (H_L + 5, 0), (H_MAJ, 2)],
+        [(H_MARCH, 0), (H_L + 6, 0), (H_MAJ, 0)],
+        [(H_ROLL, 2), (H_L + 7, 0), (H_MAJ, 2)],
+        // B: Em Bm C G Am D G G
+        [(H_MARCH, 4), (H_L + 8, 0), (H_MIN, 4)],
+        [(H_MARCH, -1), (H_L + 9, 0), (H_MIN, -1)],
+        [(H_MARCH, 0), (H_L + 10, 0), (H_MAJ, 0)],
+        [(H_MARCH, -5), (H_L + 11, 0), (H_MAJ, 7)],
+        [(H_MARCH, -3), (H_L + 12, 0), (H_MIN, 9)],
+        [(H_MARCH, 2), (H_L + 13, 0), (H_MAJ, 2)],
+        [(H_MARCH, -5), (H_L + 14, 0), (H_MAJ, 7)],
+        [(H_ROLL, -5), (H_L + 15, 0), (H_MAJ, 7)],
+        // bridge: F C D D
+        [(H_MARCH, 5), (H_L + 16, 0), (H_MAJ, 5)],
+        [(H_MARCH, 0), (H_L + 17, 0), (H_MAJ, 0)],
+        [(H_MARCH, 2), (H_L + 18, 0), (H_MAJ, 2)],
+        [(H_INTRO, 2), (H_L + 19, 0), (H_MAJ, 2)],
+        // A again, high stabs
+        [(H_MARCH, -5), (H_L, 0), (H_HI, -5)],
+        [(H_MARCH, 2), (H_L + 1, 0), (H_HI, 2)],
+        [(H_MARCH, 4), (H_L + 2, 0), (H_MIN, 4)],
+        [(H_MARCH, 0), (H_L + 3, 0), (H_HI, 0)],
+        [(H_MARCH, -5), (H_L + 4, 0), (H_HI, -5)],
+        [(H_MARCH, 2), (H_L + 5, 0), (H_HI, 2)],
+        [(H_MARCH, 0), (H_L + 6, 0), (H_HI, 0)],
+        [(H_ROLL, 2), (H_L + 7, 0), (H_MAJ, 2)],
+    ],
+    loop_to: Some(2),
+};
+
+// ---------------------------------------------------------------------------
+// Level 6 "chase": D minor, tempo 4 (fast), 16th bass, filter-sweep arps.
+// Intro (2 bars), A: Dm Dm Bb C Dm Dm Bb A. B: Gm Gm Dm Dm Bb C A A.
+// Bridge: F C Gm A F C Bb A (half-time lead). A an octave up, then B again.
+// ---------------------------------------------------------------------------
+
+const C_RUN: u8 = 0;
+const C_FILL: u8 = 1;
+const C_INTRO: u8 = 2;
+const C_MIN: u8 = 3;
+const C_MAJ: u8 = 4;
+const C_REST: u8 = 5;
+const C_L: u8 = 6;
+
+pub static LEVEL6: SongDef = SongDef {
+    tempo: 4,
+    volume: 12,
+    patterns: &[
+        "C-303 C-200 C-3 C-2 D-404 C-200 C-3 C-2 C-303 C-200 C-3 C-2 D-404 C-200 C-3 D-404",
+        "C-303 C-200 C-3 C-2 D-404 C-200 C-3 C-2 C-413 C-4 A-3 A-3 G-3 G-3 D-404 D-4",
+        "C-303 ... C-200 ... C-303 ... C-200 ... C-303 ... C-200 ... C-303 C-200 C-3 C-2",
+        "C-414A37 ...*7 C-4A37 ...*7",
+        "C-414A47 ...*7 C-4A47 ...*7",
+        "=== ...*15",
+        // A
+        "D-516 D-5 ... A-5 ... ... G-5 F-5 E-5 ... F-5 ... D-5 ... ... ...",
+        "D-516 D-5 ... A-5 ... ... A#5 A-5 G-5 ... A-5 ... F-5 ... E-5 ...",
+        "D-516 ... F-5 ... A#5 ... D-6 ... C-6 ... A#5 ... A-5 ... F-5 ...",
+        "E-516 ... G-5 ... C-6 ... E-6 ... D-6 ... C-6 ... A#5 ... G-5 ...",
+        "F-516 F-5 ... C-6 ... ... A#5 A-5 G-5 ... A-5 ... D-6 ... ... ...",
+        "D-616 ... C-6 ... A#5 ... A-5 ... G-5 ... F-5 ... E-5 ... D-5 ...",
+        "C#516 ... E-5 ... A-5 ... C#6 ... E-6 ...*5 === ...",
+        // B
+        "G-516 ...*3 A#5 ...*3 D-6 ... C-6 ... A#5 ... A-5 ...",
+        "G-516 ...*3 D-6 ...*3 G-6 ... F-6 ... D-6 ... A#5 ...",
+        "A-516 ...*3 F-5 ...*3 D-5 ... E-5 ... F-5 ... A-5 ...",
+        "D-616 ...*11 === ...*3",
+        "F-516 ... A#5 ... D-6 ... F-6 ... E-6 ... D-6 ... C-6 ... A#5 ...",
+        "G-516 ... C-6 ... E-6 ... G-6 ... F-6 ... E-6 ... D-6 ... C-6 ...",
+        "C#616 ...*7 E-6 ...*7",
+        "A-516 ... C#6 ... E-6 ... A-6 ... ...*7 ===",
+        // bridge
+        "A-516 ...*7 C-6 ...*7",
+        "G-516 ...*7 E-5 ...*7",
+        "D-516 ...*7 A#5 ...*7",
+        "C#616 ...*7 A-5 ...*7",
+        "D-616 ...*7 F-6 ...*7",
+        "E-616 ... C#6 ... A-5 ... E-5 ... C#5 ... E-5 ... A-5 ... C#6 ...",
+    ],
+    order: &[
+        // intro: Dm A
+        [(C_INTRO, 2), (C_REST, 0), (C_MIN, 2)],
+        [(C_INTRO, -3), (C_REST, 0), (C_MAJ, 9)],
+        // A: Dm Dm Bb C Dm Dm Bb A
+        [(C_RUN, 2), (C_L, 0), (C_MIN, 2)],
+        [(C_RUN, 2), (C_L + 1, 0), (C_MIN, 2)],
+        [(C_RUN, -2), (C_L + 2, 0), (C_MAJ, -2)],
+        [(C_RUN, 0), (C_L + 3, 0), (C_MAJ, 0)],
+        [(C_RUN, 2), (C_L, 0), (C_MIN, 2)],
+        [(C_RUN, 2), (C_L + 4, 0), (C_MIN, 2)],
+        [(C_RUN, -2), (C_L + 5, 0), (C_MAJ, -2)],
+        [(C_FILL, -3), (C_L + 6, 0), (C_MAJ, 9)],
+        // B: Gm Gm Dm Dm Bb C A A
+        [(C_RUN, -5), (C_L + 7, 0), (C_MIN, 7)],
+        [(C_RUN, -5), (C_L + 8, 0), (C_MIN, 7)],
+        [(C_RUN, 2), (C_L + 9, 0), (C_MIN, 2)],
+        [(C_RUN, 2), (C_L + 10, 0), (C_MIN, 2)],
+        [(C_RUN, -2), (C_L + 11, 0), (C_MAJ, -2)],
+        [(C_RUN, 0), (C_L + 12, 0), (C_MAJ, 0)],
+        [(C_RUN, -3), (C_L + 13, 0), (C_MAJ, 9)],
+        [(C_FILL, -3), (C_L + 14, 0), (C_MAJ, 9)],
+        // bridge: F C Gm A F C Bb A
+        [(C_INTRO, 5), (C_L + 15, 0), (C_MAJ, 5)],
+        [(C_INTRO, 0), (C_L + 16, 0), (C_MAJ, 0)],
+        [(C_INTRO, -5), (C_L + 17, 0), (C_MIN, 7)],
+        [(C_INTRO, -3), (C_L + 18, 0), (C_MAJ, 9)],
+        [(C_INTRO, 5), (C_L + 15, 0), (C_MAJ, 5)],
+        [(C_INTRO, 0), (C_L + 16, 0), (C_MAJ, 0)],
+        [(C_RUN, -2), (C_L + 19, 0), (C_MAJ, -2)],
+        [(C_FILL, -3), (C_L + 20, 0), (C_MAJ, 9)],
+        // A one octave up
+        [(C_RUN, 2), (C_L, 12), (C_MIN, 2)],
+        [(C_RUN, 2), (C_L + 1, 12), (C_MIN, 2)],
+        [(C_RUN, -2), (C_L + 2, 12), (C_MAJ, -2)],
+        [(C_RUN, 0), (C_L + 3, 12), (C_MAJ, 0)],
+        [(C_RUN, 2), (C_L, 12), (C_MIN, 2)],
+        [(C_RUN, 2), (C_L + 4, 12), (C_MIN, 2)],
+        [(C_RUN, -2), (C_L + 5, 0), (C_MAJ, -2)],
+        [(C_FILL, -3), (C_L + 6, 0), (C_MAJ, 9)],
+        // B again, chords one octave up
+        [(C_RUN, -5), (C_L + 7, 0), (C_MIN, -5)],
+        [(C_RUN, -5), (C_L + 8, 0), (C_MIN, -5)],
+        [(C_RUN, 2), (C_L + 9, 0), (C_MIN, 14)],
+        [(C_RUN, 2), (C_L + 10, 0), (C_MIN, 14)],
+        [(C_RUN, -2), (C_L + 11, 0), (C_MAJ, 10)],
+        [(C_RUN, 0), (C_L + 12, 0), (C_MAJ, 12)],
+        [(C_RUN, -3), (C_L + 13, 0), (C_MAJ, 9)],
+        [(C_FILL, -3), (C_L + 14, 0), (C_MAJ, 9)],
+    ],
+    loop_to: Some(2),
+};
+
+// ---------------------------------------------------------------------------
+// Level 7 "melancholy waltz": B minor, 3/4 (12 rows per bar), tempo 7.
+// Intro (2 bars), A: Bm Em A D G Em F# F#. B: G A D Bm Em F# Bm Bm.
+// Bridge: D A Bm F#m G D Em F#. A one octave up. Oom-pah-pah: bass on the
+// first beat, soft chords on beats two and three.
+// ---------------------------------------------------------------------------
+
+const W_BASS: u8 = 0;
+const W_WALK: u8 = 1;
+const W_MIN: u8 = 2;
+const W_MAJ: u8 = 3;
+const W_REST: u8 = 4;
+const W_L: u8 = 5;
+
+pub static LEVEL7: SongDef = SongDef {
+    tempo: 7,
+    volume: 15,
+    patterns: &[
+        "C-211 ...*3 C-305 ...*3 C-305 ...*3",
+        "C-211 ...*3 G-2 ...*3 C-3 ...*3",
+        "... ...*3 C-409A37 ...*3 C-4A37 ...*3",
+        "... ...*3 C-409A47 ...*3 C-4A47 ...*3",
+        "=== ...*11",
+        // A
+        "F#517 ...*5 D-5 ... C#5 ... D-5 ...",
+        "B-517 ...*5 G-5 ... F#5 ... E-5 ...",
+        "E-517 ...*3 C#5 ...*3 A-4 ...*3",
+        "F#517 ...*7 === ...*3",
+        "B-517 ...*5 D-6 ... C#6 ... B-5 ...",
+        "G-517 ...*5 B-5 ... A-5 ... G-5 ...",
+        "F#517 ...*3 A#5 ...*3 C#6 ...*3",
+        "C#617 ...*5 A#5 ...*3 === ...",
+        // B
+        "D-617 ...*3 B-5 ... D-6 ... G-6 ...*3",
+        "E-617 ...*3 C#6 ... E-6 ... A-6 ...*3",
+        "F#617 ...*5 E-6 ... D-6 ... C#6 ...",
+        "D-617 ...*7 B-5 ...*3",
+        "G-517 ... A-5 ... B-5 ... E-6 ...*5",
+        "C#617 ...*3 A#5 ...*3 F#5 ...*3",
+        "B-517 ...*11",
+        "=== ...*7 F#517 ... A-5 ...",
+        // bridge
+        "A-517 ...*5 F#5 ...*5",
+        "E-517 ...*5 C#5 ...*5",
+        "D-517 ...*5 F#5 ...*5",
+        "C#517 ...*5 A-4 ...*5",
+        "B-417 ... D-5 ... G-5 ... B-5 ...*5",
+        "A-517 ... F#5 ... D-5 ... A-5 ...*5",
+        "G-517 ... B-5 ... E-6 ... G-6 ...*5",
+        "F#617 ...*5 E-6 ... C#6 ... A#5 ...",
+    ],
+    order: &[
+        // intro: Bm F#
+        [(W_BASS, -1), (W_REST, 0), (W_MIN, 11)],
+        [(W_BASS, 6), (W_REST, 0), (W_MAJ, 6)],
+        // A: Bm Em A D G Em F# F#
+        [(W_BASS, -1), (W_L, 0), (W_MIN, 11)],
+        [(W_BASS, 4), (W_L + 1, 0), (W_MIN, 4)],
+        [(W_BASS, -3), (W_L + 2, 0), (W_MAJ, 9)],
+        [(W_BASS, 2), (W_L + 3, 0), (W_MAJ, 2)],
+        [(W_BASS, -5), (W_L + 4, 0), (W_MAJ, 7)],
+        [(W_BASS, 4), (W_L + 5, 0), (W_MIN, 4)],
+        [(W_BASS, 6), (W_L + 6, 0), (W_MAJ, 6)],
+        [(W_WALK, 6), (W_L + 7, 0), (W_MAJ, 6)],
+        // B: G A D Bm Em F# Bm Bm
+        [(W_WALK, -5), (W_L + 8, 0), (W_MAJ, 7)],
+        [(W_WALK, -3), (W_L + 9, 0), (W_MAJ, 9)],
+        [(W_WALK, 2), (W_L + 10, 0), (W_MAJ, 2)],
+        [(W_WALK, -1), (W_L + 11, 0), (W_MIN, 11)],
+        [(W_WALK, 4), (W_L + 12, 0), (W_MIN, 4)],
+        [(W_WALK, 6), (W_L + 13, 0), (W_MAJ, 6)],
+        [(W_BASS, -1), (W_L + 14, 0), (W_MIN, 11)],
+        [(W_BASS, -1), (W_L + 15, 0), (W_MIN, 11)],
+        // bridge: D A Bm F#m G D Em F#
+        [(W_BASS, 2), (W_L + 16, 0), (W_MAJ, 2)],
+        [(W_BASS, -3), (W_L + 17, 0), (W_MAJ, 9)],
+        [(W_BASS, -1), (W_L + 18, 0), (W_MIN, 11)],
+        [(W_BASS, 6), (W_L + 19, 0), (W_MIN, 6)],
+        [(W_WALK, -5), (W_L + 20, 0), (W_MAJ, 7)],
+        [(W_WALK, 2), (W_L + 21, 0), (W_MAJ, 2)],
+        [(W_WALK, 4), (W_L + 22, 0), (W_MIN, 4)],
+        [(W_WALK, 6), (W_L + 23, 0), (W_MAJ, 6)],
+        // A one octave up, chords low
+        [(W_BASS, -1), (W_L, 12), (W_MIN, -1)],
+        [(W_BASS, 4), (W_L + 1, 12), (W_MIN, 4)],
+        [(W_BASS, -3), (W_L + 2, 12), (W_MAJ, -3)],
+        [(W_BASS, 2), (W_L + 3, 12), (W_MAJ, 2)],
+        [(W_BASS, -5), (W_L + 4, 12), (W_MAJ, -5)],
+        [(W_BASS, 4), (W_L + 5, 12), (W_MIN, 4)],
+        [(W_BASS, 6), (W_L + 6, 12), (W_MAJ, 6)],
+        [(W_WALK, 6), (W_L + 7, 0), (W_MAJ, 6)],
+    ],
+    loop_to: Some(2),
+};
+
+// ---------------------------------------------------------------------------
+// Level 8 "funky groove": E dorian, tempo 6, syncopated slap bass,
+// off-beat seventh-chord stabs, lead with slides and portamento.
+// Intro (2 bars, bass solo), A: Em7 A7 Em7 A7 Em7 A7 Cmaj7 Bm7.
+// B: Cmaj7 Bm7 Am7 Bm7 C D Em Em. Bridge: Am7 D7 Gmaj7 Cmaj7.
+// A again with the busier bass and high stabs.
+// ---------------------------------------------------------------------------
+
+const F_GROOVE: u8 = 0;
+const F_GROOVE2: u8 = 1;
+const F_INTRO: u8 = 2;
+const F_MIN7: u8 = 3;
+const F_DOM7: u8 = 4;
+const F_MAJ7: u8 = 5;
+const F_REST: u8 = 6;
+const F_L: u8 = 7;
+
+pub static LEVEL8: SongDef = SongDef {
+    tempo: 6,
+    volume: 15,
+    patterns: &[
+        "C-303 ... C-315 ... D-404 C-215 ... C-3 ... C-2 C-303 ... D-404 ... A#215 B-2",
+        "C-303 ... C-315 C-3 D-404 ... G-215 ... C-303 C-215 ... D-3 D-404 ... D#315 E-3",
+        "C-315 ... ... C-3 ... ... C-2 ... C-3 ... ... C-3 ... A#2 B-2 ...",
+        "... ... C-402A3A ... ... ... ... C-4A3A ... ... C-4A3A ...*5",
+        "... ... C-402A4A ... ... ... ... C-4A4A ... ... C-4A4A ...*5",
+        "... ... C-402A4B ... ... ... ... C-4A4B ... ... C-4A4B ...*5",
+        "=== ...*15",
+        // A
+        "E-501 ... G-5 ... ... A-5 ... B-5P20 ...*4 D-6 ... B-5 ...",
+        "C#601 ... ... B-5 ... A-5 ... G-5 ... ... E-5 ... G-5 A-5 ... ...",
+        "B-501 ... ... B-5 ... D-6 ... ... E-6 ... D-6 ... B-5 ... A-5 ...",
+        "G-501 ... ... E-5 ... ... C#5 ... E-5 ... ... ... ===*4",
+        "C#601 ... ... E-6 ... C#6 ... A-5 ... ... G-5 ... F#5 ... E-5 ...",
+        "G-501 ... B-5 ... ... E-6 ... ... D-6 ... B-5 ... G-5 ... E-5 ...",
+        "F#501 ...*5 A-5 ... B-5U08 ...*7",
+        // B
+        "E-601 ...*3 D-6 ... B-5 ... G-5 ...*3 E-5 ... G-5 ...",
+        "F#601 ...*3 D-6 ... B-5 ... A-5 ...*3 F#5 ... A-5 ...",
+        "E-601 ...*3 C-6 ... A-5 ... G-5 ...*3 E-5 ... G-5 ...",
+        "D-601 ...*3 B-5 ... A-5 ... F#5 ...*3 === ...*3",
+        "G-501 ... C-6 ... E-6 ... G-6 ...*3 E-6 ... C-6 ...*3",
+        "A-501 ... D-6 ... F#6 ... A-6 ...*3 F#6 ... D-6 ...*3",
+        "E-601 ...*7 B-5D04 ...*7",
+        "=== ...*11 B-501 ... D-6 ...",
+        // bridge
+        "C-601 ...*5 A-5 ...*5 G-5 ... E-5 ...",
+        "F#501 ...*5 A-5 ...*5 C-6 ... D-6 ...",
+        "B-501 ...*7 D-6 ...*7",
+        "E-601 ...*5 D-6 ... C-6 ... B-5 ... A-5 ... G-5 ...",
+    ],
+    order: &[
+        // intro: Em7 A7 (bass solo)
+        [(F_INTRO, 4), (F_REST, 0), (F_REST, 0)],
+        [(F_INTRO, -3), (F_REST, 0), (F_REST, 0)],
+        // A: Em7 A7 Em7 A7 Em7 A7 Cmaj7 Bm7
+        [(F_GROOVE, 4), (F_L, 0), (F_MIN7, 4)],
+        [(F_GROOVE, -3), (F_L + 1, 0), (F_DOM7, 9)],
+        [(F_GROOVE, 4), (F_L + 2, 0), (F_MIN7, 4)],
+        [(F_GROOVE, -3), (F_L + 3, 0), (F_DOM7, 9)],
+        [(F_GROOVE, 4), (F_L, 0), (F_MIN7, 4)],
+        [(F_GROOVE, -3), (F_L + 4, 0), (F_DOM7, 9)],
+        [(F_GROOVE, 0), (F_L + 5, 0), (F_MAJ7, 0)],
+        [(F_GROOVE2, -1), (F_L + 6, 0), (F_MIN7, -1)],
+        // B: Cmaj7 Bm7 Am7 Bm7 C D Em Em
+        [(F_GROOVE, 0), (F_L + 7, 0), (F_MAJ7, 0)],
+        [(F_GROOVE, -1), (F_L + 8, 0), (F_MIN7, -1)],
+        [(F_GROOVE, -3), (F_L + 9, 0), (F_MIN7, 9)],
+        [(F_GROOVE, -1), (F_L + 10, 0), (F_MIN7, -1)],
+        [(F_GROOVE2, 0), (F_L + 11, 0), (F_MAJ7, 0)],
+        [(F_GROOVE2, 2), (F_L + 12, 0), (F_DOM7, 2)],
+        [(F_GROOVE, 4), (F_L + 13, 0), (F_MIN7, 4)],
+        [(F_GROOVE2, 4), (F_L + 14, 0), (F_MIN7, 4)],
+        // bridge: Am7 D7 Gmaj7 Cmaj7
+        [(F_GROOVE2, -3), (F_L + 15, 0), (F_MIN7, 9)],
+        [(F_GROOVE2, 2), (F_L + 16, 0), (F_DOM7, 2)],
+        [(F_GROOVE2, -5), (F_L + 17, 0), (F_MAJ7, 7)],
+        [(F_GROOVE2, 0), (F_L + 18, 0), (F_MAJ7, 0)],
+        // A again: busier bass, high stabs
+        [(F_GROOVE2, 4), (F_L, 0), (F_MIN7, 16)],
+        [(F_GROOVE2, -3), (F_L + 1, 0), (F_DOM7, 9)],
+        [(F_GROOVE2, 4), (F_L + 2, 0), (F_MIN7, 16)],
+        [(F_GROOVE2, -3), (F_L + 3, 0), (F_DOM7, 9)],
+        [(F_GROOVE2, 4), (F_L, 0), (F_MIN7, 16)],
+        [(F_GROOVE2, -3), (F_L + 4, 0), (F_DOM7, 9)],
+        [(F_GROOVE2, 0), (F_L + 5, 0), (F_MAJ7, 12)],
+        [(F_GROOVE, -1), (F_L + 6, 0), (F_MIN7, 11)],
+    ],
+    loop_to: Some(2),
+};
+
+// ---------------------------------------------------------------------------
+// Level 9 "epic anthem": C minor, tempo 7, filtered saw bass, PWM brass lead.
+// Intro (2 bars), A: Cm Ab Eb Bb Cm Ab Fm G. B: Ab Bb Cm Cm Ab Bb G G.
+// Bridge: Fm Cm Ab A (pivot). A again a whole tone up in D minor, then a
+// G turnaround bar that leads back to C minor for the loop.
+// ---------------------------------------------------------------------------
+
+const E_DRIVE: u8 = 0;
+const E_BIG: u8 = 1;
+const E_INTRO: u8 = 2;
+const E_MIN: u8 = 3;
+const E_MAJ: u8 = 4;
+const E_SMIN: u8 = 5;
+const E_SMAJ: u8 = 6;
+const E_REST: u8 = 7;
+const E_L: u8 = 8;
+
+pub static LEVEL9: SongDef = SongDef {
+    tempo: 7,
+    volume: 12,
+    patterns: &[
+        "C-303 ... C-207 ... C-3 ... C-2 ... D-404 ... C-207 ... C-3 ... C-2 ...",
+        "C-303 ... C-207 ... C-303 ... C-207 ... D-404 ... C-207 ... C-303 D-404 D-4 D-4",
+        "C-207 ...*15",
+        "C-402A37 ...*15",
+        "C-402A47 ...*15",
+        "C-402A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ...",
+        "C-402A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ...",
+        "=== ...*15",
+        // A
+        "G-512 ...*5 C-6 ... D-6 ... D#6 ...*5",
+        "D-612 ... C-6 ...*3 G#5 ...*3 C-6 ... D#6 ...*3",
+        "D#612 ...*3 D-6 ... A#5 ... G-5 ...*7",
+        "F-512 ...*3 G-5 ...*3 A#5 ...*3 D-6 ...*3",
+        "G-612 ...*5 F-6 ... D#6 ... D-6 ... C-6 ... D#6 ...",
+        "C-612 ...*5 D#6 ... D-6 ... C-6 ... G#5 ...*3",
+        "G#512 ...*3 C-6 ...*3 F-6 ...*3 D#6 ... D-6 ...",
+        "D-612 ...*7 B-5 ...*3 === ...*3",
+        // B
+        "D#612 ... D#6 ... D#6 ... F-6 ... D#6 ...*3 C-6 ...*3",
+        "D-612 ... D-6 ... D-6 ... D#6 ... F-6 ...*7",
+        "G-612 ...*7 D#6 ...*3 C-6 ...*3",
+        "C-612 ...*11 === ...*3",
+        "C-712 ...*3 A#6 ...*3 G#6 ...*3 G-6 ...*3",
+        "F-612 ...*3 G-6 ...*3 A#6 ...*7",
+        "B-612 ...*7 G-6 ...*7",
+        "D-612 ...*3 F-6 ...*3 G-6 ...*3 B-6 ...*3",
+        // bridge
+        "C-612 ...*7 G#5 ...*7",
+        "G-512 ...*7 D#5 ...*7",
+        "C-612 ...*7 D#6 ...*7",
+        "C#612 ... E-6 ... A-6 ...*5 G-6 ... F-6 ... E-6 ...",
+    ],
+    order: &[
+        // intro: Cm G
+        [(E_INTRO, 0), (E_REST, 0), (E_MIN, 0)],
+        [(E_INTRO, -5), (E_REST, 0), (E_MAJ, 7)],
+        // A: Cm Ab Eb Bb Cm Ab Fm G
+        [(E_DRIVE, 0), (E_L, 0), (E_MIN, 0)],
+        [(E_DRIVE, -4), (E_L + 1, 0), (E_MAJ, 8)],
+        [(E_DRIVE, 3), (E_L + 2, 0), (E_MAJ, 3)],
+        [(E_DRIVE, -2), (E_L + 3, 0), (E_MAJ, -2)],
+        [(E_DRIVE, 0), (E_L + 4, 0), (E_MIN, 0)],
+        [(E_DRIVE, -4), (E_L + 5, 0), (E_MAJ, 8)],
+        [(E_DRIVE, 5), (E_L + 6, 0), (E_MIN, 5)],
+        [(E_BIG, -5), (E_L + 7, 0), (E_MAJ, 7)],
+        // B: Ab Bb Cm Cm Ab Bb G G
+        [(E_DRIVE, -4), (E_L + 8, 0), (E_SMAJ, 8)],
+        [(E_DRIVE, -2), (E_L + 9, 0), (E_SMAJ, 10)],
+        [(E_DRIVE, 0), (E_L + 10, 0), (E_SMIN, 0)],
+        [(E_BIG, 0), (E_L + 11, 0), (E_SMIN, 0)],
+        [(E_DRIVE, -4), (E_L + 12, 0), (E_SMAJ, 8)],
+        [(E_DRIVE, -2), (E_L + 13, 0), (E_SMAJ, 10)],
+        [(E_DRIVE, -5), (E_L + 14, 0), (E_SMAJ, 7)],
+        [(E_BIG, -5), (E_L + 15, 0), (E_SMAJ, 7)],
+        // bridge: Fm Cm Ab A
+        [(E_INTRO, 5), (E_L + 16, 0), (E_MIN, 5)],
+        [(E_INTRO, 0), (E_L + 17, 0), (E_MIN, 0)],
+        [(E_INTRO, -4), (E_L + 18, 0), (E_MAJ, 8)],
+        [(E_BIG, -3), (E_L + 19, 0), (E_SMAJ, 9)],
+        // A in D minor: Dm Bb F C Dm Bb Gm A
+        [(E_BIG, 2), (E_L, 2), (E_SMIN, 2)],
+        [(E_DRIVE, -2), (E_L + 1, 2), (E_SMAJ, 10)],
+        [(E_DRIVE, 5), (E_L + 2, 2), (E_SMAJ, 5)],
+        [(E_DRIVE, 0), (E_L + 3, 2), (E_SMAJ, 0)],
+        [(E_BIG, 2), (E_L + 4, 2), (E_SMIN, 2)],
+        [(E_DRIVE, -2), (E_L + 5, 2), (E_SMAJ, 10)],
+        [(E_DRIVE, 7), (E_L + 6, 2), (E_SMIN, 7)],
+        [(E_BIG, -3), (E_L + 7, 2), (E_SMAJ, 9)],
+        // turnaround: G, back to C minor
+        [(E_BIG, -5), (E_L + 15, 0), (E_MAJ, 7)],
+    ],
+    loop_to: Some(2),
+};
+
+// ---------------------------------------------------------------------------
+// Level 10 "triumphant finale": D major, tempo 5, PWM brass lead, tom fills.
+// Intro (2 bars, snare build), A: D A Bm G D A G A. B: G A F#m Bm G A D D.
+// Bridge: Bb C D D Bb C A A. A again with filter-sweep chords.
+// ---------------------------------------------------------------------------
+
+const Z_DRIVE: u8 = 0;
+const Z_FILL: u8 = 1;
+const Z_INTRO: u8 = 2;
+const Z_MAJ: u8 = 3;
+const Z_MIN: u8 = 4;
+const Z_SWEEP: u8 = 5;
+const Z_SWEEP_MIN: u8 = 6;
+const Z_REST: u8 = 7;
+const Z_L: u8 = 8;
+
+pub static LEVEL10: SongDef = SongDef {
+    tempo: 5,
+    volume: 15,
+    patterns: &[
+        "C-303 ... C-200 C-3 D-404 ... C-200 C-3 C-303 C-303 C-200 C-3 D-404 ... C-200 G-2",
+        "C-303 ... C-200 C-3 D-404 ... C-200 C-3 C-413 ... A-3 ... F-3 ... D-404 D-4",
+        "D-404 ...*3 D-4 ...*3 D-4 ... D-4 ... D-4 D-4 D-4 D-4",
+        "C-402A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ... C-4A47 ...",
+        "C-402A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ... C-4A37 ...",
+        "C-414A47 ...*7 C-4A47 ...*7",
+        "C-414A37 ...*7 C-4A37 ...*7",
+        "=== ...*15",
+        // A
+        "A-512 ... ... D-6 ... ... F#6 ... E-6 ... D-6 ... A-5 ... ... ...",
+        "C#612 ... ... E-6 ... ... A-6 ... G-6 ... F#6 ... E-6 ... ... ...",
+        "D-612 ... ... F#6 ... ... B-6 ... A-6 ... F#6 ... D-6 ... ... ...",
+        "B-512 ...*5 D-6 ... G-6 ...*7",
+        "A-512 ... ... D-6 ... ... F#6 ... A-6 ... G-6 ... F#6 ... E-6 ...",
+        "E-612 ... ... C#6 ... ... A-5 ... C#6 ... E-6 ... A-6 ... G-6 ...",
+        "F#612 ...*3 E-6 ...*3 D-6 ...*3 B-5 ...*3",
+        "C#612 ...*7 E-6 ...*3 === ...*3",
+        // B
+        "D-612 ... B-5 ... D-6 ... G-6 ...*9",
+        "E-612 ... C#6 ... E-6 ... A-6 ...*9",
+        "F#612 ...*3 E-6 ... C#6 ... A-5 ...*7",
+        "B-512 ...*3 C#6 ... D-6 ... F#6 ...*7",
+        "G-612 ...*5 F#6 ... E-6 ... D-6 ...*5",
+        "E-612 ...*5 F#6 ... G-6 ... A-6 ...*5",
+        "F#612 ...*15",
+        "=== ...*7 A-512 ... B-5 ... C#6 ... D-6 ...",
+        // bridge
+        "D-612 ...*5 F-6 ... A#6 ...*7",
+        "E-612 ...*5 G-6 ... C-7 ...*7",
+        "A-612 ... F#6 ... D-6 ... A-5 ... D-6 ... F#6 ... A-6 ... D-7 ...",
+        "C#712 ...*7 A-6 ...*7",
+        "E-612 ... C#6 ... A-5 ... E-5 ... === ...*7",
+    ],
+    order: &[
+        // intro: D A
+        [(Z_INTRO, 2), (Z_REST, 0), (Z_MAJ, 2)],
+        [(Z_INTRO, -3), (Z_REST, 0), (Z_MAJ, 9)],
+        // A: D A Bm G D A G A
+        [(Z_DRIVE, 2), (Z_L, 0), (Z_MAJ, 2)],
+        [(Z_DRIVE, -3), (Z_L + 1, 0), (Z_MAJ, 9)],
+        [(Z_DRIVE, -1), (Z_L + 2, 0), (Z_MIN, 11)],
+        [(Z_DRIVE, -5), (Z_L + 3, 0), (Z_MAJ, 7)],
+        [(Z_DRIVE, 2), (Z_L + 4, 0), (Z_MAJ, 2)],
+        [(Z_DRIVE, -3), (Z_L + 5, 0), (Z_MAJ, 9)],
+        [(Z_DRIVE, -5), (Z_L + 6, 0), (Z_MAJ, 7)],
+        [(Z_FILL, -3), (Z_L + 7, 0), (Z_MAJ, 9)],
+        // B: G A F#m Bm G A D D
+        [(Z_DRIVE, -5), (Z_L + 8, 0), (Z_MAJ, 7)],
+        [(Z_DRIVE, -3), (Z_L + 9, 0), (Z_MAJ, 9)],
+        [(Z_DRIVE, 6), (Z_L + 10, 0), (Z_MIN, 6)],
+        [(Z_DRIVE, -1), (Z_L + 11, 0), (Z_MIN, 11)],
+        [(Z_DRIVE, -5), (Z_L + 12, 0), (Z_MAJ, 7)],
+        [(Z_DRIVE, -3), (Z_L + 13, 0), (Z_MAJ, 9)],
+        [(Z_DRIVE, 2), (Z_L + 14, 0), (Z_MAJ, 2)],
+        [(Z_FILL, 2), (Z_L + 15, 0), (Z_MAJ, 2)],
+        // bridge: Bb C D D Bb C A A
+        [(Z_DRIVE, -2), (Z_L + 16, 0), (Z_SWEEP, -2)],
+        [(Z_DRIVE, 0), (Z_L + 17, 0), (Z_SWEEP, 0)],
+        [(Z_DRIVE, 2), (Z_L + 14, 0), (Z_SWEEP, 2)],
+        [(Z_FILL, 2), (Z_L + 18, 0), (Z_SWEEP, 2)],
+        [(Z_DRIVE, -2), (Z_L + 16, 0), (Z_SWEEP, -2)],
+        [(Z_DRIVE, 0), (Z_L + 17, 0), (Z_SWEEP, 0)],
+        [(Z_DRIVE, -3), (Z_L + 19, 0), (Z_SWEEP, 9)],
+        [(Z_INTRO, -3), (Z_L + 20, 0), (Z_SWEEP, 9)],
+        // A again with filter-sweep chords
+        [(Z_DRIVE, 2), (Z_L, 0), (Z_SWEEP, 2)],
+        [(Z_DRIVE, -3), (Z_L + 1, 0), (Z_SWEEP, 9)],
+        [(Z_DRIVE, -1), (Z_L + 2, 0), (Z_SWEEP_MIN, 11)],
+        [(Z_DRIVE, -5), (Z_L + 3, 0), (Z_SWEEP, 7)],
+        [(Z_DRIVE, 2), (Z_L + 4, 0), (Z_SWEEP, 2)],
+        [(Z_DRIVE, -3), (Z_L + 5, 0), (Z_SWEEP, 9)],
+        [(Z_DRIVE, -5), (Z_L + 6, 0), (Z_SWEEP, 7)],
+        [(Z_FILL, -3), (Z_L + 7, 0), (Z_SWEEP, 9)],
+    ],
+    loop_to: Some(2),
 };

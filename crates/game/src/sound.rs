@@ -34,7 +34,7 @@ pub fn sfx(c: Cue) -> Sfx {
 pub fn track(t: Tune) -> Track {
     match t {
         Tune::Title => Track::Title,
-        Tune::Level(n) => [Track::Level1, Track::Level2, Track::Level3, Track::Level4][n as usize % 4],
+        Tune::Level(n) => Track::LEVELS[n as usize % Track::LEVELS.len()],
         Tune::Win => Track::Win,
         Tune::Lose => Track::Lose,
     }
