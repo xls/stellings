@@ -4,6 +4,7 @@ use render::{Camera, Quad, Space};
 use sim::{Job, Outcome, State, Walker, walker};
 
 use crate::Game;
+use crate::juice;
 use crate::screens::wrap;
 use crate::ui::*;
 
@@ -27,9 +28,10 @@ impl Game {
                     let done = sp.anim("spring_pad").is_none_or(|a| a.finished_at(since, sp.tick_rate));
                     sp.draw(q, "spring_pad", if done { 0 } else { since }, s.x as f32 + 0.5, s.y as f32 + 1.0, false);
                 }
-                for w in &self.world.walkers {
-                    let (x, y) = (w.x as f32 + 0.5, w.y as f32 + 1.0);
+                for (i, w) in self.world.walkers.iter().enumerate() {
+                    let (x, y) = self.draw_pos(i);
                     if w.state == State::Frozen {
+                        let (x, y) = (w.x as f32 + 0.5, w.y as f32 + 1.0);
                         if self.world.terrain.get(w.x, w.y - walker::CRYSTAL_H / 2) == sim::Material::Crystal {
                             sp.draw(q, "crystal_block", tick, x, y, false);
                         }
@@ -50,19 +52,16 @@ impl Game {
             q.push(Quad::new(Space::World, x, y + wave * 0.6, w, 1.2, [0.6, 0.85, 1.0, 0.75]));
         }
 
-        for p in &self.particles {
-            let a = (p.life / p.max).clamp(0.0, 1.0);
-            let sz = p.size * (0.5 + 0.5 * a);
-            q.push(Quad::rounded(Space::World, p.x - sz * 0.5, p.y - sz * 0.5, sz, sz, sz * 0.5, [p.color[0], p.color[1], p.color[2], a]));
-        }
+        self.draw_particles(q);
+        self.draw_plank_warnings(q, cam);
 
         // nuke countdown numbers
         if let Some(f) = self.bold_font() {
             let s = self.layout().0;
-            for w in &self.world.walkers {
+            for (i, w) in self.world.walkers.iter().enumerate() {
                 let Some(fuse) = w.fuse else { continue };
                 let n = fuse.div_ceil(30).to_string();
-                let [l, t, r, _] = self.walker_bounds(w);
+                let [l, t, r, _] = self.draw_bounds(i);
                 let (cx, top) = Self::to_screen(cam, (l + r) * 0.5, t);
                 let size = 18.0 * s;
                 f.draw_shadowed(q, &n, cx - f.measure(&n, size) * 0.5, top - size - 2.0 * s, size, ACCENT);
@@ -76,9 +75,10 @@ impl Game {
         let e = lv.exit;
         q.push(Quad::new(Space::World, sx as f32 - 8.0, sy as f32 - 14.0, 16.0, 4.0, [0.5, 0.5, 0.9, 1.0]));
         q.push(Quad::new(Space::World, e.x as f32, e.y as f32, e.w as f32, e.h as f32, [0.95, 0.85, 0.3, 0.6]));
-        for w in self.world.walkers.iter().filter(|w| w.is_active() || matches!(w.state, State::Exiting { .. })) {
+        for (i, _) in self.world.walkers.iter().enumerate().filter(|(_, w)| w.is_active() || matches!(w.state, State::Exiting { .. })) {
             let h = walker::HEIGHT as f32;
-            q.push(Quad::rounded(Space::World, w.x as f32 - 2.0, w.y as f32 + 1.0 - h, 4.0, h, 1.5, [0.35, 0.85, 0.95, 1.0]));
+            let (x, y) = self.draw_pos(i);
+            q.push(Quad::rounded(Space::World, x - 2.5, y - h, 4.0, h, 1.5, [0.35, 0.85, 0.95, 1.0]));
         }
         for s in &self.world.springs {
             q.push(Quad::new(Space::World, s.x as f32 - 3.0, s.y as f32 - 2.0, 6.0, 3.0, [0.9, 0.4, 0.5, 1.0]));
@@ -98,7 +98,7 @@ impl Game {
         if show_highlight && py < self.bar_top() && self.world.outcome() == Outcome::Running {
             if let Some(i) = self.walker_at(px, py, self.pointer_is_touch) {
                 let w = &self.world.walkers[i];
-                let [l, t, r, b] = self.walker_bounds(w);
+                let [l, t, r, b] = self.draw_bounds(i);
                 let stopper = w.state == State::Stopping;
                 let ok = if stopper { self.selected == Job::Stop } else { self.world.can_assign(i, self.selected) };
                 let c = if ok { GOOD } else { BAD };
@@ -108,7 +108,8 @@ impl Game {
                 q.push(Quad::rounded(Space::World, wl - edge, wt - edge, ww + 2.0 * edge, wh + 2.0 * edge, 3.0, [c[0], c[1], c[2], 0.9]));
                 q.push(Quad::rounded(Space::World, wl, wt, ww, wh, 3.0 - edge, [0.05, 0.06, 0.11, 0.55]));
                 if let (Some(sp), Some(id)) = (self.sprites.as_ref(), self.anim_id(w)) {
-                    sp.draw(q, id, w.age, w.x as f32 + 0.5, w.y as f32 + 1.0, w.dir < 0);
+                    let (x, y) = self.draw_pos(i);
+                    sp.draw(q, id, w.age, x, y, w.dir < 0);
                 }
                 if let Some(f) = font {
                     let label = if stopper && self.selected == Job::Stop { "Stopper - tap to release".to_string() } else if stopper { "Stopper - pick the Stopper card to release".to_string() } else { walker_label(w) };
@@ -125,15 +126,27 @@ impl Game {
         // top stats
         if let Some(f) = font {
             let size = 18.0 * s;
-            let out = self.world.out_count();
+            let out = juice::out_count(&self.world);
             let to_come = if self.world.nuked { 0 } else { self.level.walker_count - self.world.spawned };
-            let saved_col = if self.world.saved >= self.level.quota { GOOD } else { TEXT };
-            let chips: [(&str, String, [f32; 4]); 4] = [
+            let running = self.world.outcome() == Outcome::Running;
+            let tint = juice::saved_tint(self.world.saved, self.level.quota, juice::still_possible(&self.world), self.level.walker_count, running);
+            let saved_col = match tint {
+                juice::Tint::Good => GOOD,
+                juice::Tint::Warn => ACCENT,
+                juice::Tint::Normal => TEXT,
+            };
+            let lost = juice::lost_count(&self.world);
+            let lost_col = if lost > 0 { BAD } else { TEXT };
+            let chips: [(&str, String, [f32; 4]); 5] = [
                 ("Level", format!("{} / {}", self.level_index + 1, self.levels.len()), TEXT),
                 ("Out", out.to_string(), TEXT),
                 ("Saved", format!("{} / {}", self.world.saved, self.level.quota), saved_col),
+                ("Lost", lost.to_string(), lost_col),
                 ("To come", to_come.to_string(), TEXT),
             ];
+            // Saved chip pop: 1 at the moment the count goes up, easing to 0
+            let pop = (1.0 - (self.time - self.saved_pop_at) / juice::POP_SECS).clamp(0.0, 1.0) as f32;
+            let pop = pop * pop;
             let mut x = il + MARGIN * s;
             let y = it + MARGIN * s;
             let chip_h = size + 16.0 * s;
@@ -145,9 +158,18 @@ impl Game {
                 if x + w > right {
                     break;
                 }
+                let p = if name == "Saved" { pop } else { 0.0 };
+                if p > 0.0 {
+                    let g = Rect::new(x, y, w, chip_h).grow(5.0 * s * p);
+                    q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, 10.0 * s + 5.0 * s * p, [GOOD[0], GOOD[1], GOOD[2], 0.55 * p]));
+                }
                 q.push(Quad::rounded(Space::Screen, x, y, w, chip_h, 10.0 * s, PANEL));
                 f.draw(q, name, x + 10.0 * s, y + 8.0 * s + size * 0.12, size * 0.8, MUTED);
-                bold.unwrap_or(f).draw(q, &value, x + 20.0 * s + nw, y + 8.0 * s, size, col);
+                // the value grows from its own center, so the chip layout does not move
+                let vs = size * (1.0 + 0.3 * p);
+                let vx = x + 20.0 * s + nw - (vs - size) * vw / size * 0.5;
+                let vy = y + 8.0 * s - (vs - size) * 0.5;
+                bold.unwrap_or(f).draw(q, &value, vx, vy, vs, col);
                 x += w + GAP * s;
             }
             // level name left of the round buttons, then the hint until the first job is given

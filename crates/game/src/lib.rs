@@ -8,6 +8,7 @@ mod camera;
 mod draw;
 pub mod feedback;
 mod input;
+mod juice;
 pub mod save;
 mod screens;
 pub mod sound;
@@ -23,6 +24,7 @@ pub use sprites::Sprites;
 pub use text::Font;
 
 use crate::save::{Progress, Settings};
+use crate::juice::{Fx, Particle, Prev};
 use crate::ui::*;
 
 const STEP_SECS: f64 = 1.0 / sim::TICK_RATE as f64;
@@ -81,17 +83,6 @@ struct Grab {
 
 const MOUSE_ID: u64 = u64::MAX;
 
-struct Particle {
-    x: f32,
-    y: f32,
-    vx: f32,
-    vy: f32,
-    life: f32,
-    max: f32,
-    size: f32,
-    color: [f32; 3],
-}
-
 /// What the observer remembers about a walker between ticks.
 #[derive(Clone, Copy)]
 struct Seen {
@@ -145,6 +136,13 @@ pub struct Game {
     seen_outcome: Outcome,
     particles: Vec<Particle>,
     rng: u32,
+    /// Walker positions before the last tick, for draw interpolation.
+    prev: Vec<Prev>,
+    /// Real time of the last dig, tunnel or plank cue.
+    last_work_cue: f64,
+    seen_saved: u32,
+    /// Real time the saved count last went up, for the chip pop.
+    saved_pop_at: f64,
 
     screen: Screen,
     overlay: Option<Overlay>,
@@ -209,6 +207,10 @@ impl Game {
             seen_outcome: Outcome::Running,
             particles: Vec::new(),
             rng: 0x9e37_79b9,
+            prev: Vec::new(),
+            last_work_cue: -10.0,
+            seen_saved: 0,
+            saved_pop_at: -10.0,
             screen: Screen::Title,
             overlay: None,
             grab: None,
@@ -376,6 +378,9 @@ impl Game {
         self.seen_springs = 0;
         self.seen_outcome = Outcome::Running;
         self.particles.clear();
+        self.prev.clear();
+        self.seen_saved = 0;
+        self.saved_pop_at = -10.0;
         self.nuke_armed_until = 0.0;
         self.ready = true;
         self.hint_open = !self.level.hint.is_empty();
@@ -455,9 +460,55 @@ impl Game {
         self.settings.mixer()
     }
 
-    /// Hidden entry points for screenshots: title, levels, settings, play, running, menu, intro, won, lost.
+    /// Hidden entry points for screenshots: title, levels, settings, play, running, menu, intro, won, lost,
+    /// and `solve:N[:Z]`, which plays the level's stored solution for N ticks with effects, then pauses,
+    /// zoomed in Z times on the newest particles when Z is given (then it runs on to the next effect).
+    /// `idle:N[:Z]` does the same without giving any jobs.
     #[doc(hidden)]
     pub fn debug_screen(&mut self, name: &str) {
+        let idle = name.starts_with("idle:");
+        let rest = name.strip_prefix("solve:").or_else(|| name.strip_prefix("idle:"));
+        let mut parts = rest.map(|r| r.split(':')).into_iter().flatten();
+        let ticks = parts.next().and_then(|n| n.parse::<u64>().ok());
+        let zoom = parts.next().and_then(|z| z.parse::<f32>().ok());
+        if let Some(n) = ticks {
+            let i = self.level_index;
+            self.play_level(i);
+            self.overlay = None;
+            self.ready = false;
+            let steps = if idle { Vec::new() } else { self.level.solution.clone() };
+            let mut next = 0;
+            // with a zoom, run on past N until an effect starts, so the shot shows it
+            let mut stop_at = None;
+            for t in 0..n + if zoom.is_some() { 900 } else { 0 } {
+                if steps.get(next).is_some_and(|st| sim::solution::fire(&mut self.world, st)) {
+                    next += 1;
+                }
+                self.capture_prev();
+                self.world.step();
+                let before = self.particles.len();
+                self.observe();
+                let spawned = self.particles.len() > before;
+                self.update_particles(STEP_SECS as f32);
+                if t >= n && spawned && stop_at.is_none() {
+                    // a few ticks more, so the particles spread
+                    stop_at = Some(t + 5);
+                }
+                if stop_at == Some(t) {
+                    break;
+                }
+            }
+            self.check_outcome();
+            self.outcome_since = -10.0;
+            self.feedback.clear();
+            self.paused = true;
+            self.hint_open = false;
+            if let (Some(z), Some(p)) = (zoom, self.particles.last()) {
+                self.view_zoom = z.clamp(1.0, MAX_VIEW_ZOOM);
+                self.view_center = Some((p.x, p.y));
+            }
+            return;
+        }
         match name {
             "title" | "levels" => {
                 self.screen = if name == "title" { Screen::Title } else { Screen::Levels };
@@ -499,6 +550,7 @@ impl Game {
                     }
                 }
                 self.seen.clear();
+                self.prev.clear();
                 self.observe();
                 self.check_outcome();
                 self.outcome_since = -10.0;
@@ -525,6 +577,7 @@ impl Game {
         if !self.frozen() {
             self.acc += dt * speed;
             while self.acc >= STEP_SECS {
+                self.capture_prev();
                 self.world.step();
                 self.observe();
                 self.acc -= STEP_SECS;
@@ -588,8 +641,9 @@ impl Game {
     /// Compares the world with the last tick and turns changes into feedback and particles.
     fn observe(&mut self) {
         let mut out = Vec::new();
-        let mut bursts = Vec::new();
+        let mut fx = Vec::new();
         let mut countdown = false;
+        let mut work = None;
         for (i, w) in self.world.walkers.iter().enumerate() {
             let fuse_secs = w.fuse.map(|f| f.div_ceil(30));
             let now = Seen { state: w.state, x: w.x, y: w.y, fuse_secs };
@@ -599,37 +653,69 @@ impl Game {
                 continue;
             };
             self.seen[i] = now;
+            let mat = self.prev.get(i).map_or(sim::Material::Air, |p| p.mat);
             if std::mem::discriminant(&old.state) != std::mem::discriminant(&w.state) {
                 match w.state {
                     State::Splat { .. } => {
                         out.push(Feedback::Sound(Cue::Splat));
                         out.push(Feedback::Haptic(Haptic::Light));
+                        fx.push(Fx::Splat { x: w.x, y: w.y });
                     }
-                    State::Vanishing { .. } => out.push(Feedback::Sound(Cue::Drown)),
+                    State::Vanishing { .. } => {
+                        out.push(Feedback::Sound(Cue::Drown));
+                        let top = self.world.level.water.iter().find(|r| r.contains(w.x, w.y)).map_or(w.y, |r| r.y);
+                        fx.push(Fx::Splash { x: w.x, y: top });
+                    }
                     State::Exploding { .. } => {
                         out.push(Feedback::Sound(Cue::Explode));
                         out.push(Feedback::Haptic(Haptic::Light));
-                        bursts.push((w.x, w.y));
+                        fx.push(Fx::Burst { x: w.x, y: w.y });
                     }
-                    State::Exiting { .. } => out.push(Feedback::Sound(Cue::Saved)),
+                    State::Exiting { .. } => {
+                        out.push(Feedback::Sound(Cue::Saved));
+                        fx.push(Fx::Sparkle { x: w.x, y: w.y });
+                    }
                     State::Shrug { .. } => out.push(Feedback::Sound(Cue::Shrug)),
-                    State::Gliding => out.push(Feedback::Sound(Cue::GlideOpen)),
+                    State::Gliding => {
+                        out.push(Feedback::Sound(Cue::GlideOpen));
+                        fx.push(Fx::Leaves { x: w.x, y: w.y, dir: w.dir });
+                    }
                     State::ClimbOver { .. } => out.push(Feedback::Sound(Cue::ClimbOver)),
-                    State::Launched { .. } => out.push(Feedback::Sound(Cue::SpringLaunch)),
+                    State::Launched { .. } => {
+                        out.push(Feedback::Sound(Cue::SpringLaunch));
+                        fx.push(Fx::Spring { x: w.x, y: w.y });
+                    }
                     State::Frozen => {
                         out.push(Feedback::Sound(Cue::Freeze));
                         out.push(Feedback::Haptic(Haptic::Medium));
+                        fx.push(Fx::Shards { x: w.x, y: w.y });
                     }
                     _ => {}
                 }
             } else {
                 match (old.state, w.state) {
-                    (State::Digging { .. }, State::Digging { .. }) if old.y != w.y => out.push(Feedback::Sound(Cue::Dig)),
-                    (State::Tunneling { .. }, State::Tunneling { .. }) if old.x != w.x && w.x % 3 == 0 => {
-                        out.push(Feedback::Sound(Cue::Tunnel))
+                    (State::Digging { .. }, State::Digging { .. }) if old.y != w.y => {
+                        work = work.or(Some(Cue::Dig));
+                        fx.push(Fx::Dig { x: w.x, y: w.y, mat });
+                    }
+                    (State::Tunneling { .. }, State::Tunneling { .. }) if old.x != w.x => {
+                        if mat.diggable() {
+                            if w.x % 3 == 0 {
+                                work = work.or(Some(Cue::Tunnel));
+                            }
+                            fx.push(Fx::Tunnel { x: w.x, y: w.y, dir: w.dir, mat });
+                        }
                     }
                     (State::Building { planks: a, .. }, State::Building { planks: b, .. }) if b < a => {
-                        out.push(Feedback::Sound(Cue::Plank))
+                        if a <= juice::RAMP_WARN_PLANKS {
+                            // the flashing plank counter still warns at 3x
+                            if !self.fast {
+                                out.push(Feedback::Sound(Cue::PlankLow));
+                            }
+                        } else {
+                            work = work.or(Some(Cue::Plank));
+                        }
+                        fx.push(Fx::Plank { x: old.x, y: old.y, dir: w.dir });
                     }
                     _ => {}
                 }
@@ -638,18 +724,27 @@ impl Game {
                 countdown = true;
             }
         }
-        if countdown {
+        if let Some(c) = work.filter(|_| juice::work_cue_allowed(self.fast, self.time, self.last_work_cue)) {
+            self.last_work_cue = self.time;
+            out.push(Feedback::Sound(c));
+        }
+        // the numbers above the walkers still count at 3x
+        if countdown && !self.fast {
             out.push(Feedback::Sound(Cue::Countdown));
         }
         if self.world.springs.len() > self.seen_springs {
             out.push(Feedback::Sound(Cue::SpringPlace));
         }
         self.seen_springs = self.world.springs.len();
+        if self.world.saved > self.seen_saved {
+            self.saved_pop_at = self.time;
+        }
+        self.seen_saved = self.world.saved;
         for f in out {
             self.emit(f);
         }
-        for (x, y) in bursts {
-            self.burst(x as f32 + 0.5, y as f32 - walker::HEIGHT as f32 * 0.5);
+        for f in fx {
+            self.spawn_fx(f);
         }
     }
 
@@ -658,29 +753,6 @@ impl Game {
         self.rng ^= self.rng >> 17;
         self.rng ^= self.rng << 5;
         (self.rng & 0xffff) as f32 / 65535.0
-    }
-
-    fn burst(&mut self, x: f32, y: f32) {
-        const COLORS: [[f32; 3]; 4] = [[0.45, 0.95, 0.95], [1.0, 0.85, 0.35], [1.0, 1.0, 1.0], [0.6, 0.75, 1.0]];
-        for _ in 0..32 {
-            let a = self.rand() * std::f32::consts::TAU;
-            let v = 20.0 + self.rand() * 55.0;
-            let max = 0.5 + self.rand() * 0.8;
-            let c = COLORS[(self.rand() * 3.99) as usize];
-            let size = 0.8 + self.rand() * 1.4;
-            self.particles.push(Particle { x, y, vx: a.cos() * v, vy: a.sin() * v - 25.0, life: max, max, size, color: c });
-        }
-    }
-
-    fn update_particles(&mut self, dt: f32) {
-        for p in &mut self.particles {
-            p.vy += 90.0 * dt;
-            p.vx *= 1.0 - 1.5 * dt;
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.life -= dt;
-        }
-        self.particles.retain(|p| p.life > 0.0);
     }
 
     fn upload_terrain(&mut self) {
@@ -754,7 +826,8 @@ impl Game {
             .enumerate()
             .filter(|(_, w)| w.is_active())
             .filter_map(|(i, w)| {
-                let [l, t, r, b] = self.walker_bounds(w);
+                // the drawn place, so the hover matches the interpolated sprite
+                let [l, t, r, b] = self.draw_bounds(i);
                 let inside = wx >= l - pad && wx <= r + pad && wy >= t - pad && wy <= b + pad;
                 inside.then(|| {
                     let (cx, cy) = ((l + r) * 0.5, (t + b) * 0.5);

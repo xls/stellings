@@ -26,6 +26,8 @@ pub enum Cue {
     Explode,
     Countdown,
     Nuke,
+    /// Soft tick for each of a ramp builder's last planks.
+    PlankLow,
 }
 
 /// Music to play. `Level(n)` picks one of the in-game loops, n in 0..4.

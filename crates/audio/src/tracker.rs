@@ -716,23 +716,31 @@ struct Slot {
     last_ctrl: u8,
     /// Started since the last tick: the next tick does not advance it.
     fresh: bool,
+    /// Priority of the running program. Higher wins a voice.
+    prio: u8,
 }
 
 /// Plays sound effects on the three voices of a dedicated SID.
 /// A new effect takes a voice already playing the same effect, else a free
-/// voice, else the voice that started longest ago.
+/// voice, else the lowest-priority voice (the oldest among equals), but only
+/// when that voice's priority is not above the new effect's. An effect that
+/// started less than its minimum gap ago is not restarted.
 #[derive(Clone, Debug)]
 pub struct SfxPlayer {
     defs: &'static [SfxDef],
     freqs: FreqTable,
     slots: [Slot; 3],
     serial: u64,
+    /// 50 Hz frames ticked so far.
+    frames: u64,
+    /// Frame of the last start, per effect.
+    last_start: Vec<Option<u64>>,
 }
 
 impl SfxPlayer {
     pub fn new(defs: &'static [SfxDef]) -> Self {
-        let s = Slot { sfx: None, step: 0, frame: 0, freq: 0, serial: 0, last_ctrl: 0, fresh: false };
-        SfxPlayer { defs, freqs: FreqTable::new(), slots: [s; 3], serial: 0 }
+        let s = Slot { sfx: None, step: 0, frame: 0, freq: 0, serial: 0, last_ctrl: 0, fresh: false, prio: 0 };
+        SfxPlayer { defs, freqs: FreqTable::new(), slots: [s; 3], serial: 0, frames: 0, last_start: vec![None; defs.len()] }
     }
 
     pub fn init(&self, sid: &mut Sid) {
@@ -749,19 +757,34 @@ impl SfxPlayer {
         self.slots.iter().filter(|s| s.sfx.is_some()).count()
     }
 
-    pub fn play(&mut self, id: usize, sid: &mut Sid) {
+    /// Effect running on each voice.
+    pub fn voices(&self) -> [Option<usize>; 3] {
+        [self.slots[0].sfx, self.slots[1].sfx, self.slots[2].sfx]
+    }
+
+    /// Starts effect `id` with priority `prio`. `min_gap` is the minimum number of
+    /// 50 Hz frames between two starts of the same effect. Returns false when the
+    /// effect was dropped: unknown, too soon, or every voice busy with a higher priority.
+    pub fn play(&mut self, id: usize, prio: u8, min_gap: u8, sid: &mut Sid) -> bool {
         if id >= self.defs.len() || self.defs[id].steps.is_empty() {
-            return;
+            return false;
+        }
+        if self.last_start[id].is_some_and(|t| self.frames.saturating_sub(t) < min_gap as u64) {
+            return false;
         }
         let v = self
             .slots
             .iter()
             .position(|s| s.sfx == Some(id))
             .or_else(|| self.slots.iter().position(|s| s.sfx.is_none()))
-            .unwrap_or_else(|| {
-                (0..3).min_by_key(|&i| self.slots[i].serial).unwrap_or(0)
+            .or_else(|| {
+                (0..3)
+                    .filter(|&i| self.slots[i].prio <= prio)
+                    .min_by_key(|&i| (self.slots[i].prio, self.slots[i].serial))
             });
+        let Some(v) = v else { return false };
         self.serial += 1;
+        self.last_start[id] = Some(self.frames);
         let def = self.defs[id];
         let base = (v * 7) as u8;
         let s = &mut self.slots[v];
@@ -770,13 +793,16 @@ impl SfxPlayer {
         s.frame = 0;
         s.serial = self.serial;
         s.fresh = true;
+        s.prio = prio;
         sid.write(base + 5, def.ad);
         sid.write(base + 6, def.sr);
         self.frame(v, sid);
+        true
     }
 
     /// Advance one 50 Hz frame.
     pub fn tick(&mut self, sid: &mut Sid) {
+        self.frames += 1;
         for v in 0..3 {
             if self.slots[v].fresh {
                 self.slots[v].fresh = false;
@@ -891,6 +917,73 @@ mod tests {
         // Tempo: T02 halves the row length, so the second note comes sooner.
         let f = run(&["C-401T02 ... D-4 ...*5", "...*8"], 8);
         assert_eq!(freq(&f[4]), note_freq(50));
+    }
+
+    static TEST_SFX: [SfxDef; 3] = [
+        SfxDef { ad: 0, sr: 0xf0, steps: &[SfxStep { frames: 40, ctrl: 0x11, note: 60, slide: 0, pw: 0 }] },
+        SfxDef { ad: 0, sr: 0xf0, steps: &[SfxStep { frames: 40, ctrl: 0x11, note: 64, slide: 0, pw: 0 }] },
+        SfxDef { ad: 0, sr: 0xf0, steps: &[SfxStep { frames: 40, ctrl: 0x11, note: 67, slide: 0, pw: 0 }] },
+    ];
+
+    #[test]
+    fn sfx_priority_protects_important_voices() {
+        static DEFS: [SfxDef; 4] = [TEST_SFX[0], TEST_SFX[1], TEST_SFX[2], TEST_SFX[0]];
+        let mut sid = Sid::new(22_050);
+        let mut p = SfxPlayer::new(&DEFS);
+        // one low effect (oldest) and two important ones fill the voices
+        assert!(p.play(0, 1, 0, &mut sid));
+        p.tick(&mut sid);
+        assert!(p.play(1, 3, 0, &mut sid));
+        assert!(p.play(2, 3, 0, &mut sid));
+        // a new important effect steals the low voice, not the older important one
+        assert!(p.play(3, 3, 0, &mut sid));
+        assert_eq!(p.voices(), [Some(3), Some(1), Some(2)]);
+        // the same effect restarts on its own voice whatever its priority
+        assert!(p.play(1, 0, 0, &mut sid));
+        assert_eq!(p.voices(), [Some(3), Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn sfx_low_priority_is_dropped_when_all_voices_are_more_important() {
+        static DEFS: [SfxDef; 4] = [TEST_SFX[0], TEST_SFX[1], TEST_SFX[2], TEST_SFX[0]];
+        let mut sid = Sid::new(22_050);
+        let mut p = SfxPlayer::new(&DEFS);
+        assert!(p.play(0, 3, 0, &mut sid));
+        assert!(p.play(1, 3, 0, &mut sid));
+        assert!(p.play(2, 2, 0, &mut sid));
+        // priority 1 loses against 3, 3, 2
+        assert!(!p.play(3, 1, 0, &mut sid));
+        assert_eq!(p.voices(), [Some(0), Some(1), Some(2)]);
+        // priority 2 takes the priority-2 voice, the important ones stay
+        assert!(p.play(3, 2, 0, &mut sid));
+        assert_eq!(p.voices(), [Some(0), Some(1), Some(3)]);
+        // equal priorities: the oldest voice goes
+        let mut q = SfxPlayer::new(&DEFS);
+        assert!(q.play(0, 1, 0, &mut sid));
+        assert!(q.play(1, 1, 0, &mut sid));
+        assert!(q.play(2, 1, 0, &mut sid));
+        assert!(q.play(3, 1, 0, &mut sid));
+        assert_eq!(q.voices(), [Some(3), Some(1), Some(2)]);
+    }
+
+    #[test]
+    fn sfx_rate_limit() {
+        let mut sid = Sid::new(22_050);
+        let mut p = SfxPlayer::new(&TEST_SFX);
+        assert!(p.play(0, 1, 5, &mut sid));
+        // too soon: dropped
+        assert!(!p.play(0, 1, 5, &mut sid));
+        for _ in 0..4 {
+            p.tick(&mut sid);
+            assert!(!p.play(0, 1, 5, &mut sid));
+        }
+        p.tick(&mut sid);
+        assert!(p.play(0, 1, 5, &mut sid), "allowed again after the gap");
+        // other effects are not limited by it
+        assert!(p.play(1, 1, 5, &mut sid));
+        // a gap of 0 never limits
+        assert!(p.play(2, 1, 0, &mut sid));
+        assert!(p.play(2, 1, 0, &mut sid));
     }
 
     #[test]

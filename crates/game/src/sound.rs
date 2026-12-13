@@ -28,6 +28,7 @@ pub fn sfx(c: Cue) -> Sfx {
         Cue::Explode => Sfx::Explode,
         Cue::Countdown => Sfx::Countdown,
         Cue::Nuke => Sfx::Nuke,
+        Cue::PlankLow => Sfx::PlankLow,
     }
 }
 
@@ -43,7 +44,9 @@ pub fn track(t: Tune) -> Track {
 /// Plays a sound or music event. Haptic events are ignored here.
 pub fn play(a: &mut Audio, f: Feedback) {
     match f {
-        Feedback::Sound(c) => a.play_sfx(sfx(c)),
+        Feedback::Sound(c) => {
+            a.play_sfx(sfx(c));
+        }
         Feedback::Music(t) => a.play_music(track(t)),
         Feedback::Haptic(_) => {}
     }

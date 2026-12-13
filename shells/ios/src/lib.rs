@@ -66,6 +66,7 @@ pub fn feedback_code(f: Feedback) -> u32 {
                     Cue::Explode => 19,
                     Cue::Countdown => 20,
                     Cue::Nuke => 21,
+                    Cue::PlankLow => 22,
                 }
         }
         Feedback::Music(t) => {

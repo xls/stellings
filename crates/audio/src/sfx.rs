@@ -21,7 +21,7 @@ const NOI_OFF: u8 = 0x80;
 const SAW_OFF: u8 = 0x20;
 
 /// Effect table, in the same order as `crate::Sfx`.
-pub static SFX: [SfxDef; 22] = [
+pub static SFX: [SfxDef; 23] = [
     // Spawn: portal whoosh, noise swelling up then falling away
     SfxDef {
         ad: 0x8a,
@@ -192,5 +192,11 @@ pub static SFX: [SfxDef; 22] = [
         ad: 0x00,
         sr: 0x95,
         steps: &[s(3, PUL, 60, 900, 0x500), s(3, PUL_OFF, 0, 900, 0)],
+    },
+    // PlankLow: soft woody tick, a little higher than the plank click
+    SfxDef {
+        ad: 0x01,
+        sr: 0x00,
+        steps: &[s(1, NOI, 88, 0, 0), s(1, TRI, 76, 0, 0), s(2, TRI_OFF, 0, -300, 0)],
     },
 ];

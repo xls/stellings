@@ -144,10 +144,12 @@ pub enum Sfx {
     Countdown,
     Nuke,
     Release,
+    /// Soft tick for each of a ramp builder's last planks.
+    PlankLow,
 }
 
 impl Sfx {
-    pub const ALL: [Sfx; 22] = [
+    pub const ALL: [Sfx; 23] = [
         Sfx::Spawn,
         Sfx::Select,
         Sfx::Assign,
@@ -170,6 +172,7 @@ impl Sfx {
         Sfx::Countdown,
         Sfx::Nuke,
         Sfx::Release,
+        Sfx::PlankLow,
     ];
 
     pub fn name(self) -> &'static str {
@@ -196,6 +199,29 @@ impl Sfx {
             Sfx::Countdown => "countdown",
             Sfx::Nuke => "nuke",
             Sfx::Release => "release",
+            Sfx::PlankLow => "plank_low",
+        }
+    }
+
+    /// Voice priority: a new effect only takes a busy voice whose priority is not higher.
+    /// 3 = outcome and error cues, 2 = actions, 1 = repetitive work and ticks.
+    pub fn priority(self) -> u8 {
+        match self {
+            Sfx::Saved | Sfx::Splat | Sfx::Denied | Sfx::Freeze | Sfx::Drown | Sfx::Nuke => 3,
+            Sfx::Dig | Sfx::Tunnel | Sfx::Plank | Sfx::Countdown | Sfx::Spawn => 1,
+            _ => 2,
+        }
+    }
+
+    /// Minimum time between two starts of this effect, in 50 Hz frames. Faster repeats are dropped.
+    pub fn min_gap_frames(self) -> u8 {
+        match self {
+            Sfx::Dig | Sfx::Plank | Sfx::PlankLow => 6,
+            Sfx::Tunnel => 8,
+            Sfx::Countdown => 10,
+            Sfx::Explode | Sfx::Splat | Sfx::Saved | Sfx::Drown => 3,
+            Sfx::Click | Sfx::Select | Sfx::Assign | Sfx::Denied | Sfx::Nuke => 0,
+            _ => 2,
         }
     }
 }
@@ -294,8 +320,10 @@ impl Audio {
     }
 
     /// Trigger a sound effect. It starts at once, not at the next frame.
-    pub fn play_sfx(&mut self, s: Sfx) {
-        self.sfx.play(s as usize, &mut self.sfx_sid);
+    /// Returns false when it was dropped: repeated too soon (`Sfx::min_gap_frames`) or
+    /// every voice busy with a more important effect (`Sfx::priority`).
+    pub fn play_sfx(&mut self, s: Sfx) -> bool {
+        self.sfx.play(s as usize, s.priority(), s.min_gap_frames(), &mut self.sfx_sid)
     }
 
     /// True while any sound effect program runs.
@@ -490,6 +518,52 @@ mod tests {
             assert!(peak > 0.02, "{:?} peak {peak}", s);
             assert!(!a.is_sfx_active(), "{:?} still running", s);
         }
+    }
+
+    #[test]
+    fn sfx_table_matches_enum() {
+        assert_eq!(Sfx::ALL.len(), sfx::SFX.len());
+        for (i, s) in Sfx::ALL.iter().enumerate() {
+            assert_eq!(*s as usize, i);
+        }
+    }
+
+    #[test]
+    fn repetitive_cues_do_not_cut_important_ones() {
+        let mut a = Audio::new(22_050);
+        let mut buf = vec![0.0f32; 441];
+        assert!(a.play_sfx(Sfx::Saved));
+        assert!(a.play_sfx(Sfx::Splat));
+        assert!(a.play_sfx(Sfx::Denied));
+        // a storm of digs and ticks while they play (the shortest lasts 16 frames) finds no voice
+        for _ in 0..12 {
+            a.play_sfx(Sfx::Dig);
+            a.play_sfx(Sfx::Countdown);
+            a.play_sfx(Sfx::Tunnel);
+            a.render(&mut buf, 1);
+        }
+        let ids: Vec<_> = a.sfx.voices().iter().flatten().copied().collect();
+        assert_eq!(ids.len(), 3);
+        for s in [Sfx::Saved, Sfx::Splat, Sfx::Denied] {
+            assert!(ids.contains(&(s as usize)), "{:?} was cut", s);
+        }
+    }
+
+    #[test]
+    fn repeated_dig_is_rate_limited() {
+        let mut a = Audio::new(22_050);
+        // 441 samples = one 50 Hz frame at 22050 Hz
+        let mut buf = vec![0.0f32; 441];
+        let mut started = 0;
+        for _ in 0..50 {
+            if a.play_sfx(Sfx::Dig) {
+                started += 1;
+            }
+            a.render(&mut buf, 1);
+        }
+        // one second of attempts every frame: at most one start per gap
+        let max = 50 / Sfx::Dig.min_gap_frames() as usize + 1;
+        assert!(started <= max && started >= max - 1, "started {started}, max {max}");
     }
 
     #[test]
