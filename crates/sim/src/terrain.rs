@@ -87,11 +87,11 @@ impl Terrain {
     }
 
     pub fn get(&self, x: i32, y: i32) -> Material {
+        if y < 0 || y >= self.height {
+            return Material::Air; // open top and bottom, also above the side walls
+        }
         if x < 0 || x >= self.width {
             return Material::Rock; // side borders act as walls
-        }
-        if y < 0 || y >= self.height {
-            return Material::Air; // open top and bottom
         }
         Material::from_u8(self.cells[(y * self.width + x) as usize])
     }

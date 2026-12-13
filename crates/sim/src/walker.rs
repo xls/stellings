@@ -31,6 +31,8 @@ pub const DIG_REACH: i32 = 4;
 pub const TUNNEL_PERIOD: u8 = 3;
 /// How far ahead a tunneler clears.
 pub const TUNNEL_REACH: i32 = 5;
+/// A tunneler walks up to this far to reach soil before giving up.
+pub const TUNNEL_LOOKAHEAD: i32 = 16;
 /// Ticks per plank.
 pub const RAMP_PERIOD: u8 = 16;
 pub const RAMP_PLANKS: u8 = 12;
@@ -201,7 +203,12 @@ impl Walker {
         }
         let ground_task = matches!(
             self.state,
-            State::Walking | State::Digging { .. } | State::Tunneling { .. } | State::Building { .. } | State::Shrug { .. }
+            State::Walking
+                | State::Digging { .. }
+                | State::Tunneling { .. }
+                | State::Building { .. }
+                | State::OutOfPlanks { .. }
+                | State::Shrug { .. }
         );
         match job {
             Job::Climb => !self.climber,
@@ -301,7 +308,7 @@ impl Walker {
             }
             State::ClimbOver { timer } => State::ClimbOver { timer: timer - 1 },
             State::Digging { timer } => self.dig(t, timer),
-            State::Tunneling { timer } => self.tunnel(t, timer),
+            State::Tunneling { timer } => self.tunnel(t, timer, ctx),
             State::Building { timer, planks } => self.build(t, timer, planks),
             State::OutOfPlanks { timer: 0 } => State::Shrug { timer: SHRUG_TICKS },
             State::OutOfPlanks { timer } => State::OutOfPlanks { timer: timer - 1 },
@@ -368,7 +375,8 @@ impl Walker {
                     self.x = nx;
                     self.y -= up;
                 }
-                None if self.climber => return State::Climbing { timer: CLIMB_PERIOD },
+                // the level sides are walls without a top: climbers turn there too
+                None if self.climber && nx >= 0 && nx < t.width => return State::Climbing { timer: CLIMB_PERIOD },
                 None => {
                     self.dir = -self.dir;
                     return State::Walking;
@@ -503,7 +511,21 @@ impl Walker {
         State::Digging { timer: DIG_PERIOD }
     }
 
-    fn tunnel(&mut self, t: &mut Terrain, timer: u8) -> State {
+    /// True when the job would do something here: soil under a digger, soil ahead of a tunneler.
+    pub fn job_useful(&self, t: &Terrain, job: Job) -> bool {
+        match job {
+            Job::Dig => t.get(self.x, self.y + 1).diggable(),
+            Job::Tunnel => self.dirt_ahead(t, TUNNEL_LOOKAHEAD),
+            _ => true,
+        }
+    }
+
+    fn dirt_ahead(&self, t: &Terrain, reach: i32) -> bool {
+        let body = self.y - HEIGHT + 1..=self.y;
+        (1..=reach).any(|d| body.clone().any(|y| t.get(self.x + self.dir * d, y).diggable()))
+    }
+
+    fn tunnel(&mut self, t: &mut Terrain, timer: u8, ctx: &Context) -> State {
         if !t.solid(self.x, self.y + 1) {
             return State::Falling { dist: 0 };
         }
@@ -515,9 +537,14 @@ impl Walker {
         if body.clone().any(|y| !t.get(front, y).diggable() && t.solid(front, y)) {
             return State::Shrug { timer: SHRUG_TICKS };
         }
-        let ahead_has_dirt =
-            (1..=TUNNEL_REACH + 1).any(|d| body.clone().any(|y| t.get(self.x + self.dir * d, y).diggable()));
-        if !ahead_has_dirt {
+        if !self.dirt_ahead(t, TUNNEL_REACH + 1) {
+            // walk on toward soil that is close, then start drilling
+            if self.dirt_ahead(t, TUNNEL_LOOKAHEAD) {
+                return match self.walk(t, ctx) {
+                    State::Walking => State::Tunneling { timer: 0 },
+                    other => other,
+                };
+            }
             return State::Walking;
         }
         let (a, b) = if self.dir > 0 { (self.x + 1, self.x + TUNNEL_REACH) } else { (self.x - TUNNEL_REACH, self.x - 1) };

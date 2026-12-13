@@ -45,6 +45,8 @@ pub struct World {
     stoppers: Vec<(usize, i32, i32)>,
     /// Set by `nuke`: no more walkers come out.
     pub nuked: bool,
+    /// Set by `finish`: the player ended the level after meeting the quota.
+    pub finished: bool,
 }
 
 impl World {
@@ -56,6 +58,7 @@ impl World {
             terrain,
             walkers: Vec::new(),
             springs: Vec::new(),
+            finished: false,
             level,
             spawned: 0,
             saved: 0,
@@ -141,8 +144,13 @@ impl World {
     }
 
     pub fn outcome(&self) -> Outcome {
+        if self.max_possible() < self.level.quota {
+            return Outcome::Lost;
+        }
         let all_out = self.nuked || self.spawned == self.level.walker_count;
-        let done = all_out && self.walkers.iter().all(|w| matches!(w.state, State::Exited | State::Dead | State::Frozen));
+        // stoppers alone cannot change the result, so they do not keep the level running
+        let moving = self.walkers.iter().any(|w| w.is_pending() || matches!(w.state, State::Exiting { .. }));
+        let done = self.finished || (all_out && !moving);
         if !done {
             Outcome::Running
         } else if self.saved >= self.level.quota {
@@ -152,6 +160,37 @@ impl World {
         }
     }
 
+    /// The most walkers that could still be saved: saved, coming, and every walker still in play.
+    pub fn max_possible(&self) -> u32 {
+        let coming = if self.nuked { 0 } else { self.level.walker_count - self.spawned };
+        let in_play = self
+            .walkers
+            .iter()
+            .filter(|w| (w.is_pending() || w.state == State::Stopping) && w.fuse.is_none() || matches!(w.state, State::Exiting { .. }))
+            .count() as u32;
+        self.saved + coming + in_play
+    }
+
+    /// True when the quota is met and the player may end the level early.
+    pub fn can_finish(&self) -> bool {
+        self.saved >= self.level.quota && !self.finished
+    }
+
+    /// Ends the level now. Only allowed once the quota is met.
+    pub fn finish(&mut self) -> bool {
+        if !self.can_finish() {
+            return false;
+        }
+        self.finished = true;
+        true
+    }
+
+    /// True when `job` can be given to walker `index` and would do something useful there.
+    pub fn can_assign(&self, index: usize, job: Job) -> bool {
+        self.job_stock[job as usize] > 0
+            && self.walkers.get(index).is_some_and(|w| w.can_accept(job) && w.job_useful(&self.terrain, job))
+    }
+
     /// Walkers still out in the level.
     pub fn out_count(&self) -> u32 {
         self.walkers.iter().filter(|w| w.is_pending() || w.state == State::Stopping).count() as u32
@@ -159,7 +198,7 @@ impl World {
 
     /// Give `job` to the walker at `index`. Returns true when the job was taken.
     pub fn assign(&mut self, index: usize, job: Job) -> bool {
-        if self.job_stock[job as usize] == 0 {
+        if !self.can_assign(index, job) {
             return false;
         }
         let Some(w) = self.walkers.get_mut(index) else { return false };

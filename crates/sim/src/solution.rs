@@ -49,11 +49,11 @@ pub fn run_world(level: &Level, max_ticks: u64) -> (Report, World) {
                 }
             }
         }
-        // like a player: once every step is done and the quota is met, nuke the stragglers
-        if next >= level.solution.len() && world.saved >= level.quota && !world.nuked {
+        // like a player: once every step is done, everyone who can is home and the quota is met, press Finish
+        if next >= level.solution.len() && world.can_finish() && world.spawned == level.walker_count {
             let still_coming = world.walkers.iter().any(|w| matches!(w.state, crate::State::Exiting { .. }));
-            if !still_coming {
-                world.nuke();
+            if !still_coming && world.tick % 30 == 0 && finish_ready(&world) {
+                world.finish();
             }
         }
         world.step();
@@ -77,4 +77,11 @@ pub fn run_world(level: &Level, max_ticks: u64) -> (Report, World) {
         losses,
     };
     (report, world)
+}
+
+/// True when no walker has a route home left that it is still on: all remaining walkers are pacing or stopped.
+/// The runner waits 20 seconds after the last spawn before finishing, so slow walkers still get home.
+fn finish_ready(world: &World) -> bool {
+    let last_spawn = world.level.walker_count as u64 * world.level.spawn_interval.max(1) as u64;
+    world.tick > last_spawn + 30 * 20
 }

@@ -219,3 +219,24 @@ fn freezer_becomes_terrain() {
     assert_eq!(world.terrain.get(100, 95), Material::Crystal);
 }
 
+
+#[test]
+fn climber_does_not_climb_level_border() {
+    let mut world = flat_world(100);
+    world.walkers.push(sim::Walker::new(2, 99, -1));
+    world.walkers[0].climber = true;
+    for _ in 0..600 {
+        world.step();
+    }
+    let w = &world.walkers[0];
+    assert!(w.y > 90, "climber went up the border to y {}", w.y);
+}
+
+#[test]
+fn useless_jobs_are_refused_and_not_charged() {
+    let mut world = flat_world(100);
+    world.walkers.push(sim::Walker::new(50, 99, 1));
+    world.job_stock[sim::Job::Tunnel as usize] = 1;
+    assert!(!world.assign(0, sim::Job::Tunnel), "tunneler on open ground");
+    assert_eq!(world.job_stock[sim::Job::Tunnel as usize], 1);
+}

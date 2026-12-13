@@ -65,8 +65,11 @@ pub enum Key {
     Job(usize),
     /// First press arms, second press within a few seconds fires.
     Nuke,
+    /// Next level when the level is over; Finish when the quota is met.
     NextLevel,
     PrevLevel,
+    /// Toggles all sound.
+    Mute,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,6 +165,9 @@ pub struct Game {
     pinch: Option<(f32, f32)>,
     mouse_pan: Option<(f32, f32)>,
     nuke_armed_until: f64,
+    /// Time the current result banner appeared; taps right after it are ignored.
+    outcome_since: f64,
+    muted: bool,
     feedback: Vec<Feedback>,
     seen: Vec<Seen>,
     seen_springs: usize,
@@ -207,6 +213,8 @@ impl Game {
             pinch: None,
             mouse_pan: None,
             nuke_armed_until: 0.0,
+            outcome_since: 0.0,
+            muted: false,
             feedback: Vec::new(),
             seen: Vec::new(),
             seen_springs: 0,
@@ -282,7 +290,6 @@ impl Game {
         self.fast = false;
         self.paused = false;
         self.restart();
-        self.feedback.push(Feedback::Music(Tune::Level((self.level_index % 10) as u8)));
     }
 
     /// Physical pixels per logical pixel, from the platform.
@@ -320,6 +327,16 @@ impl Game {
         self.seen_outcome = Outcome::Running;
         self.particles.clear();
         self.nuke_armed_until = 0.0;
+        if let Some(j) = Job::ALL.iter().find(|j| self.world.job_stock[**j as usize] > 0) {
+            self.selected = *j;
+        }
+        self.feedback.retain(|f| !matches!(f, Feedback::Music(_)));
+        self.feedback.push(Feedback::Music(Tune::Level((self.level_index % 10) as u8)));
+    }
+
+    /// True when the player muted all sound. Shells apply it to the audio mixer.
+    pub fn muted(&self) -> bool {
+        self.muted
     }
 
     // ---- input ----
@@ -358,6 +375,15 @@ impl Game {
                     self.nuke_armed_until = self.time + NUKE_CONFIRM_SECS;
                     self.emit(Feedback::Sound(Cue::Click));
                     self.emit(Feedback::Haptic(Haptic::Medium));
+                }
+            }
+            Key::Mute => {
+                self.muted = !self.muted;
+                self.emit(Feedback::Haptic(Haptic::Selection));
+            }
+            Key::NextLevel if self.world.outcome() == Outcome::Running => {
+                if self.world.finish() {
+                    self.emit(Feedback::Sound(Cue::Click));
                 }
             }
             Key::NextLevel => {
@@ -503,7 +529,14 @@ impl Game {
         if y >= self.bar_top() {
             return;
         }
-        match self.world.outcome() {
+        if self.world.can_finish() && self.finish_rect().is_some_and(|r| r.contains(x, y)) {
+            return self.key(Key::NextLevel);
+        }
+        let outcome = self.world.outcome();
+        if outcome != Outcome::Running && self.time - self.outcome_since < 0.6 {
+            return;
+        }
+        match outcome {
             Outcome::Running => {}
             Outcome::Won => return self.key(if self.level_index + 1 < self.levels.len() { Key::NextLevel } else { Key::Restart }),
             Outcome::Lost => return self.key(Key::Restart),
@@ -511,7 +544,8 @@ impl Game {
         self.tap_highlight_until = self.time + 0.8;
         let Some(i) = self.walker_at(x, y, touch) else { return };
         if self.world.walkers[i].state == State::Stopping {
-            if self.world.release(i) {
+            // only release with the Stopper card selected, so a near miss does not free the crowd
+            if self.selected == Job::Stop && self.world.release(i) {
                 self.emit(Feedback::Sound(Cue::Release));
                 self.emit(Feedback::Haptic(Haptic::Light));
             }
@@ -627,6 +661,7 @@ impl Game {
                 Outcome::Running => {}
             }
             self.seen_outcome = outcome;
+            self.outcome_since = self.time;
         }
         for f in out {
             self.emit(f);
@@ -738,6 +773,17 @@ impl Game {
             }
         }
         out
+    }
+
+    /// The Finish button, shown once the quota is met while the level still runs.
+    fn finish_rect(&self) -> Option<Rect> {
+        if !self.world.can_finish() || self.world.outcome() != Outcome::Running {
+            return None;
+        }
+        let (s, _) = self.layout();
+        let (w, h) = (230.0 * s, 56.0 * s);
+        let sw = self.renderer.size().0 as f32;
+        Some(Rect::new((sw - w) * 0.5, self.bar_top() - h - 14.0 * s, w, h))
     }
 
     fn base_zoom(&self) -> f32 {
@@ -861,7 +907,7 @@ impl Game {
                 inside.then(|| {
                     let (cx, cy) = ((l + r) * 0.5, (t + b) * 0.5);
                     let d = (cx - wx).powi(2) + (cy - wy).powi(2);
-                    let usable = w.can_accept(self.selected) || w.state == State::Stopping;
+                    let usable = self.world.can_assign(i, self.selected) || (w.state == State::Stopping && self.selected == Job::Stop);
                     (i, !usable, d)
                 })
             })
@@ -961,7 +1007,7 @@ impl Game {
                 let w = &self.world.walkers[i];
                 let [l, t, r, b] = self.walker_bounds(w);
                 let stopper = w.state == State::Stopping;
-                let ok = stopper || (w.can_accept(self.selected) && self.world.job_stock[self.selected as usize] > 0);
+                let ok = if stopper { self.selected == Job::Stop } else { self.world.can_assign(i, self.selected) };
                 let c = if ok { GOOD } else { BAD };
                 let pad = 1.5;
                 let (wl, wt, ww, wh) = (l - pad, t - pad, r - l + 2.0 * pad, b - t + 2.0 * pad);
@@ -972,7 +1018,7 @@ impl Game {
                     sp.draw(q, id, w.age, w.x as f32 + 0.5, w.y as f32 + 1.0, w.dir < 0);
                 }
                 if let Some(f) = font {
-                    let label = if stopper { "Stopper - tap to release".to_string() } else { walker_label(w) };
+                    let label = if stopper && self.selected == Job::Stop { "Stopper - tap to release".to_string() } else if stopper { "Stopper - pick the Stopper card to release".to_string() } else { walker_label(w) };
                     let size = 15.0 * s;
                     let tw = f.measure(&label, size);
                     let (cx, top) = Self::to_screen(cam, (l + r) * 0.5, t);
@@ -1131,6 +1177,19 @@ impl Game {
             q.push(Quad::rounded(Space::Screen, x, y, w, h, 10.0 * s, PANEL));
             bold.unwrap_or(f).draw(q, &title, x + 12.0 * s, y + 8.0 * s, ts, ACCENT);
             f.draw(q, desc, x + 12.0 * s, y + 14.0 * s + ts, ds, TEXT);
+        }
+
+        // finish button
+        if let (Some(r), Some(f)) = (self.finish_rect(), bold) {
+            let pulse = (self.time as f32 * 3.0).sin() * 0.5 + 0.5;
+            let g = r.grow(3.0 * s * pulse);
+            q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, g.h * 0.5, [GOOD[0], GOOD[1], GOOD[2], 0.35]));
+            let hover = !self.pointer_is_touch && r.contains(px, py);
+            let col = if hover { [0.48, 0.95, 0.62, 1.0] } else { GOOD };
+            q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, r.h * 0.5, col));
+            let t = "Finish level";
+            let ts = 24.0 * s;
+            f.draw(q, t, r.x + (r.w - f.measure(t, ts)) * 0.5, r.y + (r.h - ts * 1.2) * 0.5, ts, DARK);
         }
 
         // result banner

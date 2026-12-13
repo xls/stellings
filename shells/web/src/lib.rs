@@ -270,6 +270,9 @@ impl App {
         let dt = self.last_ts.map_or(0.0, |l| (ts - l) / 1000.0);
         self.last_ts = Some(ts);
         self.game.frame(dt);
+        if let Ok(mut a) = self.audio.lock() {
+            game::sound::sync_mute(&mut a, self.game.muted());
+        }
         for f in self.game.drain_feedback() {
             match f {
                 Feedback::Haptic(h) => self.vibrate(h),
@@ -344,6 +347,7 @@ fn key_for(code: &str) -> Option<Key> {
         "KeyF" => Key::FastForward,
         "KeyR" => Key::Restart,
         "KeyN" => Key::Nuke,
+        "KeyM" => Key::Mute,
         "Enter" | "NumpadEnter" | "PageDown" => Key::NextLevel,
         "PageUp" => Key::PrevLevel,
         "Digit1" => Key::Job(0),
@@ -472,6 +476,16 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
             let mut s = a.borrow_mut();
             s.unlock_audio();
             s.game.key(k);
+        }
+    })?;
+
+    // Silence the audio while the tab is hidden; the game loop stops there too.
+    let a = app.clone();
+    let doc_t: &web_sys::EventTarget = document.as_ref();
+    listen(doc_t, "visibilitychange", None, move |_e: web_sys::Event| {
+        let s = a.borrow();
+        if let Some(o) = &s.output {
+            let _ = if s.document.hidden() { o.pause() } else { o.resume() };
         }
     })?;
 

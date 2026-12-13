@@ -48,3 +48,12 @@ pub fn play(a: &mut Audio, f: Feedback) {
         Feedback::Haptic(_) => {}
     }
 }
+
+/// Applies the game's mute switch to the master bus.
+pub fn sync_mute(a: &mut Audio, muted: bool) {
+    let mut m = a.mixer_settings();
+    if m.master.muted != muted {
+        m.master.muted = muted;
+        a.set_mixer_settings(m);
+    }
+}

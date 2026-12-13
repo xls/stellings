@@ -111,6 +111,7 @@ impl ApplicationHandler for App {
                     PhysicalKey::Code(KeyCode::KeyN) => Some(Key::Nuke),
                     PhysicalKey::Code(KeyCode::Enter) | PhysicalKey::Code(KeyCode::PageDown) => Some(Key::NextLevel),
                     PhysicalKey::Code(KeyCode::PageUp) => Some(Key::PrevLevel),
+                    PhysicalKey::Code(KeyCode::KeyM) => Some(Key::Mute),
                     PhysicalKey::Code(KeyCode::Digit1) => Some(Key::Job(0)),
                     PhysicalKey::Code(KeyCode::Digit2) => Some(Key::Job(1)),
                     PhysicalKey::Code(KeyCode::Digit3) => Some(Key::Job(2)),
@@ -141,6 +142,7 @@ impl ApplicationHandler for App {
                 // audio and haptics are wired in once the audio crate lands
                 let events = game.drain_feedback();
                 if let Ok(mut a) = self.audio.lock() {
+                    game::sound::sync_mute(&mut a, game.muted());
                     for f in events {
                         game::sound::play(&mut a, f);
                     }
