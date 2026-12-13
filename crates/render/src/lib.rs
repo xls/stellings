@@ -496,7 +496,7 @@ impl Renderer {
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.set_bind_group(1, &self.pages[0], &[]);
             pass.set_pipeline(&self.terrain_pipe);
-            pass.draw(0..6, 0..1);
+            pass.draw(0..3, 0..1);
             if !quads.is_empty() {
                 pass.set_pipeline(&self.quad_pipe);
                 pass.set_vertex_buffer(0, self.quad_buf.slice(..));
