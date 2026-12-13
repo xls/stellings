@@ -37,6 +37,11 @@ if command -v wasm-opt >/dev/null 2>&1; then
 fi
 
 cp "$here/index.html" "$here/loader.js" "$here/manifest.webmanifest" "$dist/"
+# stamp a build id into the URLs so cached files from older builds are never mixed with new ones
+build_id="${GITHUB_SHA:-$(date +%s)}"
+build_id="${build_id:0:12}"
+sed -i.bak "s/__BUILD__/$build_id/g" "$dist/index.html" "$dist/loader.js" && rm -f "$dist"/*.bak
+echo "build id $build_id"
 
 py="$(command -v python3 || command -v python)"
 "$py" - "$root/assets" "$dist/assets" <<'PY'

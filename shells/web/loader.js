@@ -4,7 +4,7 @@ try {
 } catch (e) {}
 // Loads the wasm module and handles fullscreen, orientation lock and the rotate hint.
 // Startup errors after the module loads are shown by the wasm code itself.
-import init from "./stellings.js";
+import init from "./stellings.js?v=__BUILD__";
 
 function fail(detail) {
   document.getElementById("error-detail").textContent = String(detail);
@@ -106,7 +106,8 @@ updateRotateHint();
 if (typeof WebAssembly !== "object") {
   fail("WebAssembly is not available in this browser.");
 } else {
-  init().catch((e) => {
+  // the version query keeps the JS glue and the wasm from different builds apart in browser caches
+  init({ module_or_path: new URL("./stellings_bg.wasm?v=__BUILD__", import.meta.url) }).catch((e) => {
     console.error(e);
     fail(e && e.message ? e.message : e);
   });

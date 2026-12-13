@@ -80,6 +80,10 @@ fn show_error(detail: &str) {
     if let Some(el) = doc.get_element_by_id("error-detail") {
         el.set_text_content(Some(detail));
     }
+    let d = detail.to_ascii_lowercase();
+    let graphics = ["gpu", "adapter", "webgl", "surface", "device"].iter().any(|k| d.contains(k));
+    set_hidden(&doc, "msg-gpu", !graphics);
+    set_hidden(&doc, "msg-load", graphics);
     set_hidden(&doc, "error", false);
     set_hidden(&doc, "loading", true);
 }

@@ -84,11 +84,11 @@
 <div id="error" class="panel" hidden>
   <div class="card">
     <h1>Stellings cannot start</h1>
-    <p>This game draws with WebGPU, or WebGL2 as a fallback. Your browser did not give access to either.</p>
-    <p>Use a current version of Chrome, Edge, Firefox or Safari, and make sure hardware acceleration is on.</p>
+    <p id="msg-load">The game files did not load correctly. Reload the page. If that does not help, clear this site's data and reload.</p>
+    <p id="msg-gpu" hidden>This game draws with WebGPU, or WebGL2 as a fallback. Your browser did not give access to either. Use a current version of Chrome, Edge, Firefox or Safari, and make sure hardware acceleration is on.</p>
     <p class="detail" id="error-detail"></p>
   </div>
 </div>
-<script type="module" src="./loader.js"></script>
+<script type="module" src="./loader.js?v=__BUILD__"></script>
 </body>
 </html>

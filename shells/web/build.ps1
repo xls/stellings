@@ -44,6 +44,12 @@ try {
     }
 
     Copy-Item (Join-Path $here 'index.html'), (Join-Path $here 'loader.js'), (Join-Path $here 'manifest.webmanifest') $dist
+    # stamp a build id into the URLs so cached files from older builds are never mixed with new ones
+    $buildId = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
+    foreach ($f in 'index.html', 'loader.js') {
+        $p = Join-Path $dist $f
+        [IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p) -replace '__BUILD__', $buildId))
+    }
 
     $src = Join-Path $root 'assets'
     $dst = Join-Path $dist 'assets'
