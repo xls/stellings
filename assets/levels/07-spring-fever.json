@@ -1,0 +1,59 @@
+{
+  "name": "Spring Fever",
+  "hint": "Spring pads launch walkers high into the air.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    60,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 422,
+    "y": 216,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 40,
+  "jobs": {
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 260,
+      "y": 185,
+      "w": 14,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 14,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 228,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

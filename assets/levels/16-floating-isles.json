@@ -1,0 +1,115 @@
+{
+  "name": "Floating Isles",
+  "hint": "Glide from island to island.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    60,
+    70
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 412,
+    "y": 188,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 6,
+  "spawn_interval": 55,
+  "jobs": {
+    "glide": 8
+  },
+  "shapes": [
+    {
+      "kind": "ellipse",
+      "cx": 80,
+      "cy": 110,
+      "rx": 60,
+      "ry": 18,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 250,
+      "cy": 160,
+      "rx": 55,
+      "ry": 14,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 410,
+      "cy": 215,
+      "rx": 60,
+      "ry": 16,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 262,
+      "w": 480,
+      "h": 8,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 0,
+      "y": 240,
+      "w": 480,
+      "h": 22
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 91,
+      "tol": 4
+    }
+  ]
+}

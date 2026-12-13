@@ -1,0 +1,243 @@
+{
+  "format": "walker-sprite-spec",
+  "version": 1,
+
+  "art_brief": {
+    "character": "A small round creature made of soft glowing stardust, about as wide as it is tall. Big dark oval eyes, no mouth, two short stubby legs, two small arms. A single short antenna with a tiny star at the tip. Body color is a pale teal; the antenna star is warm yellow. Every walker looks the same, so identity comes from pose and props, never from color changes.",
+    "style": "Clean 2D side-view game sprite, soft cel shading, thick dark outline (about 4 px at 128 px canvas), readable at 24 px tall on a phone.",
+    "view": "Strict side view, facing RIGHT. The game mirrors frames for left-facing walkers, so never draw a left-facing frame.",
+    "background": "Fully transparent. No ground, no shadow, no glow outside the canvas, no motion blur trails.",
+    "props": "Tools and objects (shovel, cape, planks) are drawn as part of the frame unless the entry says they are a separate object.",
+    "consistency": "Same character size, proportions and outline weight in every frame of every animation. The feet touch the anchor point in every grounded frame."
+  },
+
+  "canvas": {
+    "frame_width": 128,
+    "frame_height": 128,
+    "note": "Source size per frame. Any size works if every frame of one animation uses the same size; 128x128 or 256x256 recommended.",
+    "anchor": { "x": 64, "y": 120, "note": "Point between the feet where they touch the ground, in source pixels from the top-left." },
+    "body_height": 64,
+    "note_body": "Character height from anchor to top of head, in source pixels, excluding antenna. Leave the rest of the canvas for tools, cape and effects."
+  },
+
+  "world": {
+    "units_per_body": 10,
+    "note": "The game draws the body 10 world units tall whatever the source size, so the scale factor is units_per_body / body_height."
+  },
+
+  "playback": {
+    "sim_tick_rate": 30,
+    "note": "fps below is animation frames per second. action_frame is the frame (0-based) on which the game changes the world, such as removing soil."
+  },
+
+  "animations": [
+    {
+      "id": "drop_in",
+      "group": "core",
+      "description": "Appears from the entry portal: curled into a ball, then uncurls in mid-air.",
+      "frames": 6, "fps": 15, "loop": false,
+      "prompt": "Stardust creature curled into a tight ball, gradually uncurling arms and legs, airborne, side view facing right."
+    },
+    {
+      "id": "walk",
+      "group": "core",
+      "description": "Normal walking cycle. Moves 1 world unit per sim tick.",
+      "frames": 8, "fps": 15, "loop": true,
+      "prompt": "Walk cycle, cheerful bouncy steps, antenna bobbing, side view facing right."
+    },
+    {
+      "id": "fall",
+      "group": "core",
+      "description": "Falling a short distance. Arms up, slightly surprised.",
+      "frames": 4, "fps": 12, "loop": true,
+      "prompt": "Falling, arms raised, legs dangling, eyes wide, side view facing right."
+    },
+    {
+      "id": "fall_panic",
+      "group": "core",
+      "description": "Falling far enough that landing will be fatal. Flailing.",
+      "frames": 4, "fps": 15, "loop": true,
+      "prompt": "Falling in panic, arms and legs flailing, antenna bent back by the wind, side view facing right."
+    },
+    {
+      "id": "splat",
+      "group": "core",
+      "description": "Lands after a fatal fall and bursts into a puff of stardust that fades out. No gore.",
+      "frames": 12, "fps": 15, "loop": false,
+      "prompt": "Creature hits the ground and bursts into a soft cloud of sparkling stardust that fades away, cartoon style, no gore."
+    },
+    {
+      "id": "exit",
+      "group": "core",
+      "description": "Reaches the exit: little jump of joy, then shrinks into a sparkle.",
+      "frames": 10, "fps": 15, "loop": false,
+      "prompt": "Happy jump with arms up, then shrinking into a small twinkling star, side view facing right."
+    },
+    {
+      "id": "shrug",
+      "group": "core",
+      "description": "Job cannot continue (hit rock, ran out of material). Shrugs, then resumes walking.",
+      "frames": 8, "fps": 15, "loop": false,
+      "prompt": "Shrugging with both arms, puzzled expression, side view facing right."
+    },
+    {
+      "id": "vanish",
+      "group": "core",
+      "description": "Dies in a hazard (water, lava, void). Dissolves upward into sparkles.",
+      "frames": 10, "fps": 15, "loop": false,
+      "prompt": "Creature dissolving upward into rising sparkles, fading out, side view facing right."
+    },
+
+    {
+      "id": "climb",
+      "group": "trait_climber",
+      "description": "Trait: climbs straight up vertical walls. Body faces the wall, drawn on the RIGHT edge of the frame column.",
+      "frames": 8, "fps": 15, "loop": true,
+      "anchor_override": { "x": 80, "y": 120, "note": "Hands and feet touch the wall at x=80." },
+      "prompt": "Climbing up a vertical wall on its right side, hand over hand, side view facing right, wall not drawn."
+    },
+    {
+      "id": "climb_over",
+      "group": "trait_climber",
+      "description": "Pulls itself over the top edge of a wall onto flat ground.",
+      "frames": 8, "fps": 15, "loop": false,
+      "prompt": "Pulling itself up and over a ledge, ending standing on top, side view facing right, ledge not drawn."
+    },
+    {
+      "id": "glide_open",
+      "group": "trait_glider",
+      "description": "Trait: opens a small leaf-shaped cape when a fall gets long.",
+      "frames": 4, "fps": 15, "loop": false,
+      "prompt": "Unfurling a large leaf-shaped cape above its head while falling, side view facing right."
+    },
+    {
+      "id": "glide",
+      "group": "trait_glider",
+      "description": "Slow safe descent holding the leaf cape.",
+      "frames": 6, "fps": 10, "loop": true,
+      "prompt": "Floating down gently holding a leaf cape overhead, swaying slightly, side view facing right."
+    },
+
+    {
+      "id": "dig",
+      "group": "job_digger",
+      "description": "Digs straight down through soil with a small shovel. Removes one row under the feet on action_frame, then moves down one unit.",
+      "frames": 12, "fps": 15, "loop": true, "action_frame": 8,
+      "prompt": "Digging straight down with a small shovel, scooping dirt to both sides, side view facing right, ground not drawn."
+    },
+    {
+      "id": "tunnel",
+      "group": "job_tunneler",
+      "description": "Drills horizontally forward through soil with a spinning hand drill. Removes a slice in front on action_frame and steps forward.",
+      "frames": 12, "fps": 15, "loop": true, "action_frame": 6,
+      "prompt": "Pushing a spinning hand drill forward horizontally, debris flying back, side view facing right."
+    },
+    {
+      "id": "ramp",
+      "group": "job_rampbuilder",
+      "description": "Lays a glowing plank diagonally up and forward, then steps onto it. Places one plank on action_frame. Limited planks per use.",
+      "frames": 16, "fps": 15, "loop": true, "action_frame": 10,
+      "separate_object": "plank",
+      "prompt": "Placing a short glowing plank in front at a slight upward angle, then stepping up, side view facing right, plank not drawn."
+    },
+    {
+      "id": "ramp_last",
+      "group": "job_rampbuilder",
+      "description": "Out of planks: looks at empty hands. Plays once, then shrug.",
+      "frames": 8, "fps": 15, "loop": false,
+      "prompt": "Looking at its empty hands in surprise, side view facing right."
+    },
+    {
+      "id": "spring_place",
+      "group": "job_spring",
+      "description": "Plants a spring pad on the ground and steps aside. Walkers that step on the pad are launched upward and forward. The walker then resumes walking.",
+      "frames": 10, "fps": 15, "loop": false, "action_frame": 7,
+      "separate_object": "spring_pad",
+      "prompt": "Pulling a small coiled spring pad from behind its back and setting it on the ground, side view facing right, pad drawn in hand only."
+    },
+    {
+      "id": "launched",
+      "group": "job_spring",
+      "description": "Any walker in the air after a spring pad launch. Joyful tumble.",
+      "frames": 8, "fps": 15, "loop": true,
+      "prompt": "Tumbling happily through the air in a somersault, side view facing right."
+    },
+    {
+      "id": "stopper",
+      "group": "job_stopper",
+      "description": "Stands still facing the viewer with both arms stretched out sideways, palms open, in a clear full-stop pose. Walkers that touch it turn around. Lasts until the level ends.",
+      "frames": 8, "fps": 10, "loop": true,
+      "prompt": "Standing firmly facing the viewer, feet planted, both arms stretched straight out to the left and right with open palms in a stop gesture, stern expression, subtle breathing motion only."
+    },
+    {
+      "id": "freeze",
+      "group": "job_freezer",
+      "description": "Freezes into a solid crystal block that becomes terrain. Other walkers can stand on it or are stopped by it. The walker is lost but counted as not dead for scoring.",
+      "frames": 14, "fps": 15, "loop": false, "action_frame": 13,
+      "separate_object": "crystal_block",
+      "prompt": "Creature curling up as frost crystals spread over it, ending as a blue crystal shape, side view facing right."
+    },
+
+    {
+      "id": "plank",
+      "group": "object",
+      "description": "One ramp plank. Becomes solid terrain where placed.",
+      "frames": 1, "fps": 0, "loop": false,
+      "canvas": { "frame_width": 64, "frame_height": 16 },
+      "world_size": { "w": 6, "h": 1 },
+      "prompt": "Short glowing wooden plank, side view, transparent background."
+    },
+    {
+      "id": "spring_pad",
+      "group": "object",
+      "description": "Spring pad. Idle frame 0, frames 1-5 compress and release when a walker is launched.",
+      "frames": 6, "fps": 20, "loop": false,
+      "canvas": { "frame_width": 64, "frame_height": 64 },
+      "anchor": { "x": 32, "y": 60 },
+      "world_size": { "w": 8, "h": 8 },
+      "prompt": "Small coiled spring with a round pad on top, compressing and bouncing, side view, transparent background."
+    },
+    {
+      "id": "crystal_block",
+      "group": "object",
+      "description": "Solid crystal left by a freezer. Gentle shimmer loop.",
+      "frames": 6, "fps": 8, "loop": true,
+      "canvas": { "frame_width": 64, "frame_height": 64 },
+      "anchor": { "x": 32, "y": 64 },
+      "world_size": { "w": 8, "h": 10 },
+      "prompt": "Blue ice crystal block with a faint creature silhouette inside, soft shimmer, side view, transparent background."
+    },
+    {
+      "id": "entry_portal",
+      "group": "object",
+      "description": "Where walkers appear. Frames 0-7 opening, 8-15 open loop.",
+      "frames": 16, "fps": 12, "loop": false,
+      "canvas": { "frame_width": 256, "frame_height": 256 },
+      "anchor": { "x": 128, "y": 128, "note": "Center. Walkers spawn at this point." },
+      "world_size": { "w": 32, "h": 32 },
+      "prompt": "Swirling starry portal opening in mid-air, purple and blue, transparent background."
+    },
+    {
+      "id": "exit_gate",
+      "group": "object",
+      "description": "Goal. Animated loop.",
+      "frames": 12, "fps": 12, "loop": true,
+      "canvas": { "frame_width": 256, "frame_height": 256 },
+      "anchor": { "x": 128, "y": 250, "note": "Bottom center sits on the ground." },
+      "world_size": { "w": 32, "h": 32 },
+      "prompt": "Small glowing archway made of crystal with a warm golden light inside, gentle pulsing, side view, transparent background."
+    }
+  ],
+
+  "ui_icons": {
+    "canvas": { "frame_width": 128, "frame_height": 128 },
+    "note": "One still frame per job and trait for the job bar. Same character, front three-quarter view, on transparent background.",
+    "icons": ["climber", "glider", "digger", "tunneler", "rampbuilder", "spring", "stopper", "freezer"]
+  },
+
+  "delivery": {
+    "files": "One PNG per animation, frames in a single horizontal strip, left to right, no spacing. Name: <id>.png, e.g. walk.png is 8 frames x 128 px = 1024 x 128.",
+    "color": "RGBA, straight (not premultiplied) alpha, sRGB.",
+    "packing": "The game build packs strips into atlas pages with padding, so do not pack them yourself."
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "name": "Rock Bottom",
+  "hint": "Rock cannot be dug. Look for the soft patch.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    90,
+    100
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 422,
+    "y": 216,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 40,
+  "jobs": {
+    "dig": 3
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 40,
+      "y": 130,
+      "w": 340,
+      "h": 20,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 250,
+      "y": 130,
+      "w": 26,
+      "h": 20,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 28,
+      "y": 80,
+      "w": 12,
+      "h": 70,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 380,
+      "y": 80,
+      "w": 12,
+      "h": 70,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "dig",
+      "x": 263,
+      "y": 129,
+      "tol": 2
+    }
+  ]
+}

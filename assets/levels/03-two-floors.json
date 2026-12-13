@@ -1,0 +1,88 @@
+{
+  "name": "Two Floors",
+  "hint": "Diggers stop when they break through. Dig again below.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    100,
+    70
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 432,
+    "y": 216,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 12,
+  "quota": 9,
+  "spawn_interval": 40,
+  "jobs": {
+    "dig": 4
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 60,
+      "y": 100,
+      "w": 300,
+      "h": 16,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 120,
+      "y": 160,
+      "w": 300,
+      "h": 16,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 48,
+      "y": 50,
+      "w": 12,
+      "h": 66,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 360,
+      "y": 50,
+      "w": 12,
+      "h": 66,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 420,
+      "y": 120,
+      "w": 12,
+      "h": 56,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "dig",
+      "x": 200,
+      "y": 99,
+      "tol": 2
+    },
+    {
+      "job": "dig",
+      "x": 260,
+      "y": 159,
+      "tol": 2
+    }
+  ]
+}

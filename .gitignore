@@ -1,0 +1,7 @@
+/target
+# Reference material that must never be published
+/bins/
+/ghidra/
+/install.cmd
+/*.png
+/garbage/

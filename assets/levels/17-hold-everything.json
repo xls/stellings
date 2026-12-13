@@ -1,0 +1,67 @@
+{
+  "name": "Hold Everything",
+  "hint": "Keep the crowd safe while the builder works.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    150,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 432,
+    "y": 191,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 12,
+  "quota": 9,
+  "spawn_interval": 30,
+  "jobs": {
+    "stop": 2,
+    "ramp": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 300,
+      "y": 205,
+      "w": 180,
+      "h": 25,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 14,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 260,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "stop",
+      "x": 230,
+      "y": 229,
+      "tol": 3,
+      "dir": 1
+    }
+  ]
+}

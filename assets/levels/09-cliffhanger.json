@@ -1,0 +1,94 @@
+{
+  "name": "Cliffhanger",
+  "hint": "Climbers scale walls that block everyone else.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    80,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 422,
+    "y": 136,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 6,
+  "spawn_interval": 50,
+  "jobs": {
+    "climb": 7
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 260,
+      "y": 150,
+      "w": 220,
+      "h": 80,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 14,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "climb",
+      "x": 80,
+      "y": 229,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 80,
+      "y": 229,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 80,
+      "y": 229,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 80,
+      "y": 229,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 80,
+      "y": 229,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 80,
+      "y": 229,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 80,
+      "y": 229,
+      "tol": 3
+    }
+  ]
+}

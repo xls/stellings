@@ -1,0 +1,59 @@
+{
+  "name": "Under the Hill",
+  "hint": "Tunnelers drill straight through soil.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    60,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 422,
+    "y": 216,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 9,
+  "spawn_interval": 40,
+  "jobs": {
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 240,
+      "cy": 230,
+      "rx": 90,
+      "ry": 80,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 14,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "tunnel",
+      "x": 152,
+      "y": 229,
+      "tol": 3,
+      "dir": 1
+    }
+  ]
+}

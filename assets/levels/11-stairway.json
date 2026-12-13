@@ -1,0 +1,66 @@
+{
+  "name": "Stairway",
+  "hint": "One ramp is not enough. Build another from the top of the first.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    60,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 432,
+    "y": 191,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 40,
+  "jobs": {
+    "ramp": 3
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 330,
+      "y": 205,
+      "w": 150,
+      "h": 25,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 14,
+      "h": 80,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 270,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 294,
+      "y": 217,
+      "tol": 3,
+      "dir": 1
+    }
+  ]
+}

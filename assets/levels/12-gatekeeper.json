@@ -1,0 +1,74 @@
+{
+  "name": "Gatekeeper",
+  "hint": "A crystal block never moves. It turns walkers like a wall.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    200,
+    190
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 32,
+    "y": 216,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 40,
+  "jobs": {
+    "freeze": 1
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 330,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 330,
+      "y": 262,
+      "w": 150,
+      "h": 8,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 14,
+      "h": 80,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 150,
+      "y": 120,
+      "w": 200,
+      "h": 12,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 330,
+      "y": 240,
+      "w": 150,
+      "h": 22
+    }
+  ],
+  "solution": [
+    {
+      "job": "freeze",
+      "x": 318,
+      "y": 229,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

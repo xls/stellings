@@ -1,0 +1,145 @@
+{
+  "name": "Starfall",
+  "hint": "Everyone needs a cape, and some need to climb.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    40,
+    50
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 432,
+    "y": 176,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 6,
+  "spawn_interval": 60,
+  "jobs": {
+    "glide": 7,
+    "climb": 7
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 70,
+      "w": 120,
+      "h": 14,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 230,
+      "w": 480,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 330,
+      "y": 190,
+      "w": 150,
+      "h": 40,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 108,
+      "y": 30,
+      "w": 12,
+      "h": 40,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    },
+    {
+      "job": "climb",
+      "x": 40,
+      "y": 69,
+      "tol": 3
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "name": "Leap of Faith",
+  "hint": "Gliders open a leaf cape and float down safely.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    60,
+    60
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 392,
+    "y": 236,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 6,
+  "spawn_interval": 50,
+  "jobs": {
+    "glide": 7
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 90,
+      "w": 200,
+      "h": 180,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 250,
+      "w": 480,
+      "h": 20,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 89,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 89,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 89,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 89,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 89,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 89,
+      "tol": 3
+    },
+    {
+      "job": "glide",
+      "x": 60,
+      "y": 89,
+      "tol": 3
+    }
+  ]
+}

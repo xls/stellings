@@ -1,0 +1,82 @@
+{
+  "name": "Mine Shaft",
+  "hint": "Dig down, then drill sideways to the hidden chamber.",
+  "width": 480,
+  "height": 270,
+  "spawn": [
+    100,
+    90
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 412,
+    "y": 206,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 10,
+  "quota": 8,
+  "spawn_interval": 40,
+  "jobs": {
+    "dig": 2,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 120,
+      "w": 480,
+      "h": 150,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 260,
+      "y": 175,
+      "w": 200,
+      "h": 45,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 0,
+      "y": 220,
+      "w": 480,
+      "h": 50,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 30,
+      "y": 60,
+      "w": 12,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 240,
+      "y": 60,
+      "w": 12,
+      "h": 60,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "dig",
+      "x": 200,
+      "y": 119,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 200,
+      "y": 219,
+      "tol": 6
+    }
+  ]
+}
