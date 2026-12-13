@@ -5,6 +5,7 @@ members = ["crates/sim", "crates/render", "crates/game", "shells/desktop", "crat
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 
 [workspace.dependencies]
 sim = { path = "crates/sim" }
