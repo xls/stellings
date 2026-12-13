@@ -76,6 +76,29 @@ fn padlock(q: &mut Vec<Quad>, cx: f32, cy: f32, size: f32, color: [f32; 4], bg: 
     circle(q, cx, cy + size * 0.5 - bh * 0.55, size * 0.14, bg);
 }
 
+/// Five-pointed star built from round dots along its outline, with a filled middle.
+pub(crate) fn star(q: &mut Vec<Quad>, cx: f32, cy: f32, size: f32, color: [f32; 4]) {
+    let r_out = size * 0.5;
+    let r_in = r_out * 0.45;
+    let pt = |k: usize| {
+        let r = if k.is_multiple_of(2) { r_out } else { r_in };
+        let a = -std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 5.0;
+        (cx + r * a.cos(), cy + r * a.sin())
+    };
+    let dot = size * 0.16;
+    for k in 0..10 {
+        let ((x0, y0), (x1, y1)) = (pt(k), pt(k + 1));
+        for j in 0..=6 {
+            let t = j as f32 / 6.0;
+            circle(q, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, dot, color);
+        }
+        // fill toward the middle
+        let (mx, my) = ((x0 + cx) * 0.5, (y0 + cy) * 0.5);
+        circle(q, mx, my, if k.is_multiple_of(2) { dot * 1.3 } else { dot * 1.6 }, color);
+    }
+    circle(q, cx, cy, r_in * 2.0, color);
+}
+
 /// Small deterministic hash in 0..1 for star placement.
 fn hash(i: u32, k: u32) -> f32 {
     let mut x = i.wrapping_mul(0x9e37_79b9) ^ k.wrapping_mul(0x85eb_ca6b);
@@ -138,6 +161,14 @@ impl Game {
         true
     }
 
+    /// Visible bounds (left, top, right, bottom) over every frame of animation `id`, in world units
+    /// relative to its anchor.
+    fn anim_bounds(&self, id: &str) -> Option<[f32; 4]> {
+        let a = self.sprites.as_ref()?.anim(id)?;
+        let b = a.frames.iter().map(|f| f.hit).reduce(|u, h| [u[0].min(h[0]), u[1].min(h[1]), u[2].max(h[2]), u[3].max(h[3])])?;
+        Some(b.map(|v| v * a.scale))
+    }
+
     // ---- title ----
 
     pub(crate) fn draw_title(&self, q: &mut Vec<Quad>) {
@@ -146,60 +177,124 @@ impl Game {
         let full = self.screen_rect();
         let a = self.safe_rect();
         let t = self.time as f32;
+        let gy = l.ground_y;
 
         // night sky in bands, darker at the top
-        let bands = 14;
+        let bands = 16;
         for k in 0..bands {
             let f = k as f32 / (bands - 1) as f32;
-            let c = [0.03 + 0.09 * f, 0.04 + 0.06 * f, 0.10 + 0.13 * f, 1.0];
-            let y = l.ground_y * k as f32 / bands as f32;
-            q.push(Quad::new(Space::Screen, 0.0, y, full.w, l.ground_y / bands as f32 + 1.0, c));
+            let c = [0.03 + 0.10 * f, 0.04 + 0.06 * f, 0.10 + 0.15 * f, 1.0];
+            let y = gy * k as f32 / bands as f32;
+            q.push(Quad::new(Space::Screen, 0.0, y, full.w, gy / bands as f32 + 1.0, c));
         }
-        for i in 0..80 {
+        for i in 0..140 {
             let x = hash(i, 1) * full.w;
-            let y = hash(i, 2) * l.ground_y * 0.92;
+            let y = hash(i, 2) * gy * 0.85;
             let tw = 0.5 + 0.5 * (t * (0.6 + hash(i, 3) * 1.6) + hash(i, 4) * 6.3).sin();
-            let d = (1.5 + hash(i, 5) * 2.5) * s;
+            let d = (1.5 + hash(i, 5) * 2.5) * s.min(1.6);
             circle(q, x, y, d, [1.0, 0.97, 0.85, 0.2 + 0.6 * tw]);
         }
-        // ground
-        q.push(Quad::new(Space::Screen, 0.0, l.ground_y, full.w, full.h - l.ground_y, [0.16, 0.13, 0.24, 1.0]));
-        q.push(Quad::new(Space::Screen, 0.0, l.ground_y, full.w, 5.0 * s, [0.38, 0.32, 0.56, 1.0]));
+        // moon with a few craters
+        let md = (a.h * 0.11).min(a.w * 0.09);
+        let (mx, my) = (a.x + a.w * 0.82, a.y + a.h * 0.11);
+        circle(q, mx, my, md, [0.98, 0.93, 0.76, 1.0]);
+        for (dx, dy, dd) in [(-0.18, -0.12, 0.22), (0.20, 0.10, 0.16), (-0.05, 0.24, 0.12), (0.12, -0.24, 0.09)] {
+            circle(q, mx + dx * md, my + dy * md, dd * md, [0.88, 0.82, 0.64, 1.0]);
+        }
 
-        // portal, gate and a few walkers strolling from one to the other
-        // walker height on screen: smaller when the buttons leave little room above the ground
+        // two layers of rolling hills behind the ground
+        for (layer, col, hmul, count) in [(0u32, [0.10, 0.09, 0.21, 1.0], 0.36, 5), (1, [0.14, 0.11, 0.26, 1.0], 0.22, 7)] {
+            for i in 0..count {
+                let f = (i as f32 + 0.3 * hash(i, 11 + layer)) / (count as f32 - 1.0);
+                let w = full.w * (0.30 + 0.18 * hash(i, 13 + layer)) * if layer == 0 { 1.2 } else { 0.8 };
+                let h = a.h * hmul * (0.7 + 0.5 * hash(i, 17 + layer));
+                let x = f * full.w - w * 0.5;
+                q.push(Quad::rounded(Space::Screen, x, gy - h, w, h * 2.0, h.min(w * 0.5), col));
+            }
+        }
+
+        // ground with a terrain look: grass edge, soil with pebbles, a stone layer at the bottom
+        let soil = [0.43, 0.27, 0.17, 1.0];
+        q.push(Quad::new(Space::Screen, 0.0, gy, full.w, full.h - gy, soil));
+        let depth = full.h - gy;
+        q.push(Quad::new(Space::Screen, 0.0, gy + depth * 0.45, full.w, depth * 0.12, [0.38, 0.23, 0.15, 1.0]));
+        let stone_y = gy + depth * 0.72;
+        q.push(Quad::new(Space::Screen, 0.0, stone_y, full.w, full.h - stone_y, [0.30, 0.30, 0.38, 1.0]));
+        let rocks = (full.w / (46.0 * s)).ceil() as u32 + 1;
+        for i in 0..rocks {
+            let w = (34.0 + 20.0 * hash(i, 21)) * s;
+            let h = (14.0 + 10.0 * hash(i, 22)) * s;
+            let x = i as f32 * 46.0 * s - 10.0 * s + 8.0 * s * hash(i, 23);
+            let y = stone_y - h * 0.3 + (full.h - stone_y) * 0.5 * hash(i, 24);
+            q.push(Quad::rounded(Space::Screen, x, y, w, h, h * 0.45, [0.36, 0.36, 0.46, 1.0]));
+            q.push(Quad::rounded(Space::Screen, x + w * 0.15, y + h * 0.15, w * 0.4, h * 0.25, h * 0.12, [0.46, 0.46, 0.56, 1.0]));
+        }
+        let pebbles = (full.w * depth * 0.72 / (900.0 * s * s)) as u32;
+        for i in 0..pebbles.min(400) {
+            let x = hash(i, 31) * full.w;
+            let y = gy + 10.0 * s + hash(i, 32) * (stone_y - gy - 14.0 * s);
+            let d = (2.5 + 4.0 * hash(i, 33)) * s;
+            let col = if hash(i, 34) > 0.5 { [0.33, 0.20, 0.12, 1.0] } else { [0.58, 0.42, 0.30, 1.0] };
+            q.push(Quad::rounded(Space::Screen, x, y, d * 1.4, d, d * 0.45, col));
+        }
+        let grass = 9.0 * s;
+        q.push(Quad::new(Space::Screen, 0.0, gy - 1.0 * s, full.w, grass, [0.30, 0.62, 0.30, 1.0]));
+        q.push(Quad::new(Space::Screen, 0.0, gy - 1.0 * s, full.w, 3.0 * s, [0.55, 0.86, 0.46, 1.0]));
+        q.push(Quad::new(Space::Screen, 0.0, gy + grass - 1.0 * s, full.w, 3.0 * s, [0.25, 0.42, 0.20, 1.0]));
+        let tufts = (full.w / (22.0 * s)) as u32 + 1;
+        for i in 0..tufts {
+            let x = i as f32 * 22.0 * s + 10.0 * s * hash(i, 41);
+            let h = (4.0 + 7.0 * hash(i, 42)) * s;
+            q.push(Quad::rounded(Space::Screen, x, gy - h, 3.0 * s, h + 2.0 * s, 1.5 * s, [0.42, 0.78, 0.40, 1.0]));
+            q.push(Quad::rounded(Space::Screen, x + 4.0 * s, gy - h * 0.6, 3.0 * s, h * 0.6 + 2.0 * s, 1.5 * s, [0.36, 0.70, 0.36, 1.0]));
+        }
+
+        // portal, gate and a crowd strolling from one to the other
         let buttons_bottom = l.buttons.first().map_or(a.y, |(_, r)| r.y + r.h);
-        let wpx = ((l.ground_y - buttons_bottom) / 3.4).clamp(28.0 * s, 58.0 * s);
+        let wpx = ((gy - buttons_bottom) / 2.6).clamp(28.0 * s.min(1.5), 90.0 * s);
         let k = wpx / walker::HEIGHT as f32;
         let portal_x = a.x + a.w * 0.11;
-        let drop = 2.0 * wpx;
-        let spawn_y = l.ground_y - drop;
-        let gate_x = a.x + a.w * 0.91;
+        let drop = 2.1 * wpx;
+        let spawn_y = gy - drop;
+        let gate_x = a.x + a.w * 0.87;
+        // portal and gate are large, but stay clear of the buttons: beside them or below them
+        let (bx0, bx1) = (l.buttons.first().map_or(a.x, |(_, r)| r.x), l.buttons.last().map_or(a.x, |(_, r)| r.x + r.w));
+        let clear_y = buttons_bottom + 40.0 * s;
+        let gap = 10.0 * s;
+        let [_, pt, pr, _] = self.anim_bounds("entry_portal").unwrap_or([-12.0, -12.0, 12.0, 12.0]);
+        let [gl, gt, _, _] = self.anim_bounds("exit_gate").unwrap_or([-10.0, -26.0, 10.0, 0.0]);
+        let half_h = walker::HEIGHT as f32 * 0.5;
+        let beside_p = (bx0 - gap - portal_x) / pr.max(0.1);
+        let below_p = (spawn_y - clear_y) / (half_h - pt).max(0.1);
+        let big_p = (k * 1.35).min(beside_p.max(below_p)).max(k * 0.5);
+        let beside_g = (gate_x - bx1 - gap) / (-gl).max(0.1);
+        let below_g = (gy - clear_y) / (-gt).max(0.1);
+        let big_g = (k * 1.35).min(beside_g.max(below_g)).max(k * 0.5);
         let ticks = |secs: f32| (secs.max(0.0) * sim::TICK_RATE as f32) as u32;
-        if !self.anim_screen(q, "entry_portal", ticks(t), portal_x, spawn_y - walker::HEIGHT as f32 * 0.5 * k, k, false) {
-            circle(q, portal_x, spawn_y - wpx * 0.5, wpx * 1.2, [0.5, 0.5, 0.9, 0.8]);
+        if !self.anim_screen(q, "entry_portal", ticks(t), portal_x, spawn_y - half_h * big_p, big_p, false) {
+            circle(q, portal_x, spawn_y - wpx * 0.75, wpx * 1.8, [0.5, 0.5, 0.9, 0.8]);
         }
-        if !self.anim_screen(q, "exit_gate", ticks(t), gate_x, l.ground_y, k, false) {
-            q.push(Quad::rounded(Space::Screen, gate_x - wpx * 0.6, l.ground_y - wpx * 1.6, wpx * 1.2, wpx * 1.6, wpx * 0.5, [0.95, 0.85, 0.3, 0.7]));
+        if !self.anim_screen(q, "exit_gate", ticks(t), gate_x, gy, big_g, false) {
+            q.push(Quad::rounded(Space::Screen, gate_x - wpx * 0.9, gy - wpx * 2.4, wpx * 1.8, wpx * 2.4, wpx * 0.75, [0.95, 0.85, 0.3, 0.7]));
         }
         let (fall_t, exit_t, speed) = (0.7, 1.2, 0.95 * wpx);
         let walk_t = (gate_x - portal_x) / speed;
         let period = fall_t + walk_t + exit_t + 0.6;
-        let n = 6;
+        let n = 10;
         for i in 0..n {
             let lt = (t + i as f32 * period / n as f32) % period;
             let (id, x, y, ticks_in) = if lt < fall_t {
                 let f = lt / fall_t;
                 ("fall", portal_x, spawn_y + drop * f * f, lt)
             } else if lt < fall_t + walk_t {
-                ("walk", portal_x + (lt - fall_t) * speed, l.ground_y, lt - fall_t)
+                ("walk", portal_x + (lt - fall_t) * speed, gy, lt - fall_t)
             } else {
                 let e = lt - fall_t - walk_t;
                 let done = self.sprites.as_ref().and_then(|sp| sp.anim("exit").map(|a| a.finished_at(ticks(e), sp.tick_rate)));
                 if done.unwrap_or(e > exit_t) || e > exit_t {
                     continue;
                 }
-                ("exit", gate_x, l.ground_y, e)
+                ("exit", gate_x, gy, e)
             };
             if !self.anim_screen(q, id, ticks(ticks_in), x, y, k, false) {
                 q.push(Quad::rounded(Space::Screen, x - wpx * 0.2, y - wpx, wpx * 0.4, wpx, wpx * 0.15, [0.35, 0.85, 0.95, 1.0]));
@@ -210,11 +305,13 @@ impl Game {
         if let Some(b) = self.bold_font() {
             let name = "Stellings";
             let bob = (t * 1.6).sin() * 3.0 * s;
-            b.draw_shadowed(q, name, a.x + (a.w - b.measure(name, l.title_size)) * 0.5, l.title_y + bob, l.title_size, ACCENT);
+            let tw = b.measure(name, l.title_size);
+            let tx = a.x + (a.w - tw) * 0.5;
+            b.draw_shadowed(q, name, tx, l.title_y + bob, l.title_size, ACCENT);
         }
         if let Some(f) = self.font.as_ref() {
             let sub = "Get the walkers home";
-            centered(f, q, sub, a.x + a.w * 0.5, l.title_y + l.title_size * 1.2, 22.0 * s, MUTED);
+            centered(f, q, sub, a.x + a.w * 0.5, l.title_y + l.title_size * 1.12, 24.0 * s, MUTED);
         }
         for &(u, r) in &l.buttons {
             self.button(q, u, r, u.label(), s, u == Ui::Play);
@@ -275,9 +372,37 @@ impl Game {
             if cleared {
                 circle(q, bx, by, 32.0 * s, GOOD);
                 check_mark(q, bx, by + 1.0 * s, 26.0 * s, DARK);
+                // replay goal: every walker saved
+                let all = self.record(i).is_some_and(|rec| rec.all);
+                if all {
+                    star(q, bx - 36.0 * s, by, 28.0 * s, ACCENT);
+                } else {
+                    star(q, bx - 36.0 * s, by, 26.0 * s, [0.30, 0.32, 0.44, 1.0]);
+                }
             } else if !open {
                 padlock(q, bx, by, 26.0 * s, mc, fill);
             }
+        }
+
+        // world headers
+        for (name, first, last, r) in &l.groups {
+            if r.y > full.h || r.y + r.h < l.header_bottom {
+                continue;
+            }
+            if let Some(b) = bold {
+                let ts = 24.0 * s;
+                b.draw(q, name, r.x + 4.0 * s, r.y + (r.h - b.line_height(ts)) * 0.5, ts, ACCENT);
+                let nw = b.measure(name, ts);
+                if let Some(f) = font {
+                    let n = (*first..=*last).filter(|&i| self.cleared(i)).count();
+                    let stars = (*first..=*last).filter(|&i| self.record(i).is_some_and(|r| r.all)).count();
+                    let total = last - first + 1;
+                    let t = format!("{n} / {total} cleared   {stars} / {total} stars");
+                    let fs = 16.0 * s;
+                    f.draw(q, &t, r.x + nw + 20.0 * s, r.y + (r.h - f.line_height(fs)) * 0.5, fs, MUTED);
+                }
+            }
+            q.push(Quad::new(Space::Screen, r.x, r.y + r.h - 2.0 * s, r.w, 1.0 * s, RIM));
         }
 
         // header drawn over the cards that scroll under it
@@ -397,14 +522,15 @@ impl Game {
             y += ds * 1.3;
         }
         let more = self.intro_queue.len() - 1;
-        let prompt = if more > 0 { format!("Tap to continue ({more} more)") } else { "Tap to continue".to_string() };
+        let action = if self.touch_ui { "Tap to continue" } else { "Click or press a key" };
+        let prompt = if more > 0 { format!("{action} ({more} more)") } else { action.to_string() };
         centered(f, q, &prompt, cx, p.y + p.h - 34.0 * s, 16.0 * s, MUTED);
     }
 
     // ---- playing screen extras ----
 
     pub(crate) fn draw_hud_buttons(&self, q: &mut Vec<Quad>) {
-        let (s, _) = self.layout();
+        let s = self.play_scale();
         for (u, r) in self.hud_buttons() {
             let r = if self.held(u) { r.grow(-2.0 * s) } else { r };
             let active = u == Ui::Hint && self.hint_open;
@@ -446,47 +572,66 @@ impl Game {
         y += 28.0 * s;
         let best = self.record(self.level_index).map_or(0, |r| r.best);
         centered(f, q, &format!("Best {best} of {}", self.level.walker_count), cx, y, 18.0 * s, MUTED);
+        y += 26.0 * s;
+        let all = self.record(self.level_index).is_some_and(|r| r.all);
+        let (goal, gc) = if all { ("Star earned: every walker saved", ACCENT) } else { ("Star: save every walker", MUTED) };
+        let gs = 17.0 * s;
+        let gw = f.measure(goal, gs) + 26.0 * s;
+        star(q, cx - gw * 0.5 + 9.0 * s, y + gs * 0.62, 20.0 * s, if all { ACCENT } else { [0.30, 0.32, 0.44, 1.0] });
+        f.draw(q, goal, cx - gw * 0.5 + 26.0 * s, y, gs, gc);
         for &(u, r) in &l.items {
             let primary = matches!((u, outcome), (Ui::Next, _) | (Ui::Retry, Outcome::Lost));
             self.button(q, u, r, u.label(), s, primary);
         }
     }
 
+    /// Ready panel in a band at the bottom of the playfield, so the player can study the level.
     pub(crate) fn draw_ready(&self, q: &mut Vec<Quad>) {
         if !self.ready || self.overlay.is_some() {
             return;
         }
         let (Some(f), Some(b)) = (self.font.as_ref(), self.bold_font()) else { return };
-        let (s, _) = self.layout();
-        let sw = self.renderer.size().0 as f32;
-        let it = self.insets[1];
+        let hud = self.hud();
+        let s = hud.s;
         let prompt = if self.touch_ui { "Tap to start" } else { "Click or press a key to start" };
         let goal = format!("Save {} of {} walkers", self.level.quota, self.level.walker_count);
+        let group = self.level.group.trim();
+        let label = if group.is_empty() { format!("Level {}", self.level_index + 1) } else { format!("{group} - Level {}", self.level_index + 1) };
         let tip = self.pause_tip_due().then_some("Tip: you can give jobs while the game is paused");
-        let (ns, gs, ps, tss) = (32.0 * s, 20.0 * s, 22.0 * s, 17.0 * s);
-        let mut w = b.measure(&self.level.name, ns).max(f.measure(&goal, gs)).max(f.measure(prompt, ps));
-        if let Some(t) = tip {
-            w = w.max(f.measure(t, tss));
+        let (ls, ns, gs, ps, tss) = (15.0 * s, 26.0 * s, 18.0 * s, 20.0 * s, 15.0 * s);
+        let pad = 16.0 * s;
+        let left_w = b.measure(&self.level.name, ns).max(f.measure(&label, ls));
+        let right_w = f.measure(&goal, gs).max(b.measure(prompt, ps));
+        let one_row = left_w + right_w + 3.0 * pad + 24.0 * s <= hud.view.w - 2.0 * MARGIN * s;
+        let body_h = if one_row { ls + ns + 10.0 * s } else { ls + ns + gs + ps + 30.0 * s };
+        let h = body_h + 2.0 * pad * 0.8 + if tip.is_some() { tss + 10.0 * s } else { 0.0 };
+        let mut p = hud.ready_rect(h);
+        if !one_row {
+            let w = left_w.max(right_w) + 2.0 * pad;
+            p = Rect::new(p.x + (p.w - w).max(0.0) * 0.5, p.y, w.min(p.w), p.h);
         }
-        let w = w + 56.0 * s;
-        let h = (22.0 + 20.0 + 6.0 + 40.0 + 30.0 + 36.0 + 20.0) * s + if tip.is_some() { 28.0 * s } else { 0.0 };
-        let top = it + 64.0 * s;
-        let y0 = top + ((self.bar_top() - top - h) * 0.55).max(0.0);
-        let p = Rect::new((sw - w) * 0.5, y0, w, h);
         self.panel(q, p, s);
-        let cx = p.x + p.w * 0.5;
-        let mut y = p.y + 20.0 * s;
-        centered(f, q, &format!("Level {}", self.level_index + 1), cx, y, 18.0 * s, MUTED);
-        y += 24.0 * s;
-        centered(b, q, &self.level.name, cx, y, ns, TEXT);
-        y += 44.0 * s;
-        centered(f, q, &goal, cx, y, gs, TEXT);
-        y += 34.0 * s;
         let pulse = 0.75 + 0.25 * (self.time as f32 * 3.0).sin();
-        centered(b, q, prompt, cx, y, ps, [ACCENT[0], ACCENT[1], ACCENT[2], pulse]);
+        let top = p.y + pad * 0.8;
+        if one_row {
+            f.draw(q, &label, p.x + pad, top, ls, MUTED);
+            b.draw(q, &self.level.name, p.x + pad, top + ls + 6.0 * s, ns, TEXT);
+            let rx = p.x + p.w - pad;
+            f.draw(q, &goal, rx - f.measure(&goal, gs), top, gs, TEXT);
+            b.draw(q, prompt, rx - b.measure(prompt, ps), top + gs + 10.0 * s, ps, [ACCENT[0], ACCENT[1], ACCENT[2], pulse]);
+        } else {
+            let cx = p.x + p.w * 0.5;
+            let mut y = top;
+            centered(f, q, &label, cx, y, ls, MUTED);
+            y += ls + 6.0 * s;
+            centered(b, q, &self.level.name, cx, y, ns, TEXT);
+            y += ns + 10.0 * s;
+            centered(f, q, &goal, cx, y, gs, TEXT);
+            y += gs + 8.0 * s;
+            centered(b, q, prompt, cx, y, ps, [ACCENT[0], ACCENT[1], ACCENT[2], pulse]);
+        }
         if let Some(t) = tip {
-            y += 36.0 * s;
-            centered(f, q, t, cx, y, tss, GOOD);
+            centered(f, q, t, p.x + p.w * 0.5, p.y + p.h - pad * 0.8 - tss * 1.1, tss, GOOD);
         }
     }
 }

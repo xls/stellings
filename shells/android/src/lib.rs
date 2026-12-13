@@ -84,7 +84,8 @@ fn android_main(app: AndroidApp) {
         if shell.platform.take_back()
             && let Some(g) = shell.game.as_mut()
         {
-            g.key(Key::Pause);
+            // back opens the menu in play, goes back from level select and settings, closes panels
+            g.key(Key::Menu);
         }
         shell.frame();
     }

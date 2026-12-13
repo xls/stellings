@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use game::render::wgpu;
-use game::{Button, Feedback, Game, Haptic, Key, MixerSettings, TouchPhase};
+use game::{Arrow, Button, Feedback, Game, Haptic, Key, MixerSettings, TouchPhase};
 use serde::Deserialize;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -376,6 +376,17 @@ fn button_bit(button: i16) -> u16 {
     }
 }
 
+/// Arrow keys pan the view while held.
+fn arrow_for(code: &str) -> Option<Arrow> {
+    Some(match code {
+        "ArrowLeft" => Arrow::Left,
+        "ArrowRight" => Arrow::Right,
+        "ArrowUp" => Arrow::Up,
+        "ArrowDown" => Arrow::Down,
+        _ => return None,
+    })
+}
+
 fn key_for(code: &str) -> Option<Key> {
     Some(match code {
         "KeyP" | "Space" => Key::Pause,
@@ -510,6 +521,11 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
         if e.ctrl_key() || e.meta_key() || e.alt_key() {
             return;
         }
+        if let Some(arrow) = arrow_for(&e.code()) {
+            e.prevent_default();
+            a.borrow_mut().game.arrow(arrow, true);
+            return;
+        }
         let Some(k) = key_for(&e.code()) else { return };
         e.prevent_default();
         if !e.repeat() {
@@ -519,11 +535,29 @@ fn install_events(app: &Rc<RefCell<App>>) -> Result<(), String> {
         }
     })?;
 
+    let a = app.clone();
+    listen(window.as_ref(), "keyup", None, move |e: KeyboardEvent| {
+        if let Some(arrow) = arrow_for(&e.code()) {
+            a.borrow_mut().game.arrow(arrow, false);
+        }
+    })?;
+
+    // A running level pauses when the page loses focus.
+    let a = app.clone();
+    listen(window.as_ref(), "blur", None, move |_e: web_sys::Event| {
+        if let Ok(mut s) = a.try_borrow_mut() {
+            s.game.focus_lost();
+        }
+    })?;
+
     // Silence the audio while the tab is hidden; the game loop stops there too.
     let a = app.clone();
     let doc_t: &web_sys::EventTarget = document.as_ref();
     listen(doc_t, "visibilitychange", None, move |_e: web_sys::Event| {
-        let s = a.borrow();
+        let Ok(mut s) = a.try_borrow_mut() else { return };
+        if s.document.hidden() {
+            s.game.focus_lost();
+        }
         if let Some(o) = &s.output {
             let _ = if s.document.hidden() { o.pause() } else { o.resume() };
         }

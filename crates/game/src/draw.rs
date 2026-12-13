@@ -18,6 +18,16 @@ impl Game {
         let e = lv.exit;
         let (ex, ey) = (e.x as f32 + e.w as f32 * 0.5, (e.y + e.h) as f32);
 
+        self.draw_pits(q);
+        // a glow ring under each spring pad, so it reads against busy terrain
+        let pulse = (self.time as f32 * 3.0).sin() * 0.5 + 0.5;
+        for s in &self.world.springs {
+            let (x, y) = (s.x as f32 + 0.5, s.y as f32 + 1.0);
+            let (w, h) = (17.0 + 2.0 * pulse, 7.0 + pulse);
+            q.push(Quad::rounded(Space::World, x - w * 0.5, y - h * 0.6, w, h, h * 0.5, [1.0, 0.80, 0.30, 0.30 + 0.25 * pulse]));
+            q.push(Quad::rounded(Space::World, x - 6.5, y - 2.2, 13.0, 3.6, 1.8, [1.0, 0.95, 0.70, 0.55]));
+        }
+
         match self.sprites.as_ref() {
             None => self.draw_placeholders(q),
             Some(sp) => {
@@ -57,7 +67,7 @@ impl Game {
 
         // nuke countdown numbers
         if let Some(f) = self.bold_font() {
-            let s = self.layout().0;
+            let s = self.play_scale();
             for (i, w) in self.world.walkers.iter().enumerate() {
                 let Some(fuse) = w.fuse else { continue };
                 let n = fuse.div_ceil(30).to_string();
@@ -85,34 +95,61 @@ impl Game {
         }
     }
 
+    /// Dark fill and light rims on narrow pits, which are hairline notches at a wide zoom.
+    fn draw_pits(&self, q: &mut Vec<Quad>) {
+        for &[x, y, w, d] in &self.pits {
+            let (x, y, w, d) = (x as f32, y as f32, w as f32, d as f32);
+            q.push(Quad::new(Space::World, x, y, w, d, [0.01, 0.01, 0.04, 0.55]));
+            let rim = [1.0, 0.92, 0.70, 0.55];
+            q.push(Quad::new(Space::World, x - 1.0, y - 0.5, 1.0, d.min(4.0) + 0.5, rim));
+            q.push(Quad::new(Space::World, x + w, y - 0.5, 1.0, d.min(4.0) + 0.5, rim));
+        }
+    }
+
     pub(crate) fn draw_ui(&self, q: &mut Vec<Quad>, cam: &Camera) {
-        let (s, _) = self.layout();
+        let hud = self.hud();
+        let s = hud.s;
         let (px, py) = self.pointer;
         let font = self.font.as_ref();
         let bold = self.bold_font();
-        let [il, it, ir, _] = self.insets;
-        let sw = cam.screen[0];
+        let running = self.shown_outcome() == Outcome::Running;
+        let verb = if self.touch_ui { "tap" } else { "click" };
 
         // highlighted walker: under the mouse, or briefly at the last tap
         let show_highlight = !self.pointer_is_touch || self.time < self.tap_highlight_until;
-        if show_highlight && py < self.bar_top() && self.world.outcome() == Outcome::Running {
-            if let Some(i) = self.walker_at(px, py, self.pointer_is_touch) {
-                let w = &self.world.walkers[i];
-                let [l, t, r, b] = self.draw_bounds(i);
-                let stopper = w.state == State::Stopping;
-                let ok = if stopper { self.selected == Job::Stop } else { self.world.can_assign(i, self.selected) };
-                let c = if ok { GOOD } else { BAD };
-                let pad = 1.5;
-                let (wl, wt, ww, wh) = (l - pad, t - pad, r - l + 2.0 * pad, b - t + 2.0 * pad);
-                let edge = (2.0 / cam.zoom).max(0.2);
-                q.push(Quad::rounded(Space::World, wl - edge, wt - edge, ww + 2.0 * edge, wh + 2.0 * edge, 3.0, [c[0], c[1], c[2], 0.9]));
-                q.push(Quad::rounded(Space::World, wl, wt, ww, wh, 3.0 - edge, [0.05, 0.06, 0.11, 0.55]));
-                if let (Some(sp), Some(id)) = (self.sprites.as_ref(), self.anim_id(w)) {
-                    let (x, y) = self.draw_pos(i);
-                    sp.draw(q, id, w.age, x, y, w.dir < 0);
-                }
-                if let Some(f) = font {
-                    let label = if stopper && self.selected == Job::Stop { "Stopper - tap to release".to_string() } else if stopper { "Stopper - pick the Stopper card to release".to_string() } else { walker_label(w) };
+        let hover = if show_highlight && py < hud.band_top && running { self.walker_at(px, py, self.pointer_is_touch) } else { None };
+        if let Some(i) = hover {
+            let w = &self.world.walkers[i];
+            let [l, t, r, b] = self.draw_bounds(i);
+            let stopper = w.state == State::Stopping;
+            let ok = stopper || self.world.can_assign(i, self.selected);
+            let c = if ok { GOOD } else { BAD };
+            let pad = 1.5;
+            let (wl, wt, ww, wh) = (l - pad, t - pad, r - l + 2.0 * pad, b - t + 2.0 * pad);
+            let edge = (2.0 / cam.zoom).max(0.2);
+            q.push(Quad::rounded(Space::World, wl - edge, wt - edge, ww + 2.0 * edge, wh + 2.0 * edge, 3.0, [c[0], c[1], c[2], 0.9]));
+            q.push(Quad::rounded(Space::World, wl, wt, ww, wh, 3.0 - edge, [0.05, 0.06, 0.11, 0.55]));
+            if let (Some(sp), Some(id)) = (self.sprites.as_ref(), self.anim_id(w)) {
+                let (x, y) = self.draw_pos(i);
+                sp.draw(q, id, w.age, x, y, w.dir < 0);
+            }
+            // facing arrow beside the box, so the player sees which way the picked walker goes
+            if !stopper {
+                let (ax, ay) = Self::to_screen(cam, if w.dir > 0 { r + pad + edge } else { l - pad - edge }, (t + b) * 0.5);
+                arrow(q, ax + w.dir as f32 * 15.0 * s, ay, w.dir, 11.0 * s, c);
+            }
+            if let Some(f) = font {
+                let asked = self.release_ask.is_some_and(|(j, t0)| j == i && self.time - t0 < RELEASE_ASK_SECS);
+                let label = if stopper && self.selected == Job::Stop {
+                    format!("Stopper - {verb} to release")
+                } else if stopper && !asked {
+                    format!("Stopper - {verb} twice to release")
+                } else if stopper {
+                    String::new()
+                } else {
+                    walker_label(w)
+                };
+                if !label.is_empty() {
                     let size = 15.0 * s;
                     let tw = f.measure(&label, size);
                     let (cx, top) = Self::to_screen(cam, (l + r) * 0.5, t);
@@ -125,10 +162,9 @@ impl Game {
 
         // top stats
         if let Some(f) = font {
-            let size = 18.0 * s;
+            let size = hud.chip_font();
             let out = juice::out_count(&self.world);
             let to_come = if self.world.nuked { 0 } else { self.level.walker_count - self.world.spawned };
-            let running = self.world.outcome() == Outcome::Running;
             let tint = juice::saved_tint(self.world.saved, self.level.quota, juice::still_possible(&self.world), self.level.walker_count, running);
             let saved_col = match tint {
                 juice::Tint::Good => GOOD,
@@ -137,157 +173,103 @@ impl Game {
             };
             let lost = juice::lost_count(&self.world);
             let lost_col = if lost > 0 { BAD } else { TEXT };
-            let chips: [(&str, String, [f32; 4]); 5] = [
-                ("Level", format!("{} / {}", self.level_index + 1, self.levels.len()), TEXT),
-                ("Out", out.to_string(), TEXT),
+            let level = ("Level", format!("{} / {}", self.level_index + 1, self.levels.len()), TEXT);
+            let rest = [
                 ("Saved", format!("{} / {}", self.world.saved, self.level.quota), saved_col),
+                ("Out", out.to_string(), TEXT),
                 ("Lost", lost.to_string(), lost_col),
                 ("To come", to_come.to_string(), TEXT),
             ];
+            // touch screens show the most important chips first, the level number last
+            let chips: Vec<(&str, String, [f32; 4])> =
+                if hud.touch { rest.into_iter().chain([level]).collect() } else { [level].into_iter().chain(rest).collect() };
+            let widths: Vec<f32> = chips.iter().map(|(n, v, _)| f.measure(n, size * 0.8) + f.measure(v, size) + 30.0 * s).collect();
+            let rects = hud.place_chips(&widths);
             // Saved chip pop: 1 at the moment the count goes up, easing to 0
             let pop = (1.0 - (self.time - self.saved_pop_at) / juice::POP_SECS).clamp(0.0, 1.0) as f32;
             let pop = pop * pop;
-            let mut x = il + MARGIN * s;
-            let y = it + MARGIN * s;
-            let chip_h = size + 16.0 * s;
-            let right = self.hud_buttons().iter().map(|(_, r)| r.x).fold(sw - ir, f32::min) - GAP * s;
-            for (name, value, col) in chips {
+            let mut chips_right = hud.chip_row.x;
+            for ((name, value, col), r) in chips.iter().zip(&rects) {
                 let nw = f.measure(name, size * 0.8);
-                let vw = f.measure(&value, size);
-                let w = nw + vw + 30.0 * s;
-                if x + w > right {
-                    break;
-                }
-                let p = if name == "Saved" { pop } else { 0.0 };
+                let vw = f.measure(value, size);
+                let p = if *name == "Saved" { pop } else { 0.0 };
                 if p > 0.0 {
-                    let g = Rect::new(x, y, w, chip_h).grow(5.0 * s * p);
+                    let g = r.grow(5.0 * s * p);
                     q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, 10.0 * s + 5.0 * s * p, [GOOD[0], GOOD[1], GOOD[2], 0.55 * p]));
                 }
-                q.push(Quad::rounded(Space::Screen, x, y, w, chip_h, 10.0 * s, PANEL));
-                f.draw(q, name, x + 10.0 * s, y + 8.0 * s + size * 0.12, size * 0.8, MUTED);
+                q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, 10.0 * s, PANEL));
+                let ty = r.y + (r.h - size * 1.2) * 0.5;
+                f.draw(q, name, r.x + 10.0 * s, ty + size * 0.12, size * 0.8, MUTED);
                 // the value grows from its own center, so the chip layout does not move
                 let vs = size * (1.0 + 0.3 * p);
-                let vx = x + 20.0 * s + nw - (vs - size) * vw / size * 0.5;
-                let vy = y + 8.0 * s - (vs - size) * 0.5;
-                bold.unwrap_or(f).draw(q, &value, vx, vy, vs, col);
-                x += w + GAP * s;
+                let vx = r.x + 20.0 * s + nw - (vs - size) * vw / size * 0.5;
+                let vy = ty - (vs - size) * 0.5;
+                bold.unwrap_or(f).draw(q, value, vx, vy, vs, *col);
+                chips_right = r.x + r.w;
             }
-            // level name left of the round buttons, then the hint until the first job is given
+            // level name left of the round buttons
             let name = &self.level.name;
             let nw = f.measure(name, size);
-            if x + nw + MARGIN * s < right {
-                bold.unwrap_or(f).draw_shadowed(q, name, right - nw - MARGIN * s, y + 8.0 * s, size, MUTED);
+            let right = hud.chip_row.x + hud.chip_row.w;
+            if !hud.touch && chips_right + nw + 2.0 * MARGIN * s < right {
+                let y = hud.chip_row.y + (hud.chip_row.h - size * 1.2) * 0.5;
+                bold.unwrap_or(f).draw_shadowed(q, name, right - nw - MARGIN * s, y, size, MUTED);
             }
+            // the hint until the first job is given, translucent at the top of the playfield
             if self.hint_open && !self.level.hint.is_empty() {
-                let hs = 17.0 * s;
-                let lines = wrap(f, &self.level.hint, hs, (sw - il - ir - 80.0 * s).min(760.0 * s));
+                let hs = (if hud.touch { 14.0 } else { 17.0 }) * s;
+                let lines = wrap(f, &self.level.hint, hs, hud.hint_max_w());
                 let lh = hs * 1.3;
                 let hw = lines.iter().map(|l| f.measure(l, hs)).fold(0.0, f32::max);
-                let hx = (sw - hw) * 0.5;
-                let hy = y + chip_h.max(HUD_BTN * s) + GAP * s;
-                let ph = lh * lines.len() as f32 + 12.0 * s;
-                q.push(Quad::rounded(Space::Screen, hx - 14.0 * s, hy, hw + 28.0 * s, ph, 10.0 * s, PANEL));
+                let r = hud.hint_rect(hw, lh * lines.len() as f32);
+                q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, 10.0 * s, [PANEL[0], PANEL[1], PANEL[2], 0.78]));
+                let hx = r.x + (r.w - hw) * 0.5;
                 for (k, l) in lines.iter().enumerate() {
-                    f.draw(q, l, hx, hy + 6.0 * s + k as f32 * lh, hs, ACCENT);
+                    f.draw(q, l, hx, r.y + 5.0 * s + k as f32 * lh, hs, ACCENT);
                 }
             }
             if self.paused && !self.ready {
                 let t = "Paused";
-                let ps = 34.0 * s;
+                let ps = (if hud.touch { 26.0 } else { 34.0 }) * s;
                 let b = bold.unwrap_or(f);
-                b.draw_shadowed(q, t, (sw - b.measure(t, ps)) * 0.5, it + 110.0 * s, ps, ACCENT);
+                // bottom left of the playfield, clear of the hint, the finish button and walker labels above
+                b.draw_shadowed(q, t, hud.view.x + 2.0 * MARGIN * s, hud.band_top - ps * 1.25 - 10.0 * s, ps, ACCENT);
             }
         }
 
+        // release bubble over a stopper that waits for its second tap
+        if let (Some((i, t0)), Some(f)) = (self.release_ask, bold)
+            && self.time - t0 < RELEASE_ASK_SECS
+            && self.world.walkers.get(i).is_some_and(|w| w.state == State::Stopping)
+        {
+            let [l, t, r, _] = self.draw_bounds(i);
+            let (cx, top) = Self::to_screen(cam, (l + r) * 0.5, t);
+            let label = "Release?";
+            let size = 16.0 * s;
+            let tw = f.measure(label, size);
+            let (bw, bh) = (tw + 20.0 * s, size + 12.0 * s);
+            let (bx, by) = (cx - bw * 0.5, top - bh - 12.0 * s);
+            q.push(Quad::rounded(Space::Screen, bx - 2.0 * s, by - 2.0 * s, bw + 4.0 * s, bh + 4.0 * s, bh * 0.5 + 2.0 * s, ACCENT));
+            q.push(Quad::rounded(Space::Screen, bx, by, bw, bh, bh * 0.5, PANEL));
+            q.push(Quad::rounded(Space::Screen, cx - 4.0 * s, by + bh, 8.0 * s, 6.0 * s, 2.0 * s, ACCENT));
+            f.draw(q, label, bx + 10.0 * s, by + 5.0 * s, size, ACCENT);
+        }
+
         // bottom bar
-        let bar = self.bar_rect();
-        q.push(Quad::rounded(Space::Screen, bar.x, bar.y, bar.w, bar.h, RADIUS * 1.4 * s, PANEL));
+        let bar = hud.bar;
+        q.push(Quad::rounded(Space::Screen, bar.x, bar.y, bar.w, bar.h, RADIUS * (if hud.touch { 1.0 } else { 1.4 }) * s, PANEL));
         let mut tooltip = None;
-        let armed = self.time < self.nuke_armed_until;
         for (c, r) in self.controls() {
             let hover = !self.pointer_is_touch && r.contains(px, py);
-            let card = if hover { CARD_HOVER } else { CARD };
             match c {
                 Ctrl::Job(i) => {
-                    let job = Job::ALL[i];
-                    let stock = self.world.job_stock[i];
-                    if job == self.selected {
-                        let g = r.grow(3.0 * s);
-                        q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, (RADIUS + 3.0) * s, ACCENT));
-                    }
-                    q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, RADIUS * s, card));
-                    let alpha = if stock > 0 { 1.0 } else { 0.3 };
-                    let icon = self.sprites.as_ref().and_then(|sp| sp.icons.get(job_icon(job)));
-                    let box_s = 54.0 * s;
-                    let (ix, iy) = (r.x + (r.w - box_s) * 0.5, r.y + 6.0 * s);
-                    match icon {
-                        Some(f) => {
-                            let k = box_s / f.w.max(f.h);
-                            let (w, h) = (f.w * k, f.h * k);
-                            q.push(Quad::sprite(
-                                Space::Screen,
-                                ix + (box_s - w) * 0.5,
-                                iy + (box_s - h) * 0.5,
-                                w,
-                                h,
-                                f.page,
-                                f.uv,
-                                [1.0, 1.0, 1.0, alpha],
-                            ));
-                        }
-                        None => q.push(Quad::rounded(
-                            Space::Screen,
-                            ix + 13.0 * s,
-                            iy + 13.0 * s,
-                            28.0 * s,
-                            28.0 * s,
-                            8.0 * s,
-                            [0.95, 0.6, 0.25, alpha],
-                        )),
-                    }
-                    if let Some(f) = font {
-                        let n = stock.to_string();
-                        let bs = 17.0 * s;
-                        let bw = (f.measure(&n, bs) + 14.0 * s).max(26.0 * s);
-                        let (bx, by) = (r.x + r.w - bw + 6.0 * s, r.y - 8.0 * s);
-                        let bcol = if stock > 0 { ACCENT } else { [0.35, 0.37, 0.45, 1.0] };
-                        q.push(Quad::rounded(Space::Screen, bx, by, bw, 26.0 * s, 13.0 * s, bcol));
-                        let b = bold.unwrap_or(f);
-                        b.draw(q, &n, bx + (bw - b.measure(&n, bs)) * 0.5, by + 2.0 * s, bs, DARK);
-                        if !self.touch_ui {
-                            let key = (i + 1).to_string();
-                            f.draw(q, &key, r.x + 7.0 * s, r.y + 4.0 * s, 13.0 * s, MUTED);
-                        }
-                        let label = job_short(job);
-                        let ls = 14.0 * s;
-                        let col = if stock > 0 { TEXT } else { MUTED };
-                        f.draw(q, label, r.x + (r.w - f.measure(label, ls)) * 0.5, r.y + r.h - 23.0 * s, ls, col);
-                    }
+                    self.draw_card(q, i, r, s, hud.touch, hover);
                     let held = self.long_press.is_some_and(|(_, j, t0)| j == i && self.time - t0 >= LONG_PRESS_SECS);
                     if hover || held {
-                        tooltip = Some((r, job));
+                        tooltip = Some((r, Job::ALL[i]));
                     }
                 }
-                _ => {
-                    let active = match c {
-                        Ctrl::Pause => self.paused,
-                        Ctrl::Speed => self.fast,
-                        Ctrl::Nuke => armed,
-                        _ => false,
-                    };
-                    if active {
-                        let g = r.grow(3.0 * s);
-                        let ring = if c == Ctrl::Nuke { BAD } else { ACCENT };
-                        q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, (RADIUS + 3.0) * s, ring));
-                    }
-                    q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, RADIUS * s, card));
-                    let (cx, cy) = (r.x + r.w * 0.5, r.y + (r.h - 18.0 * s) * 0.45);
-                    let label = self.draw_ctrl_icon(q, c, cx, cy, s, card, armed);
-                    if let Some(f) = font {
-                        let ts = 13.0 * s;
-                        f.draw(q, label, cx - f.measure(label, ts) * 0.5, r.y + r.h - 20.0 * s, ts, if active { TEXT } else { MUTED });
-                    }
-                }
+                _ => self.draw_ctrl(q, c, r, s, hud.touch, hover),
             }
         }
 
@@ -298,7 +280,8 @@ impl Game {
             let desc = job_description(job);
             let w = bold.unwrap_or(f).measure(&title, ts).max(f.measure(desc, ds)) + 24.0 * s;
             let h = ts + ds + 26.0 * s;
-            let x = (r.x + r.w * 0.5 - w * 0.5).clamp(il + MARGIN * s, (sw - ir - w - MARGIN * s).max(il + MARGIN * s));
+            let (l, rr) = (hud.view.x + MARGIN * s, hud.view.x + hud.view.w - MARGIN * s);
+            let x = (r.x + r.w * 0.5 - w * 0.5).clamp(l, (rr - w).max(l));
             let y = bar.y - h - 14.0 * s;
             q.push(Quad::rounded(Space::Screen, x, y, w, h, 10.0 * s, PANEL));
             bold.unwrap_or(f).draw(q, &title, x + 12.0 * s, y + 8.0 * s, ts, ACCENT);
@@ -314,13 +297,99 @@ impl Game {
             let col = if hover { [0.48, 0.95, 0.62, 1.0] } else { GOOD };
             q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, r.h * 0.5, col));
             let t = "Finish level";
-            let ts = 24.0 * s;
+            let ts = r.h * 0.43;
             f.draw(q, t, r.x + (r.w - f.measure(t, ts)) * 0.5, r.y + (r.h - ts * 1.2) * 0.5, ts, DARK);
         }
 
         self.draw_hud_buttons(q);
         self.draw_result(q);
         self.draw_ready(q);
+    }
+
+    /// Job card: icon, stock badge, short name, and the key number with a mouse.
+    fn draw_card(&self, q: &mut Vec<Quad>, i: usize, r: Rect, s: f32, touch: bool, hover: bool) {
+        let font = self.font.as_ref();
+        let bold = self.bold_font();
+        let job = Job::ALL[i];
+        let stock = self.world.job_stock[i];
+        let card = if hover { CARD_HOVER } else { CARD };
+        let radius = if touch { 10.0 * s } else { RADIUS * s };
+        if job == self.selected {
+            let g = r.grow(3.0 * s);
+            q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, radius + 3.0 * s, ACCENT));
+        }
+        q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, radius, card));
+        let alpha = if stock > 0 { 1.0 } else { 0.3 };
+        let icon = self.sprites.as_ref().and_then(|sp| sp.icons.get(job_icon(job)));
+        let box_s = if touch { 34.0 * s } else { 54.0 * s };
+        let (ix, iy) = (r.x + (r.w - box_s) * 0.5, r.y + if touch { 1.0 * s } else { 6.0 * s });
+        match icon {
+            Some(f) => {
+                let k = box_s / f.w.max(f.h);
+                let (w, h) = (f.w * k, f.h * k);
+                q.push(Quad::sprite(Space::Screen, ix + (box_s - w) * 0.5, iy + (box_s - h) * 0.5, w, h, f.page, f.uv, [1.0, 1.0, 1.0, alpha]));
+            }
+            None => {
+                let d = box_s * 0.52;
+                q.push(Quad::rounded(Space::Screen, ix + (box_s - d) * 0.5, iy + (box_s - d) * 0.5, d, d, d * 0.28, [0.95, 0.6, 0.25, alpha]));
+            }
+        }
+        let Some(f) = font else { return };
+        let n = stock.to_string();
+        let (bs, bh) = if touch { (14.0 * s, 20.0 * s) } else { (17.0 * s, 26.0 * s) };
+        let bw = (f.measure(&n, bs) + 12.0 * s).max(bh);
+        // the badge stays inside the bar on touch, where the bar is slim
+        let (bx, by) = if touch { (r.x + r.w - bw + 4.0 * s, r.y - 4.0 * s) } else { (r.x + r.w - bw + 6.0 * s, r.y - 8.0 * s) };
+        let bcol = if stock > 0 { ACCENT } else { [0.35, 0.37, 0.45, 1.0] };
+        q.push(Quad::rounded(Space::Screen, bx, by, bw, bh, bh * 0.5, bcol));
+        let b = bold.unwrap_or(f);
+        b.draw(q, &n, bx + (bw - b.measure(&n, bs)) * 0.5, by + (bh - bs * 1.2) * 0.5, bs, DARK);
+        if !self.touch_ui {
+            f.draw(q, &(i + 1).to_string(), r.x + 7.0 * s, r.y + 4.0 * s, 13.0 * s, MUTED);
+        }
+        let label = job_short(job);
+        let ls = if touch { 11.5 * s } else { 14.0 * s };
+        let col = if stock > 0 { TEXT } else { MUTED };
+        let ly = if touch { r.y + r.h - 14.0 * s } else { r.y + r.h - 23.0 * s };
+        f.draw(q, label, r.x + (r.w - f.measure(label, ls)) * 0.5, ly, ls, col);
+    }
+
+    /// Pause, speed, nuke or restart: a card in the bar with a mouse, a round button on touch.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_ctrl(&self, q: &mut Vec<Quad>, c: Ctrl, r: Rect, s: f32, touch: bool, hover: bool) {
+        let armed = self.time < self.nuke_armed_until;
+        let card = if hover { CARD_HOVER } else if touch { PANEL } else { CARD };
+        let active = match c {
+            Ctrl::Pause => self.paused,
+            Ctrl::Speed => self.fast,
+            Ctrl::Nuke => armed,
+            _ => false,
+        };
+        let radius = if touch { r.w * 0.5 } else { RADIUS * s };
+        if active {
+            let g = r.grow(3.0 * s);
+            let ring = if c == Ctrl::Nuke { BAD } else { ACCENT };
+            q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, radius + 3.0 * s, ring));
+        }
+        q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, radius, card));
+        if touch {
+            let label = self.draw_ctrl_icon(q, c, r.x + r.w * 0.5, r.y + r.h * 0.5, s * 0.82, card, armed);
+            // the armed nuke asks for the second press under its button
+            if let (true, Some(f)) = (c == Ctrl::Nuke && armed, self.bold_font()) {
+                let ts = 14.0 * s;
+                let tw = f.measure(label, ts);
+                let (bx, by) = (r.x + (r.w - tw) * 0.5 - 8.0 * s, r.y + r.h + 6.0 * s);
+                q.push(Quad::rounded(Space::Screen, bx, by, tw + 16.0 * s, ts + 10.0 * s, 8.0 * s, BAD));
+                f.draw(q, label, bx + 8.0 * s, by + 4.0 * s, ts, TEXT);
+            }
+            return;
+        }
+        let (cx, cy) = (r.x + r.w * 0.5, r.y + (r.h - 18.0 * s) * 0.45);
+        let label = self.draw_ctrl_icon(q, c, cx, cy, s, card, armed);
+        if let Some(f) = self.font.as_ref() {
+            let ts = 13.0 * s;
+            f.draw(q, label, cx - f.measure(label, ts) * 0.5, r.y + r.h - 20.0 * s, ts, if active { TEXT } else { MUTED });
+        }
     }
 
     /// Draws a control's icon centered at (cx, cy) and returns its label.
@@ -387,6 +456,21 @@ impl Game {
                 q.push(Quad::rounded(Space::Screen, cx - 1.0 * s, cy - o * 0.5 - 3.0 * s, 8.0 * s, 8.0 * s, 1.5 * s, TEXT));
                 "Restart"
             }
+        }
+    }
+}
+
+/// Small arrow pointing in direction `dir` (1 right, -1 left), its tip at (x, y), built from bars.
+pub(crate) fn arrow(q: &mut Vec<Quad>, x: f32, y: f32, dir: i32, size: f32, color: [f32; 4]) {
+    let d = dir.signum() as f32;
+    let n = 5;
+    let bw = size / n as f32;
+    // dark outline first, then the colored head
+    for (grow, col) in [(bw * 0.6, [0.03, 0.03, 0.06, 0.85]), (0.0, color)] {
+        for k in 0..n {
+            let h = size * (k as f32 + 1.0) / n as f32 + grow;
+            let bx = if d > 0.0 { x - (k as f32 + 1.0) * bw } else { x + k as f32 * bw };
+            q.push(Quad::new(Space::Screen, bx - grow * 0.25, y - h * 0.5, bw + grow * 0.5, h, col));
         }
     }
 }

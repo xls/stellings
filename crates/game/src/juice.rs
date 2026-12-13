@@ -3,7 +3,7 @@
 //! deterministic.
 
 use render::{Quad, Space};
-use sim::{Material, State, World, walker};
+use sim::{Material, State, Terrain, World, walker};
 
 use crate::Game;
 
@@ -17,6 +17,42 @@ pub(crate) const WORK_CUE_SECS: f64 = 0.25;
 pub(crate) const RAMP_WARN_PLANKS: u8 = 3;
 /// Length of the Saved chip pop.
 pub(crate) const POP_SECS: f64 = 0.45;
+/// Widest gap, in world pixels, that gets a pit outline. Dug holes are wider.
+pub(crate) const PIT_MAX_W: i32 = 6;
+/// Shallowest gap that counts as a pit.
+pub(crate) const PIT_MIN_DEPTH: i32 = 3;
+
+/// Narrow pits: air gaps up to `PIT_MAX_W` wide between solid walls, open at the top and at least
+/// `PIT_MIN_DEPTH` deep. Returns (x, top y, width, depth) per pit, depth capped at 16.
+pub(crate) fn find_pits(t: &Terrain) -> Vec<[i32; 4]> {
+    let walled = |x0: i32, x1: i32, y: i32| t.solid(x0 - 1, y) && t.solid(x1 + 1, y) && (x0..=x1).all(|x| !t.solid(x, y));
+    let mut out = Vec::new();
+    for y in 1..t.height {
+        let mut x = 1;
+        while x < t.width - 1 {
+            if t.solid(x, y) || !t.solid(x - 1, y) {
+                x += 1;
+                continue;
+            }
+            // air run starting at x with a wall on its left
+            let mut x1 = x;
+            while x1 < t.width - 1 && !t.solid(x1 + 1, y) && x1 - x < PIT_MAX_W {
+                x1 += 1;
+            }
+            if t.solid(x1 + 1, y) && x1 - x < PIT_MAX_W && !walled(x, x1, y - 1) {
+                let mut depth = 1;
+                while depth < 16 && walled(x, x1, y + depth) {
+                    depth += 1;
+                }
+                if depth >= PIT_MIN_DEPTH {
+                    out.push([x, y, x1 - x + 1, depth]);
+                }
+            }
+            x = x1 + 1;
+        }
+    }
+    out
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Shape {
@@ -425,7 +461,7 @@ impl Game {
 
     /// Small plank counter above ramp builders on their last planks, flashing.
     pub(crate) fn draw_plank_warnings(&self, q: &mut Vec<Quad>, cam: &render::Camera) {
-        let s = self.layout().0;
+        let s = self.play_scale();
         let flash = 0.55 + 0.45 * (self.time as f32 * 9.0).sin().abs();
         for (i, w) in self.world.walkers.iter().enumerate() {
             let left = match w.state {
@@ -454,6 +490,19 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_narrow_pits_but_not_dug_holes() {
+        let mut t = Terrain::new(60, 30);
+        t.fill(sim::terrain::Rect { x: 0, y: 20, w: 60, h: 10 }, Material::Soil);
+        // a 3 wide, 6 deep notch and a 9 wide hole
+        t.fill(sim::terrain::Rect { x: 10, y: 20, w: 3, h: 6 }, Material::Air);
+        t.fill(sim::terrain::Rect { x: 30, y: 20, w: 9, h: 6 }, Material::Air);
+        // a 2 deep dent is too shallow
+        t.fill(sim::terrain::Rect { x: 50, y: 20, w: 2, h: 2 }, Material::Air);
+        let pits = find_pits(&t);
+        assert_eq!(pits, vec![[10, 20, 3, 6]]);
+    }
 
     #[test]
     fn lerp_moves_between_ticks_and_snaps_jumps() {

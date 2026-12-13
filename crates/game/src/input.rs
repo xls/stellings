@@ -60,14 +60,15 @@ impl Game {
                 self.emit(Feedback::Sound(Cue::Click));
             }
             Key::Job(i) => {
-                if let Some(j) = Job::ALL.get(i) {
+                // only jobs this level hands out have a card
+                if let Some(j) = Job::ALL.get(i).filter(|_| self.level.job_stock[i] > 0) {
                     self.selected = *j;
                     self.emit(Feedback::Sound(Cue::Select));
                     self.emit(Feedback::Haptic(Haptic::Selection));
                 }
             }
             Key::Nuke => {
-                if self.world.nuked || self.world.outcome() != Outcome::Running {
+                if self.world.nuked || self.shown_outcome() != Outcome::Running {
                     return;
                 }
                 if self.time < self.nuke_armed_until {
@@ -81,16 +82,18 @@ impl Game {
                     self.emit(Feedback::Haptic(Haptic::Medium));
                 }
             }
-            Key::NextLevel if self.world.outcome() == Outcome::Running => {
+            Key::NextLevel if self.shown_outcome() == Outcome::Running => {
                 if self.world.finish() {
                     self.emit(Feedback::Sound(Cue::Click));
                 }
             }
+            // the banner shows for a moment first, so a press meant for Finish does not skip it
+            Key::NextLevel if self.seen_outcome == Outcome::Running || self.time - self.outcome_since < RESULT_HOLD_SECS => {}
             Key::NextLevel => {
                 let next = self.level_index + 1;
                 if next < self.levels.len() && self.unlocked(next) {
                     self.play_level(next);
-                } else if self.world.outcome() == Outcome::Lost {
+                } else if self.shown_outcome() == Outcome::Lost {
                     self.restart();
                 }
             }
@@ -223,7 +226,7 @@ impl Game {
     fn press_ui(&mut self, id: u64, x: f32, y: f32) -> bool {
         let hit = self.hit_ui(x, y).map(|(u, _)| u);
         // the result buttons wait a moment, so a tap meant for a walker does not skip the banner
-        let fresh_result = self.time - self.outcome_since < 0.6;
+        let fresh_result = self.time - self.outcome_since < RESULT_HOLD_SECS;
         let hit = hit.filter(|u| !(fresh_result && matches!(u, Ui::Next | Ui::Retry | Ui::Levels) && self.screen == Screen::Playing));
         if hit.is_none() && !self.modal() {
             return false;
@@ -348,7 +351,7 @@ impl Game {
         self.pointer = (x, y);
         self.pointer_is_touch = true;
         self.set_touch_ui(true);
-        let slop = TAP_SLOP * self.layout().0;
+        let slop = TAP_SLOP * self.play_scale();
         // a new first finger while a grab is held means its release was lost
         if phase == TouchPhase::Start && self.touches.is_empty() && self.grab.is_some_and(|g| g.id != id) {
             self.grab = None;
@@ -383,7 +386,7 @@ impl Game {
                         t.moved = true;
                     }
                     self.long_press = None;
-                    self.pinch = Some((self.touch_spread(), self.view_zoom));
+                    self.pinch = Some((self.touch_spread(), self.view_zoom()));
                 }
             }
             TouchPhase::Move => {
@@ -405,7 +408,7 @@ impl Game {
                     let d = self.touch_spread();
                     let (mx, my) = self.touch_mid();
                     if d0 > 1.0 {
-                        let factor = (z0 * d / d0) / self.view_zoom;
+                        let factor = (z0 * d / d0) / self.view_zoom();
                         self.zoom_at(factor, mx, my);
                     }
                     // two-finger drag pans too
@@ -471,19 +474,47 @@ impl Game {
         if self.world.can_finish() && self.finish_rect().is_some_and(|r| r.contains(x, y)) {
             return self.play_key(Key::NextLevel);
         }
-        if self.world.outcome() != Outcome::Running {
+        if self.shown_outcome() != Outcome::Running {
             return;
         }
         self.tap_highlight_until = self.time + 0.8;
-        let Some(i) = self.walker_at(x, y, touch) else { return };
+        let Some(i) = self.walker_at(x, y, touch) else {
+            // two taps on empty playfield switch between the whole level and the close view
+            let reach = 40.0 * self.play_scale();
+            let double = self
+                .empty_tap
+                .is_some_and(|(t0, x0, y0)| self.time - t0 < DOUBLE_TAP_SECS && (x - x0).hypot(y - y0) < reach);
+            if double {
+                self.empty_tap = None;
+                self.toggle_fit();
+                self.emit(Feedback::Sound(Cue::Click));
+            } else {
+                self.empty_tap = Some((self.time, x, y));
+            }
+            return;
+        };
+        self.empty_tap = None;
         if self.world.walkers[i].state == State::Stopping {
-            // only release with the Stopper card selected, so a near miss does not free the crowd
-            if self.selected == Job::Stop && self.world.release(i) {
-                self.emit(Feedback::Sound(Cue::Release));
-                self.emit(Feedback::Haptic(Haptic::Light));
+            // with the Stopper card one tap releases; with another card a second tap confirms,
+            // so a near miss does not free the crowd
+            let asked = self.release_ask.is_some_and(|(j, t0)| j == i && self.time - t0 < RELEASE_ASK_SECS);
+            if self.selected == Job::Stop || asked {
+                self.release_ask = None;
+                if self.world.release(i) {
+                    self.emit(Feedback::Sound(Cue::Release));
+                    self.emit(Feedback::Haptic(Haptic::Light));
+                } else {
+                    self.emit(Feedback::Sound(Cue::Denied));
+                    self.emit(Feedback::Haptic(Haptic::Error));
+                }
+            } else {
+                self.release_ask = Some((i, self.time));
+                self.emit(Feedback::Sound(Cue::Select));
+                self.emit(Feedback::Haptic(Haptic::Selection));
             }
             return;
         }
+        self.release_ask = None;
         let job = self.selected;
         if self.world.assign(i, job) {
             self.hint_open = false;

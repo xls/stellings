@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use game::render::wgpu;
-use game::{Button, FileStorage, Game, Key, MixerSettings};
+use game::{Arrow, Button, FileStorage, Game, Key, MixerSettings};
 use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -44,7 +44,11 @@ impl ApplicationHandler for App {
         let game = pollster::block_on(Game::create(&instance, surface, size.width, size.height));
         match game {
             Ok(mut g) => {
-                g.set_ui_scale(window.scale_factor() as f32);
+                g.set_ui_scale(scale_override().unwrap_or(window.scale_factor() as f32));
+                // hidden: STELLINGS_INSETS=l,t,r,b fakes a safe area in physical pixels, for phone screenshots
+                if let Some([l, t, r, b]) = insets_override() {
+                    g.set_safe_area(l, t, r, b);
+                }
                 match load_font(&mut g) {
                     Ok(()) => {}
                     Err(e) => eprintln!("font not loaded: {e}"),
@@ -90,7 +94,10 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(s) => game.resize(s.width, s.height),
-            WindowEvent::ScaleFactorChanged { scale_factor, .. } => game.set_ui_scale(scale_factor as f32),
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                game.set_ui_scale(scale_override().unwrap_or(scale_factor as f32))
+            }
+            WindowEvent::Focused(false) => game.focus_lost(),
             WindowEvent::CursorMoved { position, .. } => game.pointer_moved(position.x as f32, position.y as f32),
             WindowEvent::MouseInput { state: ElementState::Released, button, .. } => {
                 let b = if button == MouseButton::Left { Button::Primary } else { Button::Secondary };
@@ -121,6 +128,11 @@ impl ApplicationHandler for App {
                 let b = if button == MouseButton::Left { Button::Primary } else { Button::Secondary };
                 let (x, y) = game.pointer();
                 game.pointer_down(x, y, b);
+            }
+            WindowEvent::KeyboardInput { event, .. } if arrow_for(event.physical_key).is_some() => {
+                if let Some(a) = arrow_for(event.physical_key) {
+                    game.arrow(a, event.state == ElementState::Pressed);
+                }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed && !event.repeat => {
                 if std::env::var_os("DEBUG_INPUT").is_some() {
@@ -174,6 +186,27 @@ impl ApplicationHandler for App {
             _ => {}
         }
     }
+}
+
+/// Arrow keys pan the view while held.
+fn arrow_for(key: PhysicalKey) -> Option<Arrow> {
+    match key {
+        PhysicalKey::Code(KeyCode::ArrowLeft) => Some(Arrow::Left),
+        PhysicalKey::Code(KeyCode::ArrowRight) => Some(Arrow::Right),
+        PhysicalKey::Code(KeyCode::ArrowUp) => Some(Arrow::Up),
+        PhysicalKey::Code(KeyCode::ArrowDown) => Some(Arrow::Down),
+        _ => None,
+    }
+}
+
+/// Hidden: STELLINGS_SCALE sets the interface scale, for screenshots that stand in for a phone.
+fn scale_override() -> Option<f32> {
+    std::env::var("STELLINGS_SCALE").ok()?.parse().ok()
+}
+
+fn insets_override() -> Option<[f32; 4]> {
+    let v: Vec<f32> = std::env::var("STELLINGS_INSETS").ok()?.split(',').filter_map(|p| p.trim().parse().ok()).collect();
+    <[f32; 4]>::try_from(v).ok()
 }
 
 /// Value after a command line flag.

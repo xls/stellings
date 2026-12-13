@@ -7,6 +7,7 @@ use sim::{Job, Level, Outcome, State, Walker, World, walker};
 mod camera;
 mod draw;
 pub mod feedback;
+mod hud;
 mod input;
 mod juice;
 pub mod save;
@@ -33,6 +34,15 @@ const STEP_SECS: f64 = 1.0 / sim::TICK_RATE as f64;
 pub enum Button {
     Primary,
     Secondary,
+}
+
+/// Arrow keys, held to move the view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arrow {
+    Left,
+    Right,
+    Up,
+    Down,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,10 +130,24 @@ pub struct Game {
     /// Safe area insets in physical pixels: left, top, right, bottom.
     insets: [f32; 4],
     sprite_page_base: Option<usize>,
-    /// Player zoom on top of the base zoom. 1 = base zoom; below 1 only down to the whole level.
-    view_zoom: f32,
-    /// World point at the center of the view.
+    /// Player zoom as a multiple of the fit zoom (1 = whole level). None: the default for the screen.
+    view_zoom: Option<f32>,
+    /// World point at the center of the view, once the player moved it. None: follow the crowd.
     view_center: Option<(f32, f32)>,
+    /// Smoothed view center of the follow camera.
+    follow_center: (f32, f32),
+    /// Held arrow keys: left, right, up, down.
+    arrows: [bool; 4],
+    /// Last tap that hit no walker: time and place, for the double tap that toggles the whole-level view.
+    empty_tap: Option<(f64, f32, f32)>,
+    /// Stopper waiting for a second tap to release it, and when the first tap came.
+    release_ask: Option<(usize, f64)>,
+    /// Narrow pits in the terrain (x, y, width, depth), outlined so they are easy to see.
+    pits: Vec<[i32; 4]>,
+    pits_dirty: bool,
+    pits_at: f64,
+    /// Opened with a debug screen: no auto-pause on focus loss.
+    debug_view: bool,
     touches: Vec<Touch>,
     pinch: Option<(f32, f32)>,
     mouse_pan: Option<(f32, f32)>,
@@ -194,8 +218,16 @@ impl Game {
             ui_scale: 1.0,
             insets: [0.0; 4],
             sprite_page_base: None,
-            view_zoom: 1.0,
+            view_zoom: None,
             view_center: None,
+            follow_center: (0.0, 0.0),
+            arrows: [false; 4],
+            empty_tap: None,
+            release_ask: None,
+            pits: Vec::new(),
+            pits_dirty: true,
+            pits_at: -10.0,
+            debug_view: false,
             touches: Vec::new(),
             pinch: None,
             mouse_pan: None,
@@ -273,17 +305,32 @@ impl Game {
             return Err("no levels".into());
         }
         self.levels = levels;
+        self.migrate_records();
         self.select_level(0);
         Ok(self.levels.len())
     }
 
     /// Gives the game a place to keep progress and settings, and loads both from it.
     /// Without storage, progress lives in memory until the game ends.
-    pub fn set_storage(&mut self, storage: Box<dyn Storage>) {
-        self.progress = save::parse(storage.load(save::PROGRESS_KEY));
-        self.settings = save::parse(storage.load(save::SETTINGS_KEY));
+    /// Unreadable saves are kept under a backup key before anything can overwrite them.
+    pub fn set_storage(&mut self, mut storage: Box<dyn Storage>) {
+        self.progress = save::load(storage.as_mut(), save::PROGRESS_KEY);
+        self.settings = save::load(storage.as_mut(), save::SETTINGS_KEY);
         self.storage = Some(storage);
+        self.migrate_records();
         self.refresh_intro();
+    }
+
+    /// Marks the Save-all goal on records from older saves that already reached it.
+    fn migrate_records(&mut self) {
+        for l in &self.levels {
+            if let Some(r) = self.progress.levels.get_mut(&l.name)
+                && r.cleared
+                && r.best >= l.walker_count
+            {
+                r.all = true;
+            }
+        }
     }
 
     fn save_progress(&mut self) {
@@ -310,8 +357,6 @@ impl Game {
     pub fn select_level(&mut self, index: usize) {
         self.level_index = index.min(self.levels.len() - 1);
         self.level = self.levels[self.level_index].clone();
-        self.view_zoom = 1.0;
-        self.view_center = None;
         // every level starts at normal speed, unpaused
         self.fast = false;
         self.paused = false;
@@ -339,12 +384,10 @@ impl Game {
     /// Set by the first touch event; shells on touch-only platforms may set it at startup.
     pub fn set_touch_ui(&mut self, on: bool) {
         if self.touch_ui != on {
-            // keep the world point at the view center when the zoom rule changes
-            let center = self.view_center.map(|_| self.center());
             self.touch_ui = on;
-            self.view_zoom = self.view_zoom.max(self.min_view_zoom());
-            if center.is_some() {
-                self.view_center = center;
+            // the zoom rule and the playfield change with the layout
+            if self.view_center.is_none() {
+                self.view_zoom = None;
             }
         }
     }
@@ -373,6 +416,10 @@ impl Game {
     pub fn restart(&mut self) {
         self.world = World::new(self.level.clone());
         self.terrain_full_upload = true;
+        self.pits_dirty = true;
+        self.release_ask = None;
+        self.empty_tap = None;
+        self.reset_view();
         self.acc = 0.0;
         self.seen.clear();
         self.seen_springs = 0;
@@ -427,11 +474,13 @@ impl Game {
 
     /// Stores the best result and, on a win, marks the level cleared.
     fn record_result(&mut self, won: bool) {
+        let all = won && self.world.saved >= self.level.walker_count;
         let rec = self.progress.levels.entry(self.level.name.clone()).or_default();
         let best = rec.best.max(self.world.saved);
-        let changed = best != rec.best || (won && !rec.cleared);
+        let changed = best != rec.best || (won && !rec.cleared) || (all && !rec.all);
         rec.best = best;
         rec.cleared |= won;
+        rec.all |= all;
         if changed {
             self.save_progress();
         }
@@ -466,6 +515,7 @@ impl Game {
     /// `idle:N[:Z]` does the same without giving any jobs.
     #[doc(hidden)]
     pub fn debug_screen(&mut self, name: &str) {
+        self.debug_view = true;
         let idle = name.starts_with("idle:");
         let rest = name.strip_prefix("solve:").or_else(|| name.strip_prefix("idle:"));
         let mut parts = rest.map(|r| r.split(':')).into_iter().flatten();
@@ -504,7 +554,8 @@ impl Game {
             self.paused = true;
             self.hint_open = false;
             if let (Some(z), Some(p)) = (zoom, self.particles.last()) {
-                self.view_zoom = z.clamp(1.0, MAX_VIEW_ZOOM);
+                let z = (z * self.default_view_zoom()).clamp(1.0, self.max_view_zoom());
+                self.view_zoom = Some(z);
                 self.view_center = Some((p.x, p.y));
             }
             return;
@@ -515,7 +566,7 @@ impl Game {
                 self.overlay = None;
             }
             "settings" => self.overlay = Some(Overlay::Settings),
-            "play" | "running" | "menu" | "intro" | "won" | "lost" => {
+            "play" | "running" | "menu" | "intro" | "won" | "lost" | "release" | "fit" | "nuked" | "hover" => {
                 let i = self.level_index;
                 self.play_level(i);
                 if name == "intro" {
@@ -533,6 +584,15 @@ impl Game {
                         let (_, world) = sim::solution::run_world(&self.level, 30 * 60 * 10);
                         self.world = world;
                         self.terrain_full_upload = true;
+                    }
+                    "nuked" => {
+                        for _ in 0..30 * 12 {
+                            self.world.step();
+                        }
+                        self.world.nuke();
+                        for _ in 0..30 * 4 {
+                            self.world.step();
+                        }
                     }
                     "lost" => {
                         self.world.nuke();
@@ -554,8 +614,34 @@ impl Game {
                 self.observe();
                 self.check_outcome();
                 self.outcome_since = -10.0;
-                if name == "menu" {
-                    self.overlay = Some(Overlay::Menu);
+                self.follow_center = self.follow_target();
+                match name {
+                    "menu" => self.overlay = Some(Overlay::Menu),
+                    "hover" => {
+                        // the mouse over the walker furthest along, for the highlight and its facing arrow
+                        self.paused = true;
+                        self.hint_open = false;
+                        if let Some(i) = (0..self.world.walkers.len()).filter(|&i| self.world.walkers[i].is_active()).max_by_key(|&i| self.world.walkers[i].x) {
+                            let [l, t, r, b] = self.draw_bounds(i);
+                            let cam = self.camera();
+                            self.pointer = Self::to_screen(&cam, (l + r) * 0.5, (t + b) * 0.5);
+                            self.pointer_is_touch = false;
+                        }
+                    }
+                    "fit" => self.toggle_fit(),
+                    "release" => {
+                        // a stopper with another card selected, after its first tap: the Release bubble
+                        let i = (0..self.world.walkers.len()).find(|&i| self.world.can_assign(i, Job::Stop));
+                        if let Some(i) = i.filter(|&i| self.world.assign(i, Job::Stop)) {
+                            self.world.step();
+                            self.selected = Job::ALL.iter().copied().find(|j| *j != Job::Stop && self.world.job_stock[*j as usize] > 0).unwrap_or(Job::Dig);
+                            self.release_ask = Some((i, f64::INFINITY));
+                            self.paused = true;
+                            let (x, y) = (self.world.walkers[i].x as f32, self.world.walkers[i].y as f32);
+                            self.view_center = Some((x, y));
+                        }
+                    }
+                    _ => {}
                 }
             }
             _ => eprintln!("unknown screen {name}"),
@@ -567,6 +653,42 @@ impl Game {
     /// True when the world does not advance: paused, waiting to start, behind a panel, or off screen.
     fn frozen(&self) -> bool {
         self.paused || self.ready || self.overlay.is_some() || self.screen != Screen::Playing
+    }
+
+    /// Outcome as the player sees it: a nuked level keeps running until every fuse has burned down.
+    pub(crate) fn shown_outcome(&self) -> Outcome {
+        let o = self.world.outcome();
+        let burning = self.world.nuked
+            && self.world.walkers.iter().any(|w| w.fuse.is_some() || matches!(w.state, State::Exploding { .. }));
+        if o == Outcome::Lost && burning { Outcome::Running } else { o }
+    }
+
+    /// Pauses a running level, for example when the window loses focus. Does nothing on other screens.
+    pub fn auto_pause(&mut self) {
+        self.arrows = [false; 4];
+        self.mouse_pan = None;
+        if self.debug_view || self.screen != Screen::Playing || self.ready || self.overlay.is_some() {
+            return;
+        }
+        if self.shown_outcome() == Outcome::Running {
+            self.paused = true;
+        }
+    }
+
+    /// The window lost the keyboard focus: pauses a running level.
+    pub fn focus_lost(&mut self) {
+        self.auto_pause();
+    }
+
+    /// Arrow key pressed or released. Held arrows move the view, or scroll the level list.
+    pub fn arrow(&mut self, a: Arrow, down: bool) {
+        let k = match a {
+            Arrow::Left => 0,
+            Arrow::Right => 1,
+            Arrow::Up => 2,
+            Arrow::Down => 3,
+        };
+        self.arrows[k] = down;
     }
 
     /// Advances the simulation by real time `dt` seconds and draws one frame.
@@ -584,10 +706,16 @@ impl Game {
             }
             self.update_particles(dt as f32 * speed as f32);
         }
+        self.update_camera(dt as f32);
         if self.screen == Screen::Playing {
             self.check_outcome();
         }
         self.upload_terrain();
+        if self.pits_dirty && self.time - self.pits_at >= 0.5 {
+            self.pits = juice::find_pits(&self.world.terrain);
+            self.pits_dirty = false;
+            self.pits_at = self.time;
+        }
         let cam = self.camera();
         let mut q = std::mem::take(&mut self.quads);
         q.clear();
@@ -614,7 +742,7 @@ impl Game {
     /// Finish pressed while paused is recorded too.
     fn check_outcome(&mut self) {
         let mut out = Vec::new();
-        let outcome = self.world.outcome();
+        let outcome = self.shown_outcome();
         if outcome != self.seen_outcome {
             match outcome {
                 Outcome::Won => {
@@ -767,6 +895,7 @@ impl Game {
         };
         if let Some(r) = rect {
             self.renderer.upload_terrain(t.cells(), w, h, r);
+            self.pits_dirty = true;
         }
     }
 
@@ -814,13 +943,15 @@ impl Game {
     }
 
     /// Walker under screen point (x, y): inside its visible bounds plus a reach that is larger for touch.
-    /// Prefers walkers that can take the selected job, then the closest.
+    /// Prefers walkers that can take the selected job, then the nearest; in a two-way crowd, the one
+    /// facing the side the pointer is on.
     pub(crate) fn walker_at(&self, x: f32, y: f32, touch: bool) -> Option<usize> {
         let cam = self.camera();
         let (wx, wy) = Self::to_world(&cam, x, y);
-        let s = self.layout().0;
+        let s = self.play_scale();
         let pad = (if touch { PICK_TOUCH } else { PICK_MOUSE }) * s / cam.zoom;
-        self.world
+        let cands: Vec<hud::Cand> = self
+            .world
             .walkers
             .iter()
             .enumerate()
@@ -831,12 +962,14 @@ impl Game {
                 let inside = wx >= l - pad && wx <= r + pad && wy >= t - pad && wy <= b + pad;
                 inside.then(|| {
                     let (cx, cy) = ((l + r) * 0.5, (t + b) * 0.5);
-                    let d = (cx - wx).powi(2) + (cy - wy).powi(2);
-                    let usable = self.world.can_assign(i, self.selected) || (w.state == State::Stopping && self.selected == Job::Stop);
-                    (i, !usable, d)
+                    // horizontal distance counts double: crowds stand side by side
+                    let d = (((cx - wx) * 2.0).powi(2) + (cy - wy).powi(2)).sqrt() * cam.zoom;
+                    // a tap on a stopper always does something: release, or ask to release
+                    let usable = self.world.can_assign(i, self.selected) || w.state == State::Stopping;
+                    hud::Cand { index: i, cx: Self::to_screen(&cam, cx, cy).0, dist: d, dir: w.dir, usable }
                 })
             })
-            .min_by(|a, b| (a.1, a.2).partial_cmp(&(b.1, b.2)).unwrap())
-            .map(|(i, _, _)| i)
+            .collect();
+        hud::pick(&cands, x, PICK_NEAR * s)
     }
 }

@@ -1,15 +1,11 @@
 //! Interface metrics, layout and hit-testing.
 
-use sim::{Job, Outcome};
+use sim::Outcome;
 
 use crate::Game;
+use crate::hud::{Hud, Scr, hud_layout, stocked_jobs};
 
-// Interface metrics in logical pixels, multiplied by the interface scale.
-pub(crate) const BAR_H: f32 = 108.0;
-pub(crate) const SLOT_W: f32 = 78.0;
-pub(crate) const SLOT_H: f32 = 88.0;
-pub(crate) const CTRL_W: f32 = 70.0;
-pub(crate) const CTRL_ROW_H: f32 = 64.0;
+// Interface metrics in logical pixels, multiplied by the interface scale. Bar metrics live in `hud`.
 pub(crate) const GAP: f32 = 8.0;
 pub(crate) const MARGIN: f32 = 10.0;
 pub(crate) const PANEL: [f32; 4] = [0.08, 0.09, 0.15, 0.94];
@@ -25,9 +21,16 @@ pub(crate) const RADIUS: f32 = 12.0;
 /// Extra picking reach around a walker, in logical pixels.
 pub(crate) const PICK_MOUSE: f32 = 6.0;
 pub(crate) const PICK_TOUCH: f32 = 22.0;
+/// Walkers this much further from the pointer than the nearest, in logical pixels, still count as near.
+pub(crate) const PICK_NEAR: f32 = 8.0;
 /// A touch that moves further than this, in logical pixels, pans instead of tapping.
 pub(crate) const TAP_SLOP: f32 = 12.0;
-pub(crate) const MAX_VIEW_ZOOM: f32 = 6.0;
+/// Two taps on empty playfield within this time toggle between the whole level and the close view.
+pub(crate) const DOUBLE_TAP_SECS: f64 = 0.35;
+/// A stopper waits this long for the second tap that releases it.
+pub(crate) const RELEASE_ASK_SECS: f64 = 2.0;
+/// The result banner shows this long before Enter or a press moves on.
+pub(crate) const RESULT_HOLD_SECS: f64 = 0.6;
 pub(crate) const NUKE_CONFIRM_SECS: f64 = 2.5;
 /// Hold time on a job card before its description shows on touch screens.
 pub(crate) const LONG_PRESS_SECS: f64 = 0.45;
@@ -118,6 +121,8 @@ pub(crate) struct LevelsLayout {
     pub back: Rect,
     /// Card rectangles after scrolling, one per level.
     pub cards: Vec<Rect>,
+    /// World headers after scrolling: name, first and last level index, header rectangle.
+    pub groups: Vec<(String, usize, usize, Rect)>,
     pub max_scroll: f32,
 }
 
@@ -159,72 +164,37 @@ impl Rect {
 impl Game {
     // ---- layout ----
 
-    /// Interface scale and whether the compact two-row bar is used.
-    pub(crate) fn layout(&self) -> (f32, bool) {
-        let [l, _, r, _] = self.insets;
-        let sw = self.renderer.size().0 as f32 - l - r;
-        let jobs = 2.0 * MARGIN + GAP + Job::COUNT as f32 * (SLOT_W + GAP);
-        let full = jobs + GAP + 4.0 * (CTRL_W + GAP);
-        if self.ui_scale * full <= sw {
-            (self.ui_scale, false)
-        } else if sw / full >= self.ui_scale * 0.8 {
-            (sw / full, false)
-        } else {
-            (self.ui_scale.min(sw / jobs), true)
-        }
+    pub(crate) fn scr(&self) -> Scr {
+        let (w, h) = self.renderer.size();
+        Scr { w: w as f32, h: h as f32, insets: self.insets, scale: self.ui_scale, touch: self.touch_ui }
     }
 
-    pub(crate) fn bar_height(&self) -> f32 {
-        let (s, compact) = self.layout();
-        (if compact { BAR_H + CTRL_ROW_H + GAP } else { BAR_H }) * s
+    /// Layout of the playing screen.
+    pub(crate) fn hud(&self) -> Hud {
+        hud_layout(&self.scr(), &stocked_jobs(&self.level.job_stock), !self.level.hint.is_empty())
+    }
+
+    /// Interface scale of the playing screen.
+    pub(crate) fn play_scale(&self) -> f32 {
+        self.hud().s
     }
 
     pub(crate) fn bar_top(&self) -> f32 {
-        self.renderer.size().1 as f32 - self.insets[3] - self.bar_height()
+        self.hud().band_top
     }
 
-    pub(crate) fn bar_rect(&self) -> Rect {
-        let (s, _) = self.layout();
-        let [l, _, r, b] = self.insets;
-        let (sw, sh) = self.renderer.size();
-        let h = self.bar_height();
-        Rect::new(l + MARGIN * s, sh as f32 - b - h + MARGIN * s, sw as f32 - l - r - 2.0 * MARGIN * s, h - 2.0 * MARGIN * s)
-    }
-
+    /// Job cards and controls with their rectangles.
     pub(crate) fn controls(&self) -> Vec<(Ctrl, Rect)> {
-        let (s, compact) = self.layout();
-        let bar = self.bar_rect();
-        let mut out = Vec::new();
-        let jobs_y = bar.y + if compact { GAP * s } else { (bar.h - SLOT_H * s) * 0.5 };
-        for i in 0..Job::COUNT {
-            out.push((Ctrl::Job(i), Rect::new(bar.x + GAP * s + i as f32 * (SLOT_W + GAP) * s, jobs_y, SLOT_W * s, SLOT_H * s)));
-        }
-        let ctrls = [Ctrl::Pause, Ctrl::Speed, Ctrl::Nuke, Ctrl::Restart];
-        if compact {
-            let y = jobs_y + SLOT_H * s + GAP * s;
-            let w = (bar.w - GAP * s * 5.0) / 4.0;
-            for (k, c) in ctrls.into_iter().enumerate() {
-                out.push((c, Rect::new(bar.x + GAP * s + k as f32 * (w + GAP * s), y, w, CTRL_ROW_H * s - GAP * s)));
-            }
-        } else {
-            let right = bar.x + bar.w - GAP * s;
-            for (k, c) in ctrls.into_iter().rev().enumerate() {
-                let x = right - (k as f32 + 1.0) * (CTRL_W + GAP) * s + GAP * s;
-                out.push((c, Rect::new(x, jobs_y, CTRL_W * s, SLOT_H * s)));
-            }
-        }
-        out
+        let h = self.hud();
+        h.cards.iter().map(|&(i, r)| (Ctrl::Job(i), r)).chain(h.ctrls.iter().copied()).collect()
     }
 
     /// The Finish button, shown once the quota is met while the level still runs.
     pub(crate) fn finish_rect(&self) -> Option<Rect> {
-        if !self.world.can_finish() || self.world.outcome() != Outcome::Running {
+        if !self.world.can_finish() || self.shown_outcome() != Outcome::Running {
             return None;
         }
-        let (s, _) = self.layout();
-        let (w, h) = (230.0 * s, 56.0 * s);
-        let sw = self.renderer.size().0 as f32;
-        Some(Rect::new((sw - w) * 0.5, self.bar_top() - h - 14.0 * s, w, h))
+        Some(self.hud().finish_rect())
     }
 
     // ---- screens and panels ----
@@ -242,21 +212,29 @@ impl Game {
         self.ui_scale.min(a.w / MENU_W).min(a.h / MENU_H).max(0.25)
     }
 
+    /// Title screen scale: grows with the window, so large screens are not mostly empty sky.
+    pub(crate) fn title_scale(&self) -> f32 {
+        let a = self.safe_rect();
+        let grow = (a.w / 960.0).min(a.h / 540.0) / self.ui_scale;
+        let m = self.menu_scale();
+        (m * grow.max(1.0)).min(m * 2.4)
+    }
+
     pub(crate) fn title_layout(&self) -> TitleLayout {
         let a = self.safe_rect();
-        let s = self.menu_scale();
-        let title_size = 96.0 * s;
-        let title_y = a.y + a.h * 0.08;
-        let (bw, bh, gap) = (168.0 * s, 58.0 * s, 16.0 * s);
+        let s = self.title_scale();
+        let title_size = (124.0 * s).min(a.h * 0.22);
+        let title_y = a.y + a.h * 0.06;
+        let (bw, bh, gap) = (176.0 * s, 60.0 * s, 18.0 * s);
         let total = 3.0 * bw + 2.0 * gap;
         let x0 = a.x + (a.w - total) * 0.5;
-        let y = title_y + title_size * 1.2 + 52.0 * s;
+        let y = title_y + title_size * 1.15 + 44.0 * s;
         let buttons = [Ui::Play, Ui::Levels, Ui::Settings]
             .into_iter()
             .enumerate()
             .map(|(i, u)| (u, Rect::new(x0 + i as f32 * (bw + gap), y, bw, bh)))
             .collect();
-        let ground_y = a.y + a.h - (a.h * 0.13).max(40.0 * s);
+        let ground_y = a.y + a.h - (a.h * 0.17).max(44.0 * s);
         TitleLayout { s, title_y, title_size, ground_y, buttons }
     }
 
@@ -266,27 +244,40 @@ impl Game {
         let pad = 16.0 * s;
         let head_h = 72.0 * s;
         let gap = 14.0 * s;
+        let group_h = 40.0 * s;
         let cw = (176.0 * s).min(a.w - 2.0 * pad);
         let ch = 104.0 * s;
         let cols = ((a.w - 2.0 * pad + gap) / (cw + gap)).floor().max(1.0) as usize;
         let n = self.levels.len();
-        let rows = n.div_ceil(cols);
         let grid_w = cols as f32 * cw + (cols - 1) as f32 * gap;
         let x0 = a.x + (a.w - grid_w) * 0.5;
         let header_bottom = a.y + head_h;
-        let content_h = rows as f32 * (ch + gap) - gap + 2.0 * pad;
         let view_h = a.y + a.h - header_bottom;
+        let place = |scroll: f32| {
+            let mut y = header_bottom + pad - scroll;
+            let mut cards = Vec::with_capacity(n);
+            let mut groups = Vec::new();
+            for (first, last) in group_runs(&self.levels) {
+                let name = self.levels[first].group.trim();
+                if !name.is_empty() {
+                    groups.push((name.to_string(), first, last, Rect::new(x0, y, grid_w, group_h)));
+                    y += group_h + 6.0 * s;
+                }
+                for k in 0..=last - first {
+                    let (c, r) = ((k % cols) as f32, (k / cols) as f32);
+                    cards.push(Rect::new(x0 + c * (cw + gap), y + r * (ch + gap), cw, ch));
+                }
+                let rows = (last - first + 1).div_ceil(cols);
+                y += rows as f32 * (ch + gap) - gap + 26.0 * s;
+            }
+            (cards, groups, y - 26.0 * s + pad + scroll - header_bottom)
+        };
+        let (_, _, content_h) = place(0.0);
         let max_scroll = (content_h - view_h).max(0.0);
         let scroll = self.levels_scroll.clamp(0.0, max_scroll);
-        let y0 = header_bottom + pad - scroll;
-        let cards = (0..n)
-            .map(|i| {
-                let (c, r) = ((i % cols) as f32, (i / cols) as f32);
-                Rect::new(x0 + c * (cw + gap), y0 + r * (ch + gap), cw, ch)
-            })
-            .collect();
+        let (cards, groups, _) = place(scroll);
         let back = Rect::new(a.x + pad, a.y + (head_h - 50.0 * s) * 0.5, 116.0 * s, 50.0 * s);
-        LevelsLayout { s, header_bottom, back, cards, max_scroll }
+        LevelsLayout { s, header_bottom, back, cards, groups, max_scroll }
     }
 
     /// Menu scale, reduced further so a panel of logical size (w, h) fits the safe area.
@@ -347,33 +338,25 @@ impl Game {
 
     /// Round buttons at the top right of the playfield: menu, then the hint button when the level has a hint.
     pub(crate) fn hud_buttons(&self) -> Vec<(Ui, Rect)> {
-        let (s, _) = self.layout();
-        let [_, it, ir, _] = self.insets;
-        let sw = self.renderer.size().0 as f32;
-        let b = HUD_BTN * s;
-        let x = sw - ir - MARGIN * s - b;
-        let mut out = vec![(Ui::Menu, Rect::new(x, it + MARGIN * s, b, b))];
-        if !self.level.hint.is_empty() {
-            out.push((Ui::Hint, Rect::new(x - GAP * s - b, it + MARGIN * s, b, b)));
-        }
-        out
+        self.hud().buttons
     }
 
     /// Result banner after a level ends: panel, scale and buttons.
     pub(crate) fn result_layout(&self) -> Option<PanelLayout> {
-        let outcome = self.world.outcome();
+        let outcome = self.shown_outcome();
         if outcome == Outcome::Running || self.screen != Screen::Playing {
             return None;
         }
-        let (s, _) = self.layout();
-        let it = self.insets[1];
-        let avail = self.bar_top() - it - 20.0 * s;
+        let hud = self.hud();
+        let s = hud.s;
+        let it = hud.view.y;
+        let avail = hud.band_top - it - 20.0 * s;
         let title_w = self.bold_font().map_or(0.0, |b| b.measure(self.result_title().0, 40.0));
         let w = (title_w + 80.0).max(580.0);
-        let h = 22.0 + 40.0 + 12.0 + 22.0 + 6.0 + 18.0 + 22.0 + 54.0 + 22.0;
+        let h = 22.0 + 40.0 + 12.0 + 22.0 + 6.0 + 18.0 + 6.0 + 22.0 + 22.0 + 54.0 + 22.0;
         let s = s.min(avail / h).min(self.safe_rect().w / (w + 20.0));
         let sw = self.renderer.size().0 as f32;
-        let panel = Rect::new((sw - w * s) * 0.5, (it + self.bar_top() - h * s) * 0.5, w * s, h * s);
+        let panel = Rect::new((sw - w * s) * 0.5, (it + hud.band_top - h * s) * 0.5, w * s, h * s);
         let has_next = outcome == Outcome::Won && self.level_index + 1 < self.levels.len();
         let buttons: &[Ui] = if has_next { &[Ui::Next, Ui::Retry, Ui::Levels] } else { &[Ui::Retry, Ui::Levels] };
         let (bw, gap) = (160.0 * s, 14.0 * s);
@@ -387,7 +370,7 @@ impl Game {
     /// Result banner title and color.
     pub(crate) fn result_title(&self) -> (&'static str, [f32; 4]) {
         let last = self.level_index + 1 >= self.levels.len();
-        match self.world.outcome() {
+        match self.shown_outcome() {
             Outcome::Won if last => ("Every level complete", GOOD),
             Outcome::Won => ("Level complete", GOOD),
             _ => ("Not enough walkers saved", BAD),
@@ -431,4 +414,16 @@ impl Game {
         }
         self.ui_items().into_iter().find(|(_, r)| r.contains(x, y))
     }
+}
+
+/// Runs of consecutive levels in the same world: first and last index of each.
+pub(crate) fn group_runs(levels: &[sim::Level]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for (i, l) in levels.iter().enumerate() {
+        match out.last_mut() {
+            Some((first, last)) if levels[*first].group.trim() == l.group.trim() => *last = i,
+            _ => out.push((i, i)),
+        }
+    }
+    out
 }
