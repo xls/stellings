@@ -88,7 +88,7 @@ xcodegen generate
 open Stellings.xcodeproj
 ```
 
-Set your signing team and bundle id, then run. See `shells/ios/README.md` for details.
+Pick your device and run. To build and install on a connected iPhone in one step, run `bash shells/ios/install-device.sh`. See `shells/ios/README.md` for details, including how to sign with another team.
 
 ### Android
 

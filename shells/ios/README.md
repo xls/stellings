@@ -27,10 +27,16 @@ A native UIKit app (Swift) hosts the game. The game is a Rust static library wit
 3. Generate the Xcode project:
    `cd shells/ios/App && xcodegen generate`
 4. Open `shells/ios/App/Stellings.xcodeproj` in Xcode.
-5. Select the Stellings target. On the Signing and Capabilities tab, set your team.
-6. Change the bundle identifier `com.example.stellings` to your own identifier.
-   Change it in `project.yml` (`PRODUCT_BUNDLE_IDENTIFIER`) and run `xcodegen generate` again.
-7. Select a device or a simulator and push Run.
+5. Select a device or a simulator and push Run.
+
+Signing is automatic with team `7KUJHBBE4P` and bundle id `net.rizos.stellings`.
+To sign with another team, change `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml`
+and run `xcodegen generate` again.
+
+## Install on a device from the command line
+
+`bash shells/ios/install-device.sh` builds a signed Release app, installs it on the first available
+paired iPhone or iPad, and opens it. Pass a device name or UDID to choose a device.
 
 The pre-build phase runs `build-rust.sh --xcode`. It builds only the slice for the current destination.
 If Xcode does not find `cargo`, make sure that `~/.cargo/bin` exists or set `PATH` in the script phase.
