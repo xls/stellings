@@ -121,9 +121,10 @@ impl Hud {
         Rect::new(self.view.x + (self.view.w - w) * 0.5, self.band_top - h - 8.0 * s, w, h)
     }
 
-    /// Zoom that shows the whole level in the playfield.
-    pub(crate) fn fit_zoom(&self, ww: f32, wh: f32) -> f32 {
-        (self.world.w / ww.max(1.0)).min(self.world.h / wh.max(1.0)).max(0.01)
+    /// Furthest zoom out: the level fills the playfield width. A level taller than the
+    /// playfield in proportion scrolls up and down instead of showing bars at the sides.
+    pub(crate) fn fit_zoom(&self, ww: f32, _wh: f32) -> f32 {
+        (self.world.w / ww.max(1.0)).max(0.01)
     }
 
     /// Zoom at the start of a level: the whole level, or closer when walkers would be too small to tap.
@@ -449,8 +450,8 @@ mod tests {
         let h = hud_layout(&scr, &[2], false);
         let z = h.fit_zoom(960.0, 400.0);
         assert!(z > 1.9 && z.fract() > 0.0 || (z - 2.0).abs() < 1e-3, "fit {z}");
-        // the level fills the playfield width or height
-        assert!((960.0 * z - h.view.w).abs() < 1.0 || (400.0 * z - h.view.h).abs() < 1.0);
+        // the level fills the playfield width
+        assert!((960.0 * z - h.view.w).abs() < 1.0);
     }
 
     fn cand(index: usize, cx: f32, dist: f32, dir: i32) -> Cand {
