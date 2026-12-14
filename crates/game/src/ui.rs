@@ -88,6 +88,8 @@ pub(crate) enum Ui {
     Fit,
     /// Two-step nuke, in the pause menu on touch.
     Nuke,
+    /// Reduce motion switch in the settings.
+    Motion,
 }
 
 impl Ui {
@@ -105,6 +107,7 @@ impl Ui {
             Ui::Next => "Next level",
             Ui::Retry => "Retry",
             Ui::Mute => "Sound",
+            Ui::Motion => "Motion",
             Ui::Music => "Music",
             Ui::Nuke => "Nuke all",
             Ui::Effects => "Effects",
@@ -305,14 +308,15 @@ impl Game {
     }
 
     pub(crate) fn settings_layout(&self) -> PanelLayout {
-        let s = self.panel_scale(500.0, 356.0);
-        let panel = self.centered_panel(s, 500.0, 356.0);
+        let s = self.panel_scale(500.0, 412.0);
+        let panel = self.centered_panel(s, 500.0, 412.0);
         let row = |i: f32| panel.y + 76.0 * s + i * 66.0 * s;
         let (sx, sw) = (panel.x + 150.0 * s, panel.w - 150.0 * s - 26.0 * s);
         let items = vec![
             (Ui::Music, Rect::new(sx, row(0.0), sw, 58.0 * s)),
             (Ui::Effects, Rect::new(sx, row(1.0), sw, 58.0 * s)),
             (Ui::Mute, Rect::new(sx + 12.0 * s, row(2.0) + 5.0 * s, 132.0 * s, 48.0 * s)),
+            (Ui::Motion, Rect::new(sx + 12.0 * s, row(2.85) + 5.0 * s, 170.0 * s, 48.0 * s)),
             (Ui::Done, Rect::new(panel.x + (panel.w - 180.0 * s) * 0.5, panel.y + panel.h - 76.0 * s, 180.0 * s, 54.0 * s)),
         ];
         PanelLayout { s, panel, items }

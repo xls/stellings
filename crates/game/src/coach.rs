@@ -121,7 +121,10 @@ impl Game {
         let Some(c) = self.coach else { return };
         if c.step == CoachStep::Nice && self.time - c.since >= NICE_SECS {
             self.coach = None;
-        } else if c.step != CoachStep::Nice && self.shown_outcome() == sim::Outcome::Won {
+        } else if c.step != CoachStep::Nice
+            && (self.shown_outcome() == sim::Outcome::Won || self.world.job_stock[c.job as usize] < self.level.job_stock[c.job as usize])
+        {
+            // the level was won, or the job was given some other way
             self.coach = None;
             self.coach_done();
         }

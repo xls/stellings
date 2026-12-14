@@ -52,6 +52,10 @@ impl Game {
         if self.ready && self.screen == crate::ui::Screen::Playing {
             return 0.0;
         }
+        // reduced motion cuts straight to the close view
+        if self.settings.reduce_motion {
+            return 1.0;
+        }
         crate::anim::ease_in_out_cubic(crate::anim::progress(self.time, self.intro_at, INTRO_SECS))
     }
 

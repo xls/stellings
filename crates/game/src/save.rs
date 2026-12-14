@@ -45,8 +45,9 @@ impl Storage for FileStorage {
     }
 }
 
-/// Current save format. 1 had no version field; 2 added the version and `LevelRecord::all`.
-pub const SAVE_VERSION: u32 = 2;
+/// Current save format. 1 had no version field; 2 added the version and `LevelRecord::all`;
+/// 3 added `Settings::reduce_motion`.
+pub const SAVE_VERSION: u32 = 3;
 
 pub(crate) const PROGRESS_KEY: &str = "progress";
 pub(crate) const SETTINGS_KEY: &str = "settings";
@@ -97,12 +98,14 @@ pub struct Settings {
     /// Sound effects volume, 0..=1.
     pub effects: f32,
     pub muted: bool,
+    /// No screen shake, no camera eases, only small confetti bursts.
+    pub reduce_motion: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         let m = MixerSettings::default();
-        Self { version: SAVE_VERSION, music: m.music.volume, effects: m.sfx.volume, muted: false }
+        Self { version: SAVE_VERSION, music: m.music.volume, effects: m.sfx.volume, muted: false, reduce_motion: false }
     }
 }
 
@@ -139,6 +142,7 @@ impl Versioned for Settings {
         self.version
     }
     fn migrate(&mut self) {
+        // 2 -> 3: `reduce_motion` defaults to off
         self.version = self.version.max(SAVE_VERSION);
     }
 }
@@ -217,7 +221,7 @@ mod tests {
         assert_eq!(p.seen_jobs, ["dig"]);
         let s: Settings = load(&mut st, SETTINGS_KEY);
         assert_eq!(s.version, SAVE_VERSION);
-        assert!(s.muted && s.music == 0.5);
+        assert!(s.muted && s.music == 0.5 && !s.reduce_motion);
         assert!(st.0.keys().all(|k| !k.contains("backup")), "readable saves need no backup");
     }
 
@@ -245,6 +249,19 @@ mod tests {
         let p: Progress = load(&mut st, PROGRESS_KEY);
         assert_eq!(p.version, 99);
         assert_eq!(st.load(&backup_key(PROGRESS_KEY, 1)).as_deref(), Some(text));
+    }
+
+    #[test]
+    fn version_2_settings_keep_their_values() {
+        let mut st = Mem::default();
+        st.save(SETTINGS_KEY, r#"{"version":2,"music":0.3,"effects":0.7,"muted":false}"#);
+        let s: Settings = load(&mut st, SETTINGS_KEY);
+        assert_eq!(s.version, SAVE_VERSION);
+        assert!(s.music == 0.3 && s.effects == 0.7 && !s.reduce_motion);
+        let text = serde_json::to_string(&Settings { reduce_motion: true, ..s }).unwrap();
+        st.save(SETTINGS_KEY, &text);
+        let s: Settings = load(&mut st, SETTINGS_KEY);
+        assert!(s.reduce_motion);
     }
 
     #[test]

@@ -523,15 +523,20 @@ impl Game {
                     circle(q, tx + tw * v, cy, kd + 4.0 * s, DARK);
                     circle(q, tx + tw * v, cy, kd, if self.hovered(r) { [1.0, 1.0, 1.0, 1.0] } else { TEXT });
                 }
-                Ui::Mute => {
-                    let on = !self.settings.muted;
+                Ui::Mute | Ui::Motion => {
+                    let on = if u == Ui::Mute { !self.settings.muted } else { !self.settings.reduce_motion };
                     let pill = Rect::new(r.x, r.y + (r.h - 34.0 * s) * 0.5, 64.0 * s, 34.0 * s);
                     q.push(Quad::rounded(Space::Screen, pill.x, pill.y, pill.w, pill.h, pill.h * 0.5, if on { GOOD } else { TRACK }));
                     let kx = if on { pill.x + pill.w - pill.h * 0.5 } else { pill.x + pill.h * 0.5 };
                     circle(q, kx, pill.y + pill.h * 0.5, pill.h - 6.0 * s, TEXT);
                     if let Some(f) = self.font.as_ref() {
                         let ts = 20.0 * s;
-                        let t = if on { "On" } else { "Muted" };
+                        let t = match (u, on) {
+                            (Ui::Mute, true) => "On",
+                            (Ui::Mute, false) => "Muted",
+                            (_, true) => "Full",
+                            (_, false) => "Reduced",
+                        };
                         f.draw(q, t, pill.x + pill.w + 12.0 * s, pill.y + (pill.h - f.line_height(ts)) * 0.5, ts, if on { TEXT } else { MUTED });
                     }
                 }

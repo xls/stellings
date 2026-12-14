@@ -49,6 +49,15 @@ impl Game {
                 if g > 0.0 {
                     crate::anim::transform(&mut q[k..], ex, ey, 1.0 + 0.15 * g, 1.0 + 0.15 * g, 0.0, 0.0, 1.0);
                 }
+                // the gate flashes white when the quota is met: 150 ms full, then fading
+                let ft = (self.time - self.quota_at) as f32;
+                if (0.0..0.5).contains(&ft) {
+                    let a = if ft < 0.15 { 0.75 } else { 0.75 * (1.0 - (ft - 0.15) / 0.35) };
+                    let (gx, gy, gw, gh) = (e.x as f32 - 4.0, e.y as f32 - 4.0, e.w as f32 + 8.0, e.h as f32 + 8.0);
+                    let grow = 10.0 * ft;
+                    q.push(Quad::rounded(Space::World, gx - grow, gy - grow, gw + 2.0 * grow, gh + 2.0 * grow, 6.0 + grow, [GOOD[0], GOOD[1], GOOD[2], a * 0.5]));
+                    q.push(Quad::rounded(Space::World, gx, gy, gw, gh, 6.0, [1.0, 1.0, 1.0, a]));
+                }
                 for s in &self.world.springs {
                     let since = s.last_launch.map(|t| (self.world.tick - t) as u32).unwrap_or(u32::MAX);
                     let done = sp.anim("spring_pad").is_none_or(|a| a.finished_at(since, sp.tick_rate));
@@ -216,7 +225,8 @@ impl Game {
 
         self.draw_marks(q, cam);
 
-        // top stats
+        // top stats; `saved_at` is where flying stars land
+        let mut saved_at = None;
         if let (Some(f), true) = (font, hud.touch) {
             self.draw_touch_stats(q, &hud, f);
         }
@@ -249,6 +259,9 @@ impl Game {
             let pop = pop * pop;
             let mut chips_right = hud.chip_row.x;
             for ((name, value, col), r) in chips.iter().zip(&rects) {
+                if *name == "Saved" {
+                    saved_at = Some((r.x + r.w * 0.6, r.y + r.h * 0.5));
+                }
                 let nw = f.measure(name, size * 0.8);
                 let vw = f.measure(value, size);
                 let p = if *name == "Saved" { pop } else { 0.0 };
@@ -294,6 +307,20 @@ impl Game {
                 let b = bold.unwrap_or(f);
                 // bottom left of the playfield, clear of the hint, the finish button and walker labels above
                 b.draw_shadowed(q, t, hud.view.x + 2.0 * MARGIN * s, hud.band_top - ps * 1.25 - 10.0 * s, ps, ACCENT);
+            }
+        }
+
+        if hud.touch {
+            saved_at = self.touch_stat_rects(&hud).first().map(|r| (r.x + 24.0 * s, r.y + r.h * 0.5));
+        }
+        // stars fly from the gate to the Saved count on an arc, shrinking as they land
+        if let Some((tx, ty)) = saved_at {
+            for &(t0, wx, wy) in &self.save_stars {
+                let p = crate::anim::ease_in_out_cubic(((self.time - t0) / juice::STAR_FLY_SECS).clamp(0.0, 1.0) as f32);
+                let (sx, sy) = Self::to_screen(cam, wx, wy);
+                let arc = (p * std::f32::consts::PI).sin() * 50.0 * s;
+                let (x, y) = (crate::anim::lerp(sx, tx, p), crate::anim::lerp(sy, ty, p) - arc);
+                crate::screens::star(q, x, y, crate::anim::lerp(18.0, 11.0, p) * s, ACCENT);
             }
         }
 

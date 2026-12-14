@@ -233,6 +233,14 @@ pub struct Game {
     intro_at: f64,
     /// Coach marks on a tutorial level, until the player used the taught job once.
     coach: Option<coach::Coach>,
+    /// Stars flying from the gate to the Saved pill: start time and world start point.
+    save_stars: Vec<(f64, f32, f32)>,
+    /// Real time of the last save haptic, so a rush of saves does not buzz without end.
+    save_haptic_at: f64,
+    /// When the quota was met in this attempt: the gate flashes.
+    quota_at: f64,
+    /// Screen shake: start time, strength in logical pixels, length in seconds.
+    shake: (f64, f32, f32),
 }
 
 impl Game {
@@ -326,6 +334,10 @@ impl Game {
             stock_bump: [-10.0; Job::COUNT],
             intro_at: -10.0,
             coach: None,
+            save_stars: Vec::new(),
+            save_haptic_at: -10.0,
+            quota_at: -10.0,
+            shake: (-10.0, 0.0, 0.0),
         };
         game.restart();
         game.play_music(Tune::Title);
@@ -557,6 +569,9 @@ impl Game {
         self.prev.clear();
         self.seen_saved = 0;
         self.saved_pop_at = -10.0;
+        self.save_stars.clear();
+        self.quota_at = -10.0;
+        self.shake = (-10.0, 0.0, 0.0);
         self.nuke_armed_until = 0.0;
         self.ready = true;
         self.hint_open = !self.level.hint.is_empty();
@@ -670,6 +685,12 @@ impl Game {
 
     fn debug_screen_inner(&mut self, name: &str) {
         self.debug_view = true;
+        // live:N: like solve:N, then the level runs on unpaused
+        if let Some(n) = name.strip_prefix("live:") {
+            self.debug_screen_inner(&format!("solve:{n}"));
+            self.paused = false;
+            return;
+        }
         // coach-card, coach-spot: a tutorial level a few seconds in, with that coach step showing
         if let Some(step) = name.strip_prefix("coach-") {
             self.debug_screen_inner("idle:200");
@@ -875,6 +896,7 @@ impl Game {
         self.update_motion();
         self.update_marks();
         self.update_coach();
+        self.update_save_stars();
         let speed = if self.fast { 3.0 } else { 1.0 };
         if !self.frozen() {
             let speed = speed * self.coach_speed();
@@ -905,7 +927,12 @@ impl Game {
             self.pits_dirty = false;
             self.pits_at = self.time;
         }
-        let cam = self.camera();
+        let mut cam = self.camera();
+        if self.screen == Screen::Playing {
+            let (dx, dy) = self.shake_offset();
+            cam.origin[0] += dx / cam.zoom;
+            cam.origin[1] += dy / cam.zoom;
+        }
         let mut q = std::mem::take(&mut self.quads);
         q.clear();
         match self.screen {
@@ -958,7 +985,7 @@ impl Game {
             }
             if outcome == Outcome::Won {
                 let e = self.level.exit;
-                self.spawn_fx(Fx::Confetti { x: e.x + e.w / 2, y: e.y + e.h / 3 });
+                self.spawn_fx(Fx::Confetti { x: e.x + e.w / 2, y: e.y + e.h / 3, n: 20 });
             }
             self.seen_outcome = outcome;
             self.outcome_since = self.time;
@@ -975,6 +1002,8 @@ impl Game {
         let mut countdown = false;
         let mut work = None;
         let mut moves = Vec::new();
+        let mut stars = Vec::new();
+        let mut shakes = Vec::new();
         for (i, w) in self.world.walkers.iter().enumerate() {
             let fuse_secs = w.fuse.map(|f| f.div_ceil(30));
             let now = Seen { state: w.state, x: w.x, y: w.y, fuse_secs };
@@ -993,6 +1022,7 @@ impl Game {
                     State::Splat { .. } => {
                         out.push(Feedback::Sound(Cue::Splat));
                         out.push(Feedback::Haptic(Haptic::Light));
+                        shakes.push((2.0, 0.1));
                         fx.push(Fx::Splat { x: w.x, y: w.y });
                     }
                     State::Vanishing { .. } => {
@@ -1001,6 +1031,7 @@ impl Game {
                         fx.push(Fx::Splash { x: w.x, y: top });
                     }
                     State::Exploding { .. } => {
+                        shakes.push((5.0, 0.25));
                         out.push(Feedback::Sound(Cue::Explode));
                         out.push(Feedback::Haptic(Haptic::Light));
                         fx.push(Fx::Burst { x: w.x, y: w.y });
@@ -1008,6 +1039,7 @@ impl Game {
                     State::Exiting { .. } => {
                         out.push(Feedback::Sound(Cue::Saved));
                         fx.push(Fx::Sparkle { x: w.x, y: w.y });
+                        stars.push((w.x as f32, w.y as f32 - walker::HEIGHT as f32 * 0.6));
                     }
                     State::Shrug { .. } => out.push(Feedback::Sound(Cue::Shrug)),
                     State::Gliding => {
@@ -1070,8 +1102,25 @@ impl Game {
             out.push(Feedback::Sound(Cue::SpringPlace));
         }
         self.seen_springs = self.world.springs.len();
-        if self.world.saved > self.seen_saved {
-            self.saved_pop_at = self.time;
+        for (x, y) in stars {
+            self.save_stars.push((self.time, x, y));
+            // a light tap per save, at most one every 120 ms
+            if self.time - self.save_haptic_at >= 0.12 {
+                self.save_haptic_at = self.time;
+                out.push(Feedback::Haptic(Haptic::Light));
+            }
+        }
+        for (amp, secs) in shakes {
+            self.start_shake(amp, secs);
+        }
+        let quota = self.level.quota;
+        if self.seen_saved < quota && self.world.saved >= quota {
+            // the quota moment: the gate flashes, a small burst, the star chime
+            self.quota_at = self.time;
+            out.push(Feedback::Sound(Cue::Star));
+            out.push(Feedback::Haptic(Haptic::Success));
+            let e = self.level.exit;
+            fx.push(Fx::Confetti { x: e.x + e.w / 2, y: e.y + e.h / 3, n: 10 });
         }
         self.seen_saved = self.world.saved;
         if self.coach.is_some() {
@@ -1084,6 +1133,39 @@ impl Game {
         }
         for f in fx {
             self.spawn_fx(f);
+        }
+    }
+
+    /// Starts a screen shake unless a stronger one is still running, or motion is reduced.
+    pub(crate) fn start_shake(&mut self, amp: f32, secs: f32) {
+        if self.settings.reduce_motion {
+            return;
+        }
+        let (t0, a0, d0) = self.shake;
+        let left = a0 * (1.0 - ((self.time - t0) as f32 / d0.max(1e-3))).max(0.0);
+        if amp >= left {
+            self.shake = (self.time, amp, secs);
+        }
+    }
+
+    /// Screen shake offset in physical pixels now, decaying to zero.
+    fn shake_offset(&self) -> (f32, f32) {
+        let (t0, amp, secs) = self.shake;
+        let t = (self.time - t0) as f32;
+        if t < 0.0 || t >= secs || self.settings.reduce_motion {
+            return (0.0, 0.0);
+        }
+        let k = amp * (1.0 - t / secs) * self.play_scale();
+        ((t * 97.0).sin() * k, (t * 71.0 + 1.3).cos() * k)
+    }
+
+    /// Ends stars that reached the Saved pill; each arrival bumps the pill.
+    fn update_save_stars(&mut self) {
+        let now = self.time;
+        let before = self.save_stars.len();
+        self.save_stars.retain(|(t0, _, _)| now - t0 < juice::STAR_FLY_SECS);
+        if self.save_stars.len() < before {
+            self.saved_pop_at = now;
         }
     }
 

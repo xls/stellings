@@ -17,6 +17,8 @@ pub(crate) const WORK_CUE_SECS: f64 = 0.25;
 pub(crate) const RAMP_WARN_PLANKS: u8 = 3;
 /// Length of the Saved chip pop.
 pub(crate) const POP_SECS: f64 = 0.45;
+/// Flight of the star from the gate to the Saved pill.
+pub(crate) const STAR_FLY_SECS: f64 = 0.45;
 /// Widest gap, in world pixels, that gets a pit outline. Dug holes are wider.
 pub(crate) const PIT_MAX_W: i32 = 6;
 /// Shallowest gap that counts as a pit.
@@ -100,7 +102,8 @@ pub(crate) enum Fx {
     Leaves { x: i32, y: i32, dir: i32 },
     Burst { x: i32, y: i32 },
     /// Celebration at the gate when a level is won.
-    Confetti { x: i32, y: i32 },
+    /// `n` pieces of each shape.
+    Confetti { x: i32, y: i32, n: u32 },
 }
 
 /// Drawn position between the previous and the current tick. Large jumps snap.
@@ -446,11 +449,13 @@ impl Game {
                     shape: Shape::Dot,
                 });
             }
-            Fx::Confetti { x, y } => {
+            Fx::Confetti { x, y, n } => {
+                // reduced motion keeps only a few pieces
+                let n = if self.settings.reduce_motion { n.min(3) } else { n } as usize;
                 let colors = [[1.0, 0.80, 0.30], [0.40, 0.90, 0.55], [1.0, 1.0, 1.0], [0.6, 0.75, 1.0]];
                 for shape in [Shape::Star, Shape::Dot] {
                     self.spray(x as f32 + 0.5, y as f32, &Spray {
-                        n: 20,
+                        n,
                         colors: &colors,
                         angle: (UP - 1.0, UP + 1.0),
                         speed: (40.0, 110.0),

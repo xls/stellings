@@ -78,6 +78,7 @@ impl Game {
                 if self.time < self.nuke_armed_until {
                     self.world.nuke();
                     self.nuke_armed_until = 0.0;
+                    self.start_shake(5.0, 0.25);
                     self.emit(Feedback::Sound(Cue::Nuke));
                     self.emit(Feedback::Haptic(Haptic::Heavy));
                 } else {
@@ -218,6 +219,11 @@ impl Game {
             Ui::Music | Ui::Effects => {}
             Ui::Mute => {
                 self.settings.muted = !self.settings.muted;
+                self.save_settings();
+                self.emit(Feedback::Sound(Cue::Click));
+            }
+            Ui::Motion => {
+                self.settings.reduce_motion = !self.settings.reduce_motion;
                 self.save_settings();
                 self.emit(Feedback::Sound(Cue::Click));
             }
