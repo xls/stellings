@@ -217,6 +217,17 @@ pub struct Game {
     result_best_before: u32,
     /// One-shot moments of the result sequence already played: 1 quota passed, 2 star earned.
     result_flags: u8,
+    /// Short tap effects on the playfield: assign rings, missed taps.
+    marks: Vec<juice::Mark>,
+    /// Real time each walker last took a job, by walker index, for the squash.
+    assigned_at: Vec<f64>,
+    /// Walker that just took a job, and when: its highlight stays good.
+    last_assign: Option<(usize, f64)>,
+    /// Walker that just refused a job, and when: its highlight shakes.
+    denied: Option<(usize, f64)>,
+    /// Job stock last frame, and when each count last changed, for the badge bump.
+    stock_seen: [u32; Job::COUNT],
+    stock_bump: [f64; Job::COUNT],
 }
 
 impl Game {
@@ -302,6 +313,12 @@ impl Game {
             released: None,
             result_best_before: 0,
             result_flags: 0,
+            marks: Vec::new(),
+            assigned_at: Vec::new(),
+            last_assign: None,
+            denied: None,
+            stock_seen: [0; Job::COUNT],
+            stock_bump: [-10.0; Job::COUNT],
         };
         game.restart();
         game.play_music(Tune::Title);
@@ -518,6 +535,12 @@ impl Game {
         self.pits_dirty = true;
         self.release_ask = None;
         self.empty_tap = None;
+        self.marks.clear();
+        self.assigned_at.clear();
+        self.last_assign = None;
+        self.denied = None;
+        self.stock_seen = self.world.job_stock;
+        self.stock_bump = [-10.0; Job::COUNT];
         self.reset_view();
         self.acc = 0.0;
         self.seen.clear();
@@ -682,7 +705,7 @@ impl Game {
                 self.overlay = None;
             }
             "settings" => self.overlay = Some(Overlay::Settings),
-            "play" | "running" | "menu" | "intro" | "won" | "lost" | "release" | "fit" | "nuked" | "hover" => {
+            "play" | "running" | "menu" | "intro" | "won" | "lost" | "release" | "fit" | "nuked" | "hover" | "assign" => {
                 let i = self.level_index;
                 self.play_level(i);
                 if name == "intro" {
@@ -745,6 +768,20 @@ impl Game {
                         }
                     }
                     "fit" => self.toggle_fit(),
+                    "assign" => {
+                        // the first walker that can take the selected job takes it, for the assign effect
+                        self.paused = true;
+                        self.hint_open = false;
+                        if let Some(i) = (0..self.world.walkers.len()).find(|&i| self.world.can_assign(i, self.selected)) {
+                            let job = self.selected;
+                            self.world.assign(i, job);
+                            self.mark_assign(i, job);
+                            let [l, t, r, b] = self.draw_bounds(i);
+                            self.pointer = Self::to_screen(&self.camera(), (l + r) * 0.5, (t + b) * 0.5);
+                            self.pointer_is_touch = true;
+                            self.tap_highlight_until = f64::INFINITY;
+                        }
+                    }
                     "release" => {
                         // a stopper with another card selected, after its first tap: the Release bubble
                         let i = (0..self.world.walkers.len()).find(|&i| self.world.can_assign(i, Job::Stop));
@@ -812,6 +849,7 @@ impl Game {
         let dt = dt.clamp(0.0, 0.25);
         self.time += dt;
         self.update_motion();
+        self.update_marks();
         let speed = if self.fast { 3.0 } else { 1.0 };
         if !self.frozen() {
             self.acc += dt * speed;

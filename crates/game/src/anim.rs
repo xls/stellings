@@ -45,15 +45,6 @@ pub(crate) fn ease_out_back(t: f32) -> f32 {
     1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2)
 }
 
-/// Damped spring from 0 to 1: one overshoot, then it settles.
-pub(crate) fn spring(t: f32) -> f32 {
-    let t = clamp01(t);
-    if t >= 1.0 {
-        return 1.0;
-    }
-    1.0 - (-6.0 * t).exp() * (t * 9.0).cos() * (1.0 - t)
-}
-
 /// Pop: 0 to `peak` to 1, the peak at `at` of the way through.
 pub(crate) fn pop(t: f32, peak: f32, at: f32) -> f32 {
     let t = clamp01(t);
@@ -99,7 +90,7 @@ mod tests {
 
     #[test]
     fn curves_start_at_0_and_end_at_1() {
-        for f in [ease_out_cubic, ease_in_out_cubic, ease_out_back, spring] {
+        for f in [ease_out_cubic, ease_in_out_cubic, ease_out_back] {
             assert!(f(0.0).abs() < 1e-4);
             assert!((f(1.0) - 1.0).abs() < 1e-4);
         }
@@ -110,7 +101,7 @@ mod tests {
     #[test]
     fn back_and_spring_overshoot() {
         assert!((0..100).map(|i| ease_out_back(i as f32 / 100.0)).fold(0.0, f32::max) > 1.05);
-        assert!((0..100).map(|i| spring(i as f32 / 100.0)).fold(0.0, f32::max) > 1.02);
+        assert!((0..100).map(|i| press_scale(i as f32 / 100.0)).fold(0.0, f32::max) > 1.02);
     }
 
     #[test]

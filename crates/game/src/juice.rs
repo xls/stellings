@@ -189,6 +189,29 @@ struct Spray<'a> {
     shape: Shape,
 }
 
+/// A short effect at a tap, on the real-time clock so it plays while paused too.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Mark {
+    pub kind: MarkKind,
+    /// World point: the walker's middle, or the tap.
+    pub x: f32,
+    pub y: f32,
+    pub t0: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum MarkKind {
+    /// A job given: ring, stars and the job icon over the walker's head.
+    Assign { walker: usize, job: sim::Job },
+    /// A tap that found no walker.
+    Miss,
+}
+
+/// How long a mark lives.
+pub(crate) const MARK_SECS: f64 = 0.9;
+/// Length of the squash on a walker that took a job.
+pub(crate) const SQUASH_SECS: f64 = 0.12;
+
 const UP: f32 = -std::f32::consts::FRAC_PI_2;
 const PI: f32 = std::f32::consts::PI;
 
@@ -478,6 +501,95 @@ impl Game {
         }
     }
 
+    /// Drops old marks and notes job stock changes for the badge bump.
+    pub(crate) fn update_marks(&mut self) {
+        let now = self.time;
+        self.marks.retain(|m| now - m.t0 < MARK_SECS);
+        for i in 0..sim::Job::COUNT {
+            if self.world.job_stock[i] != self.stock_seen[i] {
+                self.stock_seen[i] = self.world.job_stock[i];
+                self.stock_bump[i] = now;
+            }
+        }
+    }
+
+    /// Records a job given to walker `i`: squash, ring, stars and the icon pop.
+    pub(crate) fn mark_assign(&mut self, i: usize, job: sim::Job) {
+        if self.assigned_at.len() <= i {
+            self.assigned_at.resize(i + 1, -10.0);
+        }
+        self.assigned_at[i] = self.time;
+        self.last_assign = Some((i, self.time));
+        let [l, t, r, b] = self.draw_bounds(i);
+        self.marks.push(Mark { kind: MarkKind::Assign { walker: i, job }, x: (l + r) * 0.5, y: (t + b) * 0.5, t0: self.time });
+    }
+
+    /// Horizontal and vertical scale of walker `i` while it squashes after taking a job.
+    pub(crate) fn squash(&self, i: usize) -> Option<(f32, f32)> {
+        let t0 = *self.assigned_at.get(i)?;
+        let p = crate::anim::progress(self.time, t0, SQUASH_SECS);
+        if p >= 1.0 {
+            return None;
+        }
+        let k = (p * PI).sin();
+        Some((1.0 + 0.15 * k, 1.0 - 0.15 * k))
+    }
+
+    /// Draws the tap marks: assign rings with stars and the job icon, grey rings for missed taps.
+    pub(crate) fn draw_marks(&self, q: &mut Vec<Quad>, cam: &render::Camera) {
+        use crate::anim;
+        let s = self.play_scale();
+        for m in &self.marks {
+            let t = (self.time - m.t0) as f32;
+            match m.kind {
+                MarkKind::Assign { walker, job } => {
+                    let (cx, cy) = Self::to_screen(cam, m.x, m.y);
+                    // ring: 8 to 26 world px across in 0.3 s, fading
+                    let p = (t / 0.3).clamp(0.0, 1.0);
+                    if p < 1.0 {
+                        let r = (4.0 + 9.0 * anim::ease_out_cubic(p)) * cam.zoom;
+                        ring(q, cx, cy, r, (1.5 * cam.zoom).max(2.0 * s), [1.0, 0.80, 0.30, 1.0 - p]);
+                    }
+                    // six stars rising and spreading
+                    let sp = (t / 0.6).clamp(0.0, 1.0);
+                    if sp < 1.0 {
+                        for k in 0..6 {
+                            let a = UP + (k as f32 - 2.5) * 0.45;
+                            let d = (6.0 + 16.0 * anim::ease_out_cubic(sp)) * cam.zoom.min(4.0 * s);
+                            let (x, y) = (cx + a.cos() * d, cy + a.sin() * d - 6.0 * s * sp);
+                            let z = 6.0 * s * (1.0 - sp * 0.6);
+                            let c = [1.0, 0.92, 0.5, 1.0 - sp];
+                            q.push(Quad::rounded(Space::Screen, x - z * 0.5, y - z * 0.15, z, z * 0.3, z * 0.15, c));
+                            q.push(Quad::rounded(Space::Screen, x - z * 0.15, y - z * 0.5, z * 0.3, z, z * 0.15, c));
+                        }
+                    }
+                    // the job icon pops over the head, holds, then fades
+                    let icon = self.sprites.as_ref().and_then(|sp| sp.icons.get(crate::draw::job_icon(job)));
+                    if let (Some(f), Some(_)) = (icon, self.world.walkers.get(walker)) {
+                        let [l, top, r, _] = self.draw_bounds(walker);
+                        let (hx, hy) = Self::to_screen(cam, (l + r) * 0.5, top);
+                        let sc = anim::pop(t / 0.2, 1.2, 0.6);
+                        let a = 1.0 - ((t - 0.7) / 0.2).clamp(0.0, 1.0);
+                        let box_s = 26.0 * s * sc;
+                        let k = box_s / f.w.max(f.h);
+                        let (w, h) = (f.w * k, f.h * k);
+                        let (x, y) = (hx - w * 0.5, hy - 8.0 * s - h);
+                        q.push(Quad::rounded(Space::Screen, hx - box_s * 0.62, y + h * 0.5 - box_s * 0.62, box_s * 1.24, box_s * 1.24, box_s * 0.62, [0.08, 0.09, 0.15, 0.8 * a]));
+                        q.push(Quad::sprite(Space::Screen, x, y, w, h, f.page, f.uv, [1.0, 1.0, 1.0, a]));
+                    }
+                }
+                MarkKind::Miss => {
+                    let p = (t / 0.2).clamp(0.0, 1.0);
+                    if p < 1.0 {
+                        let (cx, cy) = Self::to_screen(cam, m.x, m.y);
+                        let r = (6.0 + 4.0 * anim::ease_out_cubic(p)) * s;
+                        ring(q, cx, cy, r, 2.0 * s, [0.75, 0.78, 0.86, 0.8 * (1.0 - p)]);
+                    }
+                }
+            }
+        }
+    }
+
     /// Small plank counter above ramp builders on their last planks, flashing.
     pub(crate) fn draw_plank_warnings(&self, q: &mut Vec<Quad>, cam: &render::Camera) {
         let s = self.play_scale();
@@ -588,5 +700,15 @@ mod tests {
         assert_eq!(saved_tint(0, 5, 9, 10, true), Tint::Normal);
         // over: no warning
         assert_eq!(saved_tint(2, 8, 7, 10, false), Tint::Normal);
+    }
+}
+
+/// Ring of radius `r` and stroke `w` around (cx, cy) in screen space, built from round dots.
+pub(crate) fn ring(q: &mut Vec<Quad>, cx: f32, cy: f32, r: f32, w: f32, color: [f32; 4]) {
+    let n = ((r * std::f32::consts::TAU / (w * 0.8)).ceil() as usize).clamp(12, 96);
+    for k in 0..n {
+        let a = k as f32 * std::f32::consts::TAU / n as f32;
+        let (x, y) = (cx + a.cos() * r, cy + a.sin() * r);
+        q.push(Quad::rounded(Space::Screen, x - w * 0.5, y - w * 0.5, w, w, w * 0.5, color));
     }
 }

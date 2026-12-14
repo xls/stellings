@@ -560,6 +560,8 @@ impl Game {
                 self.emit(Feedback::Sound(Cue::Click));
             } else {
                 self.empty_tap = Some((self.time, x, y));
+                let (wx, wy) = Self::to_world(&self.camera(), x, y);
+                self.marks.push(crate::juice::Mark { kind: crate::juice::MarkKind::Miss, x: wx, y: wy, t0: self.time });
             }
             return;
         };
@@ -588,9 +590,11 @@ impl Game {
         let job = self.selected;
         if self.world.assign(i, job) {
             self.hint_open = false;
+            self.mark_assign(i, job);
             self.emit(Feedback::Sound(if job == Job::Stop { Cue::Stop } else { Cue::Assign }));
             self.emit(Feedback::Haptic(Haptic::Light));
         } else {
+            self.denied = Some((i, self.time));
             self.emit(Feedback::Sound(Cue::Denied));
             self.emit(Feedback::Haptic(Haptic::Error));
         }

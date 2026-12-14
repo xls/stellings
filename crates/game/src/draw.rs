@@ -70,7 +70,12 @@ impl Game {
                         continue;
                     }
                     if let Some(id) = self.anim_id(w) {
+                        let k = q.len();
                         sp.draw(q, id, w.age, x, y, w.dir < 0);
+                        // a walker that just took a job squashes for a moment
+                        if let Some((sx, sy)) = self.squash(i) {
+                            crate::anim::transform(&mut q[k..], x, y, sx, sy, 0.0, 0.0, 1.0);
+                        }
                     }
                 }
             }
@@ -136,12 +141,26 @@ impl Game {
 
         // highlighted walker: under the mouse, or briefly at the last tap
         let show_highlight = !self.pointer_is_touch || self.time < self.tap_highlight_until;
-        let hover = if show_highlight && py < hud.band_top && running { self.walker_at(px, py, self.pointer_is_touch) } else { None };
-        if let Some(i) = hover {
+        // right after a job is given, the highlight stays on that walker and stays good
+        let fresh = |e: Option<(usize, f64)>| e.filter(|(_, t0)| self.time - t0 < 0.5).map(|(i, _)| i);
+        let just_assigned = fresh(self.last_assign).filter(|_| self.pointer_is_touch);
+        let hover = if !show_highlight || py >= hud.band_top || !running {
+            None
+        } else if just_assigned.is_some() {
+            just_assigned
+        } else {
+            self.walker_at(px, py, self.pointer_is_touch)
+        };
+        if let Some(i) = hover.filter(|&i| i < self.world.walkers.len()) {
             let w = &self.world.walkers[i];
             let [l, t, r, b] = self.draw_bounds(i);
             let stopper = w.state == State::Stopping;
-            let ok = stopper || self.world.can_assign(i, self.selected);
+            let ok = just_assigned == Some(i) || stopper || self.world.can_assign(i, self.selected);
+            let shaking = fresh(self.denied).filter(|&d| d == i).map(|_| (self.time - self.denied.map_or(0.0, |d| d.1)) as f32);
+            let ok = ok && shaking.is_none();
+            // a refused tap shakes the box sideways: 4 px, 3 cycles in 0.18 s
+            let shake = shaking.filter(|t| *t < 0.18).map_or(0.0, |t| (t / 0.18 * 3.0 * std::f32::consts::TAU).sin() * 4.0 * s * (1.0 - t / 0.18)) / cam.zoom;
+            let (l, r) = (l + shake, r + shake);
             let c = if ok { GOOD } else { BAD };
             let pad = 1.5;
             let (wl, wt, ww, wh) = (l - pad, t - pad, r - l + 2.0 * pad, b - t + 2.0 * pad);
@@ -159,7 +178,10 @@ impl Game {
             }
             if let Some(f) = font {
                 let asked = self.release_ask.is_some_and(|(j, t0)| j == i && self.time - t0 < RELEASE_ASK_SECS);
-                let label = if stopper && self.selected == Job::Stop {
+                let label = if just_assigned == Some(i) {
+                    // the job icon pops over the head now
+                    String::new()
+                } else if stopper && self.selected == Job::Stop {
                     format!("Stopper - {verb} to release")
                 } else if stopper && !asked {
                     format!("Stopper - {verb} twice to release")
@@ -178,6 +200,8 @@ impl Game {
                 }
             }
         }
+
+        self.draw_marks(q, cam);
 
         // top stats
         if let Some(f) = font {
@@ -359,10 +383,19 @@ impl Game {
         let bw = (f.measure(&n, bs) + 12.0 * s).max(bh);
         // the badge stays inside the bar on touch, where the bar is slim
         let (bx, by) = if touch { (r.x + r.w - bw + 4.0 * s, r.y - 4.0 * s) } else { (r.x + r.w - bw + 6.0 * s, r.y - 8.0 * s) };
-        let bcol = if stock > 0 { ACCENT } else { [0.35, 0.37, 0.45, 1.0] };
+        // the badge bumps when its count changes, and flashes red when it runs out
+        let bp = crate::anim::progress(self.time, self.stock_bump[i], 0.2);
+        let flash = if stock == 0 { 1.0 - crate::anim::progress(self.time, self.stock_bump[i], 0.3) } else { 0.0 };
+        let grey = [0.35, 0.37, 0.45, 1.0];
+        let bcol = if stock > 0 { ACCENT } else { std::array::from_fn(|k| grey[k] + (BAD[k] - grey[k]) * flash) };
+        let kb = q.len();
         q.push(Quad::rounded(Space::Screen, bx, by, bw, bh, bh * 0.5, bcol));
         let b = bold.unwrap_or(f);
         b.draw(q, &n, bx + (bw - b.measure(&n, bs)) * 0.5, by + (bh - bs * 1.2) * 0.5, bs, DARK);
+        if bp < 1.0 {
+            let sc = 1.0 + 0.3 * (1.0 - crate::anim::ease_out_cubic(bp));
+            crate::anim::transform(&mut q[kb..], bx + bw * 0.5, by + bh * 0.5, sc, sc, 0.0, 0.0, 1.0);
+        }
         if !self.touch_ui {
             let slot = crate::hud::stocked_jobs(&self.level.job_stock).iter().position(|&j| j == i).unwrap_or(0);
             f.draw(q, &(slot + 1).to_string(), r.x + 7.0 * s, r.y + 4.0 * s, 13.0 * s, MUTED);
