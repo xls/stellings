@@ -44,7 +44,7 @@ try {
     }
 
     Copy-Item (Join-Path $here 'index.html'), (Join-Path $here 'loader.js'), (Join-Path $here 'manifest.webmanifest') $dist
-    Copy-Item (Join-Path $here 'pages/privacy.html'), (Join-Path $here 'pages/privacy-choices.html') $dist
+    Copy-Item (Join-Path $here 'pages/privacy.html'), (Join-Path $here 'pages/privacy-choices.html'), (Join-Path $here 'pages/support.html') $dist
     # stamp a build id into the URLs so cached files from older builds are never mixed with new ones
     $buildId = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds().ToString()
     foreach ($f in 'index.html', 'loader.js') {
