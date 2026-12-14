@@ -699,13 +699,19 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     // crystal block reads as ice filling a crevice, not a rectangle pasted on top.
     // ice_k: distance from that line into the ice, 9 far from any other solid.
     var ice_k = 9.0;
-    if (m == 4u && ice_near) {
-        // the stone covers the ice it touches up to an irregular line
+    if (m == 4u && !ice_near) {
+        ns = nearest_stone(w);
+    }
+    // ice_mix: 1 ice, 0 the stone next to it, cross-faded over 1.4 px along an irregular line
+    var ice_mix = 1.0;
+    var ice_stone = 0u;
+    if (m == 4u && ns.y > 0.0) {
         let reach = 1.2 + 2.4 * vnoise(w * 0.22 + vec2(7.0, 3.0));
-        if (ns.x < reach) {
-            m = u32(ns.y);
-        } else {
-            ice_k = ns.x - reach;
+        ice_k = ns.x - reach;
+        ice_stone = u32(ns.y);
+        ice_mix = smoothstep(-0.7, 0.7, ice_k);
+        if (ice_mix <= 0.0) {
+            m = ice_stone;
         }
     }
 
@@ -749,9 +755,9 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     if (m == 4u) {
         // translucent: a little of the night sky shows through the ice
         c = mix(c, framed_space(sp, t) * 1.3 + vec3(0.06, 0.14, 0.26), 0.42);
-        // frosty rim and a thin dark contact line where the ice meets stone
-        c = mix(c, vec3(0.86, 0.96, 1.0), (1.0 - smoothstep(0.3, 2.2, ice_k)) * 0.4);
-        c *= mix(0.45, 1.0, smoothstep(0.0, max(0.7, 1.2 / z), ice_k));
+        if (ice_mix < 1.0) {
+            c = mix(material_color(ice_stone, w, ip, du, dist, t), c, ice_mix);
+        }
     }
 
     // inner shadow towards edges and a dark outline in screen pixels, both lighter on thin features
