@@ -78,10 +78,7 @@ impl Game {
 
         // water over the walkers, so drowning reads as sinking
         for r in &lv.water {
-            let (x, y, w, h) = (r.x as f32, r.y as f32, r.w as f32, r.h as f32);
-            q.push(Quad::new(Space::World, x, y, w, h, [0.16, 0.42, 0.85, 0.62]));
-            let wave = (self.time as f32 * 2.0).sin() * 0.5 + 0.5;
-            q.push(Quad::new(Space::World, x, y + wave * 0.6, w, 1.2, [0.6, 0.85, 1.0, 0.75]));
+            q.push(Quad::water(r.x as f32, r.y as f32, r.w as f32, r.h as f32));
         }
 
         self.draw_particles(q);

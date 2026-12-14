@@ -7,6 +7,8 @@ struct Camera {
     time: f32,
     screen: vec2<f32>,
     world: vec2<f32>,
+    // backdrop theme: 0 meadow, 1 caverns, 2 stardust
+    theme: u32,
 };
 
 @group(0) @binding(0) var<uniform> cam: Camera;
@@ -156,21 +158,166 @@ fn star_layer(p: vec2<f32>, cell: f32, t: f32, size: f32, density: f32) -> f32 {
     return (0.25 + 0.75 * b * b) * tw * smoothstep(0.08, 0.3, core) * core;
 }
 
-fn space(s: vec2<f32>, t: f32) -> vec3<f32> {
-    let v = clamp(s.y / max(cam.screen.y, 1.0), 0.0, 1.0);
+// Screen-pixel scroll of the camera, for parallax layers.
+fn scroll_px() -> vec2<f32> {
+    return cam.origin * cam.zoom;
+}
+
+// Screen y of the world bottom edge moved by parallax factor p, so far layers drift less.
+fn parallax_base(p: f32, rest: f32) -> f32 {
+    let bottom = (cam.world.y - cam.origin.y) * cam.zoom;
+    return rest + (bottom - cam.screen.y) * p;
+}
+
+// Smooth 1D hill profile height in pixels at x.
+fn hill_height(x: f32, seed: f32, scale: f32) -> f32 {
+    let a = sin(x / (190.0 * scale) + seed) * 0.5 + sin(x / (83.0 * scale) + seed * 2.7) * 0.25;
+    let n = vnoise(vec2(x / (120.0 * scale), seed * 13.0));
+    return (a + 0.75 + n * 0.6) * 0.5;
+}
+
+// One stalactite (or stalagmite with dir = -1) per column cell. Returns coverage.
+fn spikes(s: vec2<f32>, cell: f32, base_y: f32, len: f32, dir: f32, seed: i32) -> f32 {
+    let g = floor(s.x / cell);
+    let ci = vec2<i32>(i32(g), seed);
+    let r = hash2(ci);
+    let cx = g * cell + cell * (0.3 + 0.4 * hash2(ci + vec2(0, 7)));
+    let l = len * (0.35 + 0.65 * r);
+    let wd = cell * (0.18 + 0.2 * hash2(ci + vec2(0, 13)));
+    let d = (s.y - base_y) * dir;
+    if (d < -2.0 || d > l) {
+        return 0.0;
+    }
+    let half = wd * (1.0 - clamp(d / l, 0.0, 1.0));
+    return 1.0 - smoothstep(half - 1.0, half + 1.0, abs(s.x - cx));
+}
+
+fn meadow(s: vec2<f32>, t: f32) -> vec3<f32> {
+    let h = max(cam.screen.y, 1.0);
+    let v = clamp(s.y / h, 0.0, 1.0);
+    var c = mix(vec3(0.030, 0.042, 0.115), vec3(0.120, 0.098, 0.230), v);
+    let scroll = scroll_px();
+    // sparse stars, gentle twinkle, fading towards the horizon
+    let st = star_layer(s + scroll * 0.08, 46.0, t * 0.6, 1.0, 0.35);
+    c += vec3(1.0, 0.96, 0.85) * st * 0.45 * (1.0 - v * 0.8);
+    // moon with a soft halo
+    let md = min(h * 0.055, 34.0);
+    // clear of the HUD rows at the top on phones
+    let mc = vec2(cam.screen.x * 0.8, h * 0.3) - scroll * 0.04;
+    let mr = length(s - mc);
+    c += vec3(0.55, 0.52, 0.42) * 0.16 * exp(-mr / (md * 2.0));
+    let disk = 1.0 - smoothstep(md - 1.0, md + 0.5, mr);
+    var moon = vec3(0.86, 0.82, 0.66);
+    moon -= vec3(0.10, 0.10, 0.08) * smoothstep(0.55, 0.0, length(s - mc - vec2(-0.25, -0.15) * md) / md);
+    moon -= vec3(0.08, 0.08, 0.06) * smoothstep(0.4, 0.0, length(s - mc - vec2(0.3, 0.25) * md) / md);
+    c = mix(c, moon, disk);
+    // two silhouetted hill layers in parallax
+    let far_base = parallax_base(0.15, h * 0.72);
+    let far_top = far_base - h * 0.34 * hill_height(s.x + scroll.x * 0.15, 1.3, 1.0);
+    let far_col = vec3(0.078, 0.070, 0.170) * (1.0 + 0.25 * smoothstep(far_top + 30.0, far_top, s.y));
+    c = mix(c, far_col, smoothstep(far_top - 1.0, far_top + 1.0, s.y));
+    let near_base = parallax_base(0.3, h * 0.86);
+    let near_top = near_base - h * 0.26 * hill_height(s.x + scroll.x * 0.3, 4.1, 0.7);
+    let near_col = vec3(0.105, 0.082, 0.200) * (1.0 + 0.3 * smoothstep(near_top + 24.0, near_top, s.y));
+    c = mix(c, near_col, smoothstep(near_top - 1.0, near_top + 1.0, s.y));
+    return c;
+}
+
+fn caverns(s: vec2<f32>, t: f32) -> vec3<f32> {
+    let h = max(cam.screen.y, 1.0);
+    let v = clamp(s.y / h, 0.0, 1.0);
+    let scroll = scroll_px();
+    // dark rock with soft mottling
+    let rp = (s + scroll * 0.1) / 90.0;
+    let n = vnoise(rp) * 0.6 + vnoise(rp * 2.7 + vec2(3.1, 8.2)) * 0.4;
+    var c = mix(vec3(0.085, 0.070, 0.100), vec3(0.115, 0.088, 0.105), v);
+    c *= 0.7 + 0.6 * n;
+    // stalactites from the ceiling and stalagmites from the floor, two parallax depths
+    let top_far = -cam.origin.y * cam.zoom * 0.15;
+    let far = max(spikes(s + vec2(scroll.x * 0.15, 0.0), 54.0, top_far, h * 0.30, 1.0, 1),
+        spikes(s + vec2(scroll.x * 0.15, 0.0), 70.0, parallax_base(0.15, h * 1.02), h * 0.18, -1.0, 2));
+    c = mix(c, vec3(0.052, 0.044, 0.068), far * 0.9);
+    let top_near = -cam.origin.y * cam.zoom * 0.3;
+    let near = max(spikes(s + vec2(scroll.x * 0.3, 0.0), 96.0, top_near, h * 0.40, 1.0, 3),
+        spikes(s + vec2(scroll.x * 0.3, 0.0), 120.0, parallax_base(0.3, h * 1.05), h * 0.22, -1.0, 4));
+    c = mix(c, vec3(0.026, 0.022, 0.038), near * 0.95);
+    // faint pulsing crystal specks
+    let sp = s + scroll * 0.2;
+    let cr = star_layer(sp, 52.0, t * 0.35, 1.6, 0.3);
+    let hue = hash2(vec2<i32>(floor(sp / 52.0)) + vec2(41, 9));
+    c += mix(vec3(0.55, 0.35, 0.95), vec3(0.95, 0.45, 0.70), hue) * cr * 1.3;
+    // slow drifting dust motes
+    let dp = s + scroll * 0.45 + vec2(t * 7.0, -t * 3.5);
+    c += vec3(0.80, 0.68, 0.52) * star_layer(dp, 40.0, t * 0.5, 1.8, 0.25) * 0.22;
+    return c;
+}
+
+fn stardust(s: vec2<f32>, t: f32) -> vec3<f32> {
+    let h = max(cam.screen.y, 1.0);
+    let v = clamp(s.y / h, 0.0, 1.0);
     var c = mix(vec3(0.020, 0.030, 0.085), vec3(0.075, 0.040, 0.120), v);
-    let scroll = cam.origin * cam.zoom;
+    let scroll = scroll_px();
     // nebula blobs, far layer
     let np = (s + scroll * 0.1) / 340.0;
     let n = vnoise(np) * 0.65 + vnoise(np * 2.3 + vec2(7.3, 1.7)) * 0.35;
-    let neb = smoothstep(0.52, 0.85, n);
+    let neb = smoothstep(0.42, 0.85, n);
     let hue = vnoise(np * 0.6 + vec2(31.0, 13.0));
-    c += neb * mix(vec3(0.11, 0.035, 0.15), vec3(0.025, 0.085, 0.13), hue) * 0.75;
+    c += neb * mix(vec3(0.11, 0.035, 0.15), vec3(0.025, 0.085, 0.13), hue) * 1.8;
     // two parallax star layers
     let far = star_layer(s + scroll * 0.2, 30.0, t, 0.9, 0.45);
     let near = star_layer(s + scroll * 0.45, 64.0, t * 1.3, 1.4, 0.4);
     c += vec3(0.70, 0.75, 1.0) * far * 0.55 + vec3(1.0, 0.92, 0.85) * near * 0.8;
+    // ringed planet, lit from the upper right
+    let pr = min(h * 0.07, 44.0);
+    let pc = vec2(cam.screen.x * 0.13, h * 0.32) - scroll * 0.05;
+    let d = s - pc;
+    let rd = vec2(d.x * 0.94 + d.y * 0.34, (d.y * 0.94 - d.x * 0.34) * 3.6);
+    let rl = length(rd) / pr;
+    let ring = smoothstep(1.35, 1.45, rl) * (1.0 - smoothstep(1.95, 2.1, rl)) * (0.7 + 0.3 * sin(rl * 22.0));
+    let ring_col = vec3(0.42, 0.34, 0.30);
+    let behind = rd.y < 0.0;
+    if (behind) {
+        c = mix(c, ring_col, ring * 0.7);
+    }
+    let pl = length(d) / pr;
+    if (pl < 1.05) {
+        let lit = clamp(dot(normalize(d + vec2(0.0001)), vec2(0.6, -0.8)) * sqrt(max(1.0 - pl * pl, 0.0)) * 0.7 + 0.35, 0.1, 1.0);
+        let band = 0.5 + 0.5 * sin(d.y / pr * 9.0 + d.x / pr * 1.5);
+        let pcol = mix(vec3(0.30, 0.20, 0.34), vec3(0.42, 0.29, 0.33), band) * lit;
+        c = mix(c, pcol, 1.0 - smoothstep(1.0 - 1.5 / pr, 1.0, pl));
+    }
+    if (!behind) {
+        c = mix(c, ring_col, ring * 0.7);
+    }
+    // a shooting star every 8 to 15 s
+    let period = 11.5;
+    let k = floor(t / period);
+    let ki = vec2<i32>(i32(k), 77);
+    let age = t - k * period - hash2(ki) * 3.5;
+    if (age > 0.0 && age < 0.9) {
+        let start = vec2(cam.screen.x * (0.3 + 0.6 * hash2(ki + vec2(0, 1))), h * (0.05 + 0.25 * hash2(ki + vec2(0, 2))));
+        let dir = normalize(vec2(-1.0, 0.45 + 0.3 * hash2(ki + vec2(0, 3))));
+        let head = start + dir * age * 520.0;
+        let tail = 90.0 * min(age * 4.0, 1.0);
+        let rel = s - head;
+        let along = -dot(rel, dir);
+        let across = abs(rel.x * dir.y - rel.y * dir.x);
+        if (along > -2.0 && along < tail) {
+            let fade = (1.0 - along / tail) * (1.0 - smoothstep(0.6, 0.9, age));
+            c += vec3(0.9, 0.9, 1.0) * fade * (1.0 - smoothstep(0.3, 1.4, across)) * 0.9;
+        }
+    }
     return c;
+}
+
+fn space(s: vec2<f32>, t: f32) -> vec3<f32> {
+    if (cam.theme == 0u) {
+        return meadow(s, t);
+    }
+    if (cam.theme == 1u) {
+        return caverns(s, t);
+    }
+    return stardust(s, t);
 }
 
 // Terrain colour for material m at world position w. du: air distance upwards, dist: nearest air distance.
@@ -262,7 +409,7 @@ fn material_color(m: u32, w: vec2<f32>, ip: vec2<i32>, du: f32, dist: f32, t: f3
     return c;
 }
 
-// Space background with the level frame: darker outside the world rectangle, thin rim on its border.
+// Backdrop with the level frame: a soft fade to darker outside the world rectangle, faint rim on its border.
 fn framed_space(sp: vec2<f32>, t: f32) -> vec3<f32> {
     let z = max(cam.zoom, 0.0001);
     var bg = space(sp, t);
@@ -270,13 +417,8 @@ fn framed_space(sp: vec2<f32>, t: f32) -> vec3<f32> {
     let r1 = (cam.world - cam.origin) * z;
     let q = abs(sp - (r0 + r1) * 0.5) - (r1 - r0) * 0.5;
     let bd = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
-    if (bd > 0.0) {
-        bg *= mix(0.5, 0.22, smoothstep(0.0, 90.0, bd));
-        bg *= 0.55 + 0.45 * smoothstep(0.0, 14.0, bd);
-    } else {
-        bg *= 0.82 + 0.18 * smoothstep(0.0, 60.0, -bd);
-    }
-    bg += vec3(0.42, 0.36, 0.70) * 0.28 * (1.0 - smoothstep(0.0, 2.0, abs(bd)));
+    bg *= 1.0 - 0.6 * smoothstep(-8.0, 40.0, bd);
+    bg += vec3(0.42, 0.36, 0.70) * 0.12 * (1.0 - smoothstep(0.0, 1.5, abs(bd)));
     return bg;
 }
 
@@ -554,13 +696,17 @@ struct QuadOut {
     @location(2) local: vec2<f32>,
     @location(3) @interpolate(flat) half_size: vec2<f32>,
     @location(4) @interpolate(flat) shape: vec2<f32>,
+    // 0 plain or sprite, 1 water (uv then holds the world position)
+    @location(5) @interpolate(flat) kind: f32,
 };
 
 @vertex
 fn vs_quad(@builtin(vertex_index) vi: u32, q: QuadIn) -> QuadOut {
     let c = corner(vi);
     var p = q.pos + c * q.size;
-    if (q.space < 0.5) {
+    // space: 0 world, 1 screen, 2 world water
+    let world = abs(q.space - 1.0) > 0.5;
+    if (world) {
         p = world_to_screen(p);
     }
     var o: QuadOut;
@@ -570,10 +716,11 @@ fn vs_quad(@builtin(vertex_index) vi: u32, q: QuadIn) -> QuadOut {
     o.half_size = q.size * 0.5;
     o.local = (c - 0.5) * q.size;
     var px = 1.0;
-    if (q.space < 0.5) {
+    if (world) {
         px = cam.zoom;
     }
     o.shape = vec2(q.radius, px);
+    o.kind = select(0.0, 1.0, q.space > 1.5);
     return o;
 }
 
@@ -581,6 +728,9 @@ fn vs_quad(@builtin(vertex_index) vi: u32, q: QuadIn) -> QuadOut {
 fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
     // atlas texels are premultiplied; tint is straight alpha
     let t = textureSample(atlas, atlas_sampler, i.uv);
+    if (i.kind > 0.5) {
+        return water(i.uv, i.local.y + i.half_size.y, i.half_size.y * 2.0, i.shape.y);
+    }
     var a = i.color.a;
     if (i.shape.x > 0.0) {
         let r = i.shape.x;
@@ -589,4 +739,44 @@ fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
         a *= clamp(0.5 - d * i.shape.y, 0.0, 1.0);
     }
     return t * vec4(i.color.rgb * a, a);
+}
+
+// Water body: depth gradient, moving wave band with a light rim, caustic shimmer, rising bubbles.
+// w: world position, d: depth below the quad top, depth: quad height, px: screen pixels per world pixel.
+fn water(w: vec2<f32>, d: f32, depth: f32, px: f32) -> vec4<f32> {
+    let t = cam.time;
+    let surf = 0.75 + 0.45 * sin(w.x * 0.21 + t * 2.0) + 0.3 * sin(w.x * 0.09 - t * 1.3);
+    let below = d - surf;
+    var a = clamp(below * px + 0.5, 0.0, 1.0);
+    let f = clamp(d / 48.0, 0.0, 1.0);
+    var c = mix(vec3(0.16, 0.44, 0.80), vec3(0.04, 0.12, 0.34), f);
+    a *= mix(0.58, 0.82, f);
+    // caustics: thin bright lines where two drifting noise fields cross
+    let cp = w * 0.11;
+    let n1 = vnoise(cp + vec2(t * 0.25, t * 0.11));
+    let n2 = vnoise(cp * 1.3 + vec2(-t * 0.18, t * 0.21) + vec2(5.2, 1.3));
+    let caus = 1.0 - smoothstep(0.0, 0.06, abs(n1 - n2));
+    c += vec3(0.30, 0.55, 0.75) * caus * 0.25 * (1.0 - f * 0.7);
+    // bright band and rim just under the surface
+    let band = 1.0 - smoothstep(0.0, 3.0, below);
+    c = mix(c, vec3(0.35, 0.65, 0.95), band * 0.35);
+    let rim = 1.0 - smoothstep(0.3, 1.0 + 0.7 / max(px, 0.5), below);
+    c = mix(c, vec3(0.75, 0.92, 1.0), rim * 0.8);
+    a = max(a, rim * 0.85 * a);
+    // a few bubbles, one per column cell at most
+    let cell = 9.0;
+    let g = floor(w.x / cell);
+    let gi = vec2<i32>(i32(g), 91);
+    let r = hash2(gi);
+    if (r < 0.3 && depth > 6.0) {
+        let speed = 5.0 + 7.0 * hash2(gi + vec2(0, 1));
+        let ph = fract(t * speed / depth + hash2(gi + vec2(0, 2)));
+        let by = depth - ph * (depth - 2.0);
+        let bx = g * cell + cell * 0.5 + sin(t * 2.0 + r * 40.0) * 1.2;
+        let br = 0.6 + 0.5 * hash2(gi + vec2(0, 3));
+        let bd = abs(length(vec2(w.x - bx, d - by)) - br);
+        let ring = 1.0 - smoothstep(0.15, 0.15 + 1.0 / max(px, 0.5), bd);
+        c = mix(c, vec3(0.80, 0.93, 1.0), ring * 0.6 * smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.85, 1.0, ph)));
+    }
+    return vec4(c * a, a);
 }

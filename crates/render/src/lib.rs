@@ -21,6 +21,22 @@ pub struct Camera {
     pub world: [f32; 2],
 }
 
+/// Camera as the shaders see it: the public camera plus the backdrop theme, padded to 16 bytes.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug, Default)]
+struct GpuCamera {
+    camera: Camera,
+    theme: u32,
+    _pad: [u32; 3],
+}
+
+/// Backdrop theme for `Renderer::set_theme`: night sky with a moon and hills.
+pub const THEME_MEADOW: u32 = 0;
+/// Backdrop theme: dark rock, stalactites, crystal specks and dust.
+pub const THEME_CAVERNS: u32 = 1;
+/// Backdrop theme: stars, nebula, a ringed planet and shooting stars. The default.
+pub const THEME_STARDUST: u32 = 2;
+
 /// Coordinate space of a quad.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Space {
@@ -82,6 +98,11 @@ impl Quad {
         Self { pos: [x, y], size: [w, h], uv: [uv.u0, uv.v0, uv.u1, uv.v1], color: tint, space, radius: 0.0, page: page.0 }
     }
 
+    /// Water body in world space, drawn with an animated water material (waves, caustics, bubbles).
+    pub fn water(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { pos: [x, y], size: [w, h], uv: [x, y, x + w, y + h], color: [1.0; 4], space: 2.0, radius: 0.0, page: 0 }
+    }
+
     /// Plain colored rectangle with rounded corners, anti-aliased.
     pub fn rounded(space: Space, x: f32, y: f32, w: f32, h: f32, radius: f32, color: [f32; 4]) -> Self {
         Self { radius: radius.min(w * 0.5).min(h * 0.5).max(0.0), ..Self::new(space, x, y, w, h, color) }
@@ -137,6 +158,7 @@ pub struct Renderer {
     /// Animation time set by the game. None: derived from the frame count at 60 fps.
     time: Option<f32>,
     frames: u64,
+    theme: u32,
 }
 
 impl Renderer {
@@ -179,7 +201,7 @@ impl Renderer {
 
         let camera_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("camera"),
-            size: std::mem::size_of::<Camera>() as u64,
+            size: std::mem::size_of::<GpuCamera>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -404,6 +426,7 @@ impl Renderer {
             sampler_linear,
             pages: Vec::new(),
             time: None,
+            theme: THEME_STARDUST,
             frames: 0,
         };
         me.add_atlas_page(&[255, 255, 255, 255], 1, 1, Filter::Nearest)?;
@@ -658,6 +681,11 @@ impl Renderer {
         self.time = Some(seconds);
     }
 
+    /// Sets the backdrop theme drawn behind the terrain (`THEME_MEADOW`, `THEME_CAVERNS`, `THEME_STARDUST`).
+    pub fn set_theme(&mut self, theme: u32) {
+        self.theme = theme.min(THEME_STARDUST);
+    }
+
     pub fn size(&self) -> (u32, u32) {
         (self.config.width, self.config.height)
     }
@@ -726,7 +754,8 @@ impl Renderer {
         // Wrap to keep f32 precision for the shader's sin() calls.
         let t = self.time.unwrap_or(self.frames as f32 / 60.0);
         camera._pad = t % 3600.0;
-        self.queue.write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&camera));
+        let gpu = GpuCamera { camera, theme: self.theme, _pad: [0; 3] };
+        self.queue.write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&gpu));
         if quads.len() > self.quad_cap {
             self.quad_cap = quads.len().next_power_of_two();
             self.quad_buf = Self::make_quad_buf(&self.device, self.quad_cap);
