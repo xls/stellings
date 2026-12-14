@@ -483,7 +483,9 @@ impl Game {
 
     /// Stores the best result and, on a win, marks the level cleared.
     fn record_result(&mut self, won: bool) {
-        let all = won && self.world.saved >= self.level.walker_count;
+        // star: nobody lost. A walker turned into a crystal is spent on the puzzle, not lost.
+        let crystals = self.world.walkers.iter().filter(|w| matches!(w.state, State::Frozen | State::Freezing { .. })).count() as u32;
+        let all = won && self.world.saved + crystals >= self.level.walker_count;
         let rec = self.progress.levels.entry(self.level.name.clone()).or_default();
         let best = rec.best.max(self.world.saved);
         let changed = best != rec.best || (won && !rec.cleared) || (all && !rec.all);

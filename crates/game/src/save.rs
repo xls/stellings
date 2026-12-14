@@ -59,7 +59,7 @@ pub struct LevelRecord {
     pub cleared: bool,
     /// Most walkers saved in one attempt.
     pub best: u32,
-    /// Replay goal: won with every walker saved.
+    /// Replay goal: won with no walker lost. Walkers turned into crystals do not count as lost.
     pub all: bool,
 }
 
