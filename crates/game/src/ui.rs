@@ -86,6 +86,8 @@ pub(crate) enum Ui {
     Dismiss,
     /// Switches between the whole level and the close view.
     Fit,
+    /// Two-step nuke, in the pause menu on touch.
+    Nuke,
 }
 
 impl Ui {
@@ -104,6 +106,7 @@ impl Ui {
             Ui::Retry => "Retry",
             Ui::Mute => "Sound",
             Ui::Music => "Music",
+            Ui::Nuke => "Nuke all",
             Ui::Effects => "Effects",
             Ui::Card(_) | Ui::Menu | Ui::Hint | Ui::Dismiss | Ui::Fit => "",
         }
@@ -320,17 +323,26 @@ impl Game {
         (r.x + 16.0 * s, r.w - 32.0 * s, r.y + r.h * 0.5)
     }
 
+    /// Extra height above the menu buttons for the level line on touch.
+    pub(crate) fn menu_head(&self) -> f32 {
+        if self.touch_ui && self.screen == Screen::Playing { 22.0 } else { 0.0 }
+    }
+
     pub(crate) fn menu_layout(&self) -> PanelLayout {
-        let items = [Ui::Resume, Ui::Restart, Ui::LevelSelect, Ui::Settings, Ui::Title];
+        let mut items = vec![Ui::Resume, Ui::Restart, Ui::LevelSelect, Ui::Settings, Ui::Title];
+        if self.touch_ui && self.screen == Screen::Playing && !self.world.nuked && self.shown_outcome() == Outcome::Running {
+            items.insert(2, Ui::Nuke);
+        }
+        let head = self.menu_head();
         let (bh, gap) = (50.0, 10.0);
-        let h = 22.0 + 38.0 + 14.0 + items.len() as f32 * (bh + gap) - gap + 22.0;
+        let h = 22.0 + 38.0 + 14.0 + head + items.len() as f32 * (bh + gap) - gap + 22.0;
         let s = self.panel_scale(320.0, h);
         let panel = self.centered_panel(s, 320.0, h);
         let items = items
             .into_iter()
             .enumerate()
             .map(|(i, u)| {
-                let y = panel.y + (74.0 + i as f32 * (bh + gap)) * s;
+                let y = panel.y + (74.0 + head + i as f32 * (bh + gap)) * s;
                 (u, Rect::new(panel.x + 24.0 * s, y, panel.w - 48.0 * s, bh * s))
             })
             .collect();

@@ -20,7 +20,7 @@ impl Game {
     }
 
     fn view_rect(&self) -> Rect {
-        self.hud().view
+        self.hud().world
     }
 
     /// Zoom that shows the whole level in the playfield. Fractional: terrain is shaded and sprites filtered.

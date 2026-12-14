@@ -551,8 +551,14 @@ impl Game {
         if let Some(b) = self.bold_font() {
             centered(b, q, "Paused", l.panel.x + l.panel.w * 0.5, l.panel.y + 20.0 * s, 32.0 * s, TEXT);
         }
+        // on touch the level number lives here, not in the top bar
+        if let (true, Some(f)) = (self.menu_head() > 0.0, self.font.as_ref()) {
+            let t = format!("Level {} / {} - {}", self.level_index + 1, self.levels.len(), self.level.name);
+            centered(f, q, &t, l.panel.x + l.panel.w * 0.5, l.panel.y + 62.0 * s, 16.0 * s, MUTED);
+        }
         for &(u, r) in &l.items {
-            self.button(q, u, r, u.label(), s, u == Ui::Resume);
+            let label = if u == Ui::Nuke && self.time < self.nuke_armed_until { "Tap again to nuke" } else { u.label() };
+            self.button(q, u, r, label, s, u == Ui::Resume);
         }
         self.pop_in(q, k0, l.panel);
     }

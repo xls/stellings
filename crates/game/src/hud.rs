@@ -10,14 +10,16 @@ pub(crate) const BAR_H: f32 = 108.0;
 pub(crate) const SLOT_W: f32 = 78.0;
 pub(crate) const SLOT_H: f32 = 88.0;
 pub(crate) const CTRL_W: f32 = 70.0;
-// Touch layout: a slim bar of job cards, controls in a round cluster at the top right.
-pub(crate) const T_BAR_H: f32 = 64.0;
-pub(crate) const T_SLOT_W: f32 = 62.0;
-pub(crate) const T_SLOT_H: f32 = 48.0;
+// Touch layout: a bar sized to its job cards, controls in a round cluster at the top right.
+pub(crate) const T_BAR_H: f32 = 72.0;
+pub(crate) const T_SLOT_W: f32 = 60.0;
+pub(crate) const T_SLOT_H: f32 = 60.0;
 pub(crate) const T_MARGIN: f32 = 6.0;
 pub(crate) const T_GAP: f32 = 6.0;
 /// Smallest touch target, logical pixels.
 pub(crate) const MIN_TOUCH: f32 = 44.0;
+/// Width of the progress bar in the goal pill on touch, logical pixels.
+pub(crate) const GOAL_BAR_W: f32 = 70.0;
 /// Smallest walker height at the default zoom, logical pixels.
 pub(crate) const MIN_WALKER_TOUCH: f32 = 34.0;
 pub(crate) const MIN_WALKER_MOUSE: f32 = 30.0;
@@ -58,14 +60,17 @@ pub(crate) struct Hud {
     pub buttons: Vec<(Ui, Rect)>,
     /// Row left of the round buttons for the stat chips.
     pub chip_row: Rect,
-    /// Playfield rectangle the camera fits the level into.
+    /// Playfield rectangle inside the safe area, for panels and labels over the level.
     pub view: Rect,
+    /// Playfield rectangle the camera fits the level into: on touch it runs to the screen sides,
+    /// under the notch, so the level has no hard edge at the safe area.
+    pub world: Rect,
 }
 
 impl Hud {
     /// Chip height in the top row.
     pub(crate) fn chip_h(&self) -> f32 {
-        (if self.touch { 30.0 } else { 34.0 }) * self.s
+        (if self.touch { 38.0 } else { 34.0 }) * self.s
     }
 
     /// Chip font size.
@@ -118,7 +123,7 @@ impl Hud {
 
     /// Zoom that shows the whole level in the playfield.
     pub(crate) fn fit_zoom(&self, ww: f32, wh: f32) -> f32 {
-        (self.view.w / ww.max(1.0)).min(self.view.h / wh.max(1.0)).max(0.01)
+        (self.world.w / ww.max(1.0)).min(self.world.h / wh.max(1.0)).max(0.01)
     }
 
     /// Zoom at the start of a level: the whole level, or closer when walkers would be too small to tap.
@@ -168,7 +173,7 @@ fn mouse_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
     let chip_row = Rect::new(a.x + MARGIN * s, top, (x - GAP * s - a.x - MARGIN * s).max(0.0), b);
     let view_y = top + b + 6.0 * s;
     let view = Rect::new(a.x, view_y, a.w, (band_top - view_y).max(1.0));
-    Hud { s, touch: false, band_top, bar, cards, ctrls, buttons, chip_row, view }
+    Hud { s, touch: false, band_top, bar, cards, ctrls, buttons, chip_row, view, world: view }
 }
 
 fn touch_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
@@ -177,20 +182,23 @@ fn touch_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
     let (m, g) = (T_MARGIN * s, T_GAP * s);
     let band_h = T_BAR_H * s;
     let band_top = a.y + a.h - band_h;
-    let bar = Rect::new(a.x + m, band_top + 4.0 * s, a.w - 2.0 * m, band_h - 8.0 * s);
-    // cards narrow down to the touch minimum before they would leave the bar
+    let full = a.w - 2.0 * m;
+    let bar_h = band_h - 8.0 * s;
+    // cards narrow down to the touch minimum before they would leave the screen
     let n = stocked.len().max(1) as f32;
-    let card_w = (T_SLOT_W * s).min((bar.w - g - n * g) / n).max(MIN_TOUCH * s);
-    let card_h = T_SLOT_H * s;
+    let card_w = (T_SLOT_W * s).min((full - g - n * g) / n).max(MIN_TOUCH * s);
+    let card_h = (T_SLOT_H * s).min(bar_h - 4.0 * s);
+    // the bar is as wide as its cards, at the left under the thumb
+    let bar = Rect::new(a.x + m, band_top + 4.0 * s, (g + n * (card_w + g)).min(full), bar_h);
     let cy = bar.y + (bar.h - card_h) * 0.5;
     let cards = stocked.iter().enumerate().map(|(k, &i)| (i, Rect::new(bar.x + g + k as f32 * (card_w + g), cy, card_w, card_h))).collect();
-    // round buttons from the right: menu, pause, speed, nuke, hint; restart lives in the menu
+    // round buttons from the right: menu, pause, speed, hint; restart and nuke live in the menu
     let b = HUD_BTN * s;
     let top = a.y + m;
     let mut x = a.x + a.w - m - b;
     let buttons_menu = Rect::new(x, top, b, b);
     let mut ctrls = Vec::new();
-    for c in [Ctrl::Pause, Ctrl::Speed, Ctrl::Nuke] {
+    for c in [Ctrl::Pause, Ctrl::Speed] {
         x -= g + b;
         ctrls.push((c, Rect::new(x, top, b, b)));
     }
@@ -204,7 +212,8 @@ fn touch_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
     let chip_row = Rect::new(a.x + m, top, (x - g - a.x - m).max(0.0), b);
     let view_y = top + b + 4.0 * s;
     let view = Rect::new(a.x, view_y, a.w, (band_top - view_y).max(1.0));
-    Hud { s, touch: true, band_top, bar, cards, ctrls, buttons, chip_row, view }
+    let world = Rect::new(0.0, view_y, scr.w, view.h);
+    Hud { s, touch: true, band_top, bar, cards, ctrls, buttons, chip_row, view, world }
 }
 
 /// Job indices a level hands out, from its starting stock.
@@ -270,6 +279,7 @@ mod tests {
         vec![
             Case { name: "667x375 touch", scr: phone(667.0, 375.0, 2.0, [0.0; 4]) },
             Case { name: "844x390 touch insets", scr: phone(844.0, 390.0, 3.0, [47.0, 0.0, 47.0, 21.0]) },
+            Case { name: "568x320 touch", scr: phone(568.0, 320.0, 2.0, [0.0; 4]) },
             Case { name: "1280x720", scr: desk(1280.0, 720.0) },
             Case { name: "1920x1080", scr: desk(1920.0, 1080.0) },
             Case { name: "1920x1080 at 1.5", scr: Scr { scale: 1.5, ..desk(1920.0, 1080.0) } },
@@ -297,6 +307,12 @@ mod tests {
     fn chips(h: &Hud) -> Vec<Rect> {
         let size = h.chip_font();
         let s = h.s;
+        if h.touch {
+            // goal pill (head, "12 / 40", progress bar), then the Out and Lost counters
+            let goal = 12.0 * s + 24.0 * s + 8.0 * s + measure("12 / 40", 20.0 * s) + 10.0 * s + GOAL_BAR_W * s + 14.0 * s;
+            let small = 10.0 * s + 18.0 * s + 6.0 * s + measure("40", 16.0 * s) + 12.0 * s;
+            return h.place_chips(&[goal, small, small]);
+        }
         let items = [("Saved", "12 / 40"), ("Out", "40"), ("Lost", "12"), ("To come", "40"), ("Level", "30 / 30")];
         let widths: Vec<f32> = items.iter().map(|(n, v)| measure(n, size * 0.8) + measure(v, size) + 30.0 * s).collect();
         h.place_chips(&widths)
@@ -329,7 +345,9 @@ mod tests {
                         items.push((format!("{u:?}"), *r));
                     }
                     let chips = chips(&h);
-                    assert!(chips.len() >= 3, "{}: only {} chips fit", c.name, chips.len());
+                    // touch: the goal pill and the Out counter always fit; Lost may drop on the smallest phones
+                    let need = if h.touch { 2 } else { 3 };
+                    assert!(chips.len() >= need, "{}: only {} chips fit", c.name, chips.len());
                     for (k, r) in chips.iter().enumerate() {
                         items.push((format!("chip {k}"), *r));
                     }
@@ -403,6 +421,10 @@ mod tests {
             assert_eq!(h.cards.len(), 2, "only stocked jobs get a card");
             assert_eq!(h.cards[0].0, 2);
             assert_eq!(h.cards[1].0, 6);
+            // the bar ends after its last card, with no empty slab
+            let last = h.cards[1].1;
+            assert!(h.bar.x + h.bar.w - (last.x + last.w) <= T_GAP * c.scr.scale + 0.01, "{}: bar wider than its cards", c.name);
+            assert!(!h.ctrls.iter().any(|(k, _)| *k == Ctrl::Nuke), "{}: nuke lives in the menu on touch", c.name);
         }
     }
 

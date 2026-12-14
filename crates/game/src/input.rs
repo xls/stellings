@@ -234,6 +234,14 @@ impl Game {
                 self.emit(Feedback::Sound(Cue::Click));
             }
             Ui::Resume => self.back(),
+            Ui::Nuke => {
+                // first press arms, a second within a few seconds fires and closes the menu
+                self.play_key(Key::Nuke);
+                if self.world.nuked {
+                    self.overlay = None;
+                    self.paused = false;
+                }
+            }
             Ui::Restart | Ui::Retry => {
                 self.overlay = None;
                 self.restart();
