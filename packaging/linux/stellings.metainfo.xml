@@ -6,7 +6,7 @@
   <name>Stellings</name>
   <summary>A walker puzzle game</summary>
   <description>
-    <p>Guide a crowd of small walkers across each level by giving them the right jobs at the right time.</p>
+    <p>Guide a crowd of small Stellars across each level by giving them the right jobs at the right time.</p>
   </description>
   <launchable type="desktop-id">stellings.desktop</launchable>
   <provides>
