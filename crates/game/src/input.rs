@@ -227,6 +227,10 @@ impl Game {
                 self.hint_open = !self.hint_open;
                 self.emit(Feedback::Sound(Cue::Click));
             }
+            Ui::Fit => {
+                self.toggle_fit();
+                self.emit(Feedback::Sound(Cue::Click));
+            }
             Ui::Resume => self.back(),
             Ui::Restart | Ui::Retry => {
                 self.overlay = None;

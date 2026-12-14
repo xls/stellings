@@ -19,8 +19,8 @@ pub(crate) const T_GAP: f32 = 6.0;
 /// Smallest touch target, logical pixels.
 pub(crate) const MIN_TOUCH: f32 = 44.0;
 /// Smallest walker height at the default zoom, logical pixels.
-pub(crate) const MIN_WALKER_TOUCH: f32 = 24.0;
-pub(crate) const MIN_WALKER_MOUSE: f32 = 16.0;
+pub(crate) const MIN_WALKER_TOUCH: f32 = 34.0;
+pub(crate) const MIN_WALKER_MOUSE: f32 = 30.0;
 /// Most zoom in, as a multiple of the zoom that shows the whole level.
 pub(crate) const MAX_VIEW_ZOOM: f32 = 6.0;
 
@@ -54,7 +54,7 @@ pub(crate) struct Hud {
     pub cards: Vec<(usize, Rect)>,
     /// Pause, speed, nuke and restart. In the bar with a mouse, round at the top right on touch.
     pub ctrls: Vec<(Ctrl, Rect)>,
-    /// Menu button, then the hint button when the level has a hint.
+    /// Menu button, the hint button when the level has a hint, then the whole-level button.
     pub buttons: Vec<(Ui, Rect)>,
     /// Row left of the round buttons for the stat chips.
     pub chip_row: Rect,
@@ -163,6 +163,8 @@ fn mouse_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
         x -= GAP * s + b;
         buttons.push((Ui::Hint, Rect::new(x, top, b, b)));
     }
+    x -= GAP * s + b;
+    buttons.push((Ui::Fit, Rect::new(x, top, b, b)));
     let chip_row = Rect::new(a.x + MARGIN * s, top, (x - GAP * s - a.x - MARGIN * s).max(0.0), b);
     let view_y = top + b + 6.0 * s;
     let view = Rect::new(a.x, view_y, a.w, (band_top - view_y).max(1.0));
@@ -197,6 +199,8 @@ fn touch_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
         x -= g + b;
         buttons.push((Ui::Hint, Rect::new(x, top, b, b)));
     }
+    x -= g + b;
+    buttons.push((Ui::Fit, Rect::new(x, top, b, b)));
     let chip_row = Rect::new(a.x + m, top, (x - g - a.x - m).max(0.0), b);
     let view_y = top + b + 4.0 * s;
     let view = Rect::new(a.x, view_y, a.w, (band_top - view_y).max(1.0));

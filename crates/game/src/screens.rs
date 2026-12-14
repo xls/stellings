@@ -611,6 +611,18 @@ impl Game {
                         q.push(Quad::rounded(Space::Screen, cx - bw * 0.5, y, bw, bh, bh * 0.5, TEXT));
                     }
                 }
+                Ui::Fit => {
+                    // four corner brackets: the whole level, or the close view when it shows
+                    let whole = self.view_zoom() <= 1.01;
+                    let (hw, t, l) = (r.w * (if whole { 0.2 } else { 0.24 }), r.w * 0.07, r.w * 0.13);
+                    for (dx, dy) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                        let (x, y) = (cx + dx * hw, cy + dy * hw);
+                        let hx = if dx < 0.0 { x } else { x - l };
+                        let vy = if dy < 0.0 { y } else { y - l };
+                        q.push(Quad::rounded(Space::Screen, hx, y - t * 0.5, l, t, t * 0.5, TEXT));
+                        q.push(Quad::rounded(Space::Screen, x - t * 0.5, vy, t, l, t * 0.5, TEXT));
+                    }
+                }
                 _ => {
                     if let Some(b) = self.bold_font() {
                         let ts = r.h * 0.56;

@@ -84,6 +84,8 @@ pub(crate) enum Ui {
     Next,
     Retry,
     Dismiss,
+    /// Switches between the whole level and the close view.
+    Fit,
 }
 
 impl Ui {
@@ -103,7 +105,7 @@ impl Ui {
             Ui::Mute => "Sound",
             Ui::Music => "Music",
             Ui::Effects => "Effects",
-            Ui::Card(_) | Ui::Menu | Ui::Hint | Ui::Dismiss => "",
+            Ui::Card(_) | Ui::Menu | Ui::Hint | Ui::Dismiss | Ui::Fit => "",
         }
     }
 
