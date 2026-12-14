@@ -308,16 +308,16 @@ impl Game {
     }
 
     pub(crate) fn settings_layout(&self) -> PanelLayout {
-        let s = self.panel_scale(500.0, 412.0);
-        let panel = self.centered_panel(s, 500.0, 412.0);
-        let row = |i: f32| panel.y + 76.0 * s + i * 66.0 * s;
+        let s = self.panel_scale(500.0, 370.0);
+        let panel = self.centered_panel(s, 500.0, 370.0);
+        let row = |i: f32| panel.y + 70.0 * s + i * 58.0 * s;
         let (sx, sw) = (panel.x + 150.0 * s, panel.w - 150.0 * s - 26.0 * s);
         let items = vec![
-            (Ui::Music, Rect::new(sx, row(0.0), sw, 58.0 * s)),
-            (Ui::Effects, Rect::new(sx, row(1.0), sw, 58.0 * s)),
-            (Ui::Mute, Rect::new(sx + 12.0 * s, row(2.0) + 5.0 * s, 132.0 * s, 48.0 * s)),
-            (Ui::Motion, Rect::new(sx + 12.0 * s, row(2.85) + 5.0 * s, 170.0 * s, 48.0 * s)),
-            (Ui::Done, Rect::new(panel.x + (panel.w - 180.0 * s) * 0.5, panel.y + panel.h - 76.0 * s, 180.0 * s, 54.0 * s)),
+            (Ui::Music, Rect::new(sx, row(0.0), sw, 54.0 * s)),
+            (Ui::Effects, Rect::new(sx, row(1.0), sw, 54.0 * s)),
+            (Ui::Mute, Rect::new(sx + 12.0 * s, panel.y + 188.0 * s, 132.0 * s, 48.0 * s)),
+            (Ui::Motion, Rect::new(sx + 12.0 * s, panel.y + 240.0 * s, 170.0 * s, 48.0 * s)),
+            (Ui::Done, Rect::new(panel.x + (panel.w - 180.0 * s) * 0.5, panel.y + panel.h - 70.0 * s, 180.0 * s, 54.0 * s)),
         ];
         PanelLayout { s, panel, items }
     }
@@ -333,21 +333,28 @@ impl Game {
     }
 
     pub(crate) fn menu_layout(&self) -> PanelLayout {
+        let touch = self.touch_ui && self.screen == Screen::Playing;
         let mut items = vec![Ui::Resume, Ui::Restart, Ui::LevelSelect, Ui::Settings, Ui::Title];
-        if self.touch_ui && self.screen == Screen::Playing && !self.world.nuked && self.shown_outcome() == Outcome::Running {
+        if touch && !self.ready && !self.world.nuked && self.shown_outcome() == Outcome::Running {
             items.insert(2, Ui::Nuke);
         }
+        // touch: two columns, so a short landscape phone keeps full size buttons
+        let cols = if touch { 2 } else { 1 };
+        let rows = items.len().div_ceil(cols);
         let head = self.menu_head();
         let (bh, gap) = (50.0, 10.0);
-        let h = 22.0 + 38.0 + 14.0 + head + items.len() as f32 * (bh + gap) - gap + 22.0;
-        let s = self.panel_scale(320.0, h);
-        let panel = self.centered_panel(s, 320.0, h);
+        let w = if cols == 2 { 460.0 } else { 320.0 };
+        let h = 22.0 + 38.0 + 14.0 + head + rows as f32 * (bh + gap) - gap + 22.0;
+        let s = self.panel_scale(w, h);
+        let panel = self.centered_panel(s, w, h);
+        let iw = (w - 48.0 - (cols - 1) as f32 * gap) / cols as f32;
         let items = items
             .into_iter()
             .enumerate()
             .map(|(i, u)| {
-                let y = panel.y + (74.0 + head + i as f32 * (bh + gap)) * s;
-                (u, Rect::new(panel.x + 24.0 * s, y, panel.w - 48.0 * s, bh * s))
+                let (c, r) = ((i % cols) as f32, (i / cols) as f32);
+                let y = panel.y + (74.0 + head + r * (bh + gap)) * s;
+                (u, Rect::new(panel.x + (24.0 + c * (iw + gap)) * s, y, iw * s, bh * s))
             })
             .collect();
         PanelLayout { s, panel, items }

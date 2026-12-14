@@ -26,6 +26,8 @@ pub(crate) struct Coach {
     pub since: f64,
     /// Walkers that walked past the spot without the job in this step.
     pub misses: u32,
+    /// Enough misses: the game pauses when the next Stellar reaches the spot.
+    pub armed: bool,
     pub job: Job,
     pub x: i32,
     pub y: i32,
@@ -51,7 +53,8 @@ impl Game {
     /// Prepares coaching for the current level: tutorial levels the player has not been coached on.
     pub(crate) fn setup_coach(&mut self) {
         self.coach = None;
-        if !self.level.tutorial || self.progress.tips.iter().any(|t| *t == tip_key(&self.level.name)) {
+        // a level already cleared counts as coached, also for saves from before coach marks
+        if !self.level.tutorial || self.cleared(self.level_index) || self.progress.tips.iter().any(|t| *t == tip_key(&self.level.name)) {
             return;
         }
         let Some(st) = self.level.solution.iter().find(|s| s.job.is_some()) else { return };
@@ -59,6 +62,7 @@ impl Game {
             step: CoachStep::Card,
             since: self.time,
             misses: 0,
+            armed: false,
             job: st.job.unwrap_or(Job::Dig),
             x: st.x,
             y: st.y,
@@ -150,16 +154,20 @@ impl Game {
         if state != State::Walking || (y - c.y).abs() > 8 || c.dir.is_some_and(|d| d != dir) {
             return;
         }
-        let line = c.x + dir * c.zone;
-        let crossed = (old_x - line) * dir < 0 && (x - line) * dir >= 0;
-        if !crossed {
-            return;
-        }
-        c.misses += 1;
-        if c.misses >= MISSES {
+        // after the misses, pause as the next Stellar steps onto the spot, so there is one to tap
+        let at = c.x - dir * 2;
+        if c.armed && (old_x - at) * dir < 0 && (x - at) * dir >= 0 {
+            c.armed = false;
             c.misses = 0;
             c.since = self.time;
             self.paused = true;
+            return;
+        }
+        let line = c.x + dir * c.zone;
+        let crossed = (old_x - line) * dir < 0 && (x - line) * dir >= 0;
+        if crossed {
+            c.misses += 1;
+            c.armed |= c.misses >= MISSES;
         }
     }
 
