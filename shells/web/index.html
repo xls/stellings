@@ -23,6 +23,8 @@
   #game {
     position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh;
     display: block; touch-action: none; outline: none;
+    /* while a rotation settles, keep the old frame in proportion instead of stretching it */
+    object-fit: contain; object-position: center; background: #080a14;
   }
   #safe-area {
     position: fixed; inset: 0; visibility: hidden; pointer-events: none;
