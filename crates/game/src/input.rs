@@ -7,6 +7,9 @@ use crate::{Button, Cue, Feedback, Game, Grab, Haptic, Key, MOUSE_ID, Touch, Tou
 
 impl Game {
     pub fn key(&mut self, k: Key) {
+        if self.pending.is_some() {
+            return;
+        }
         if k == Key::Mute {
             self.settings.muted = !self.settings.muted;
             self.save_settings();
@@ -120,8 +123,63 @@ impl Game {
         self.emit(Feedback::Sound(Cue::Click));
     }
 
-    /// Runs the action of an interface item.
+    /// Runs the action of an interface item. Items that change the screen or restart the level
+    /// fade out first; `update_motion` runs them when the screen is covered.
     fn activate(&mut self, item: Ui) {
+        if self.pending.is_some() {
+            return;
+        }
+        let fades = match item {
+            Ui::Play | Ui::Levels | Ui::LevelSelect | Ui::Title | Ui::Retry | Ui::Restart => true,
+            Ui::Next => self.level_index + 1 < self.levels.len(),
+            Ui::Card(i) => self.unlocked(i),
+            _ => false,
+        };
+        if fades {
+            self.emit(Feedback::Haptic(Haptic::Selection));
+            self.emit(Feedback::Sound(Cue::Click));
+            self.pending = Some((item, self.time));
+            return;
+        }
+        self.run(item);
+    }
+
+    /// Ends a screen change once the fade-out covers the screen. Also notes panel and screen
+    /// changes for their opening motion.
+    pub(crate) fn update_motion(&mut self) {
+        if let Some((item, t0)) = self.pending
+            && self.time - t0 >= crate::anim::FADE_OUT_SECS
+        {
+            self.pending = None;
+            // the press already clicked
+            let n = self.feedback.len();
+            self.run(item);
+            let mut k = n;
+            while k < self.feedback.len() {
+                if matches!(self.feedback[k], Feedback::Sound(Cue::Click) | Feedback::Haptic(Haptic::Selection)) {
+                    self.feedback.remove(k);
+                } else {
+                    k += 1;
+                }
+            }
+            self.fade_in_at = self.time;
+        }
+        if self.overlay != self.overlay_seen {
+            if self.overlay.is_some() {
+                self.overlay_since = self.time;
+            }
+            self.overlay_seen = self.overlay;
+        }
+        if self.screen != self.screen_seen {
+            if self.screen == Screen::Levels && !self.levels_staggered {
+                self.levels_since = self.time;
+                self.levels_staggered = true;
+            }
+            self.screen_seen = self.screen;
+        }
+    }
+
+    fn run(&mut self, item: Ui) {
         self.emit(Feedback::Haptic(Haptic::Selection));
         match item {
             Ui::Play => {
@@ -259,6 +317,9 @@ impl Game {
 
     fn release_ui(&mut self, x: f32, y: f32, ok: bool) {
         let Some(g) = self.grab.take() else { return };
+        if let Some(u) = g.item {
+            self.released = Some((u, self.time));
+        }
         match g.item {
             Some(u) if u.is_slider() => {
                 self.save_settings();
@@ -305,6 +366,9 @@ impl Game {
     pub fn pointer_down(&mut self, x: f32, y: f32, button: Button) {
         self.pointer = (x, y);
         self.pointer_is_touch = false;
+        if self.pending.is_some() {
+            return;
+        }
         match button {
             Button::Primary => {
                 // a release lost outside the window leaves a stale grab behind
@@ -351,6 +415,9 @@ impl Game {
         self.pointer = (x, y);
         self.pointer_is_touch = true;
         self.set_touch_ui(true);
+        if self.pending.is_some() && phase == TouchPhase::Start {
+            return;
+        }
         let slop = TAP_SLOP * self.play_scale();
         // a new first finger while a grab is held means its release was lost
         if phase == TouchPhase::Start && self.touches.is_empty() && self.grab.is_some_and(|g| g.id != id) {

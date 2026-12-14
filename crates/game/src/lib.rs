@@ -4,6 +4,7 @@
 use render::{Quad, Renderer, Space};
 use sim::{Job, Level, Outcome, State, Walker, World, walker};
 
+mod anim;
 mod camera;
 mod draw;
 pub mod feedback;
@@ -192,6 +193,21 @@ pub struct Game {
     storage: Option<Box<dyn Storage>>,
     progress: Progress,
     settings: Settings,
+
+    // ---- interface motion, all on the real-time clock `time` ----
+    /// Screen change waiting for the fade-out to end: the item to run and when it was pressed.
+    pending: Option<(Ui, f64)>,
+    /// When the fade back in from a screen change started.
+    fade_in_at: f64,
+    /// Panel shown in the last frame, and when the current one opened.
+    overlay_seen: Option<Overlay>,
+    overlay_since: f64,
+    /// Screen shown in the last frame, and when the level list opened for the first time.
+    screen_seen: Screen,
+    levels_since: f64,
+    levels_staggered: bool,
+    /// Last item released after a press, and when: its button springs back.
+    released: Option<(Ui, f64)>,
 }
 
 impl Game {
@@ -264,6 +280,14 @@ impl Game {
             storage: None,
             progress: Progress::default(),
             settings: Settings::default(),
+            pending: None,
+            fade_in_at: -10.0,
+            overlay_seen: None,
+            overlay_since: -10.0,
+            screen_seen: Screen::Title,
+            levels_since: -10.0,
+            levels_staggered: false,
+            released: None,
         };
         game.restart();
         game.play_music(Tune::Title);
@@ -381,6 +405,11 @@ impl Game {
     pub fn select_level(&mut self, index: usize) {
         self.level_index = index.min(self.levels.len() - 1);
         self.level = self.levels[self.level_index].clone();
+        self.renderer.set_theme(match self.level.group.trim() {
+            "Caverns" => render::THEME_CAVERNS,
+            "Stardust" => render::THEME_STARDUST,
+            _ => render::THEME_MEADOW,
+        });
         self.star_target = star_target(&self.level);
         // an earlier best that already meets the star target earns the star now
         let target = self.star_target;
@@ -560,6 +589,22 @@ impl Game {
     /// `idle:N[:Z]` does the same without giving any jobs.
     #[doc(hidden)]
     pub fn debug_screen(&mut self, name: &str) {
+        self.debug_screen_inner(name);
+        self.settle_motion();
+    }
+
+    /// Ends every interface motion at once, so a debug screen shows its final state.
+    fn settle_motion(&mut self) {
+        self.pending = None;
+        self.fade_in_at = -10.0;
+        self.overlay_seen = self.overlay;
+        self.overlay_since = -10.0;
+        self.screen_seen = self.screen;
+        self.levels_since = -10.0;
+        self.levels_staggered = true;
+    }
+
+    fn debug_screen_inner(&mut self, name: &str) {
         self.debug_view = true;
         let idle = name.starts_with("idle:");
         let rest = name.strip_prefix("solve:").or_else(|| name.strip_prefix("idle:"));
@@ -740,6 +785,7 @@ impl Game {
     pub fn frame(&mut self, dt: f64) {
         let dt = dt.clamp(0.0, 0.25);
         self.time += dt;
+        self.update_motion();
         let speed = if self.fast { 3.0 } else { 1.0 };
         if !self.frozen() {
             self.acc += dt * speed;
@@ -778,6 +824,7 @@ impl Game {
             Some(Overlay::JobIntro) => self.draw_intro(&mut q),
             None => {}
         }
+        self.draw_fade(&mut q);
         if self.debug_pointer {
             let (x, y) = self.pointer;
             let red = [1.0, 0.2, 0.3, 1.0];

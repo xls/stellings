@@ -8,6 +8,7 @@ use crate::sprites::push_frame;
 use crate::text::Font;
 use crate::ui::*;
 use crate::Game;
+use crate::anim::{self, CARD_IN_SECS, DIM_SECS, FADE_IN_SECS, FADE_OUT_SECS, PANEL_IN_SECS, SPRING_SECS, STAGGER_SECS};
 
 const BACKDROP: [f32; 4] = [0.05, 0.06, 0.11, 1.0];
 const TRACK: [f32; 4] = [0.25, 0.27, 0.38, 1.0];
@@ -134,20 +135,69 @@ impl Game {
     }
 
     /// Rounded button with a centered label. Primary buttons are filled with the accent color.
+    /// A held button sinks onto its lip, shrinks and darkens; on release it springs back.
     fn button(&self, q: &mut Vec<Quad>, u: Ui, r: Rect, label: &str, s: f32, primary: bool) {
         let hover = self.hovered(r);
-        let r = if self.held(u) { r.grow(-2.0 * s) } else { r };
+        let held = self.held(u);
         let fill = match (primary, hover) {
             (true, false) => ACCENT,
             (true, true) => [1.0, 0.87, 0.48, 1.0],
             (false, false) => CARD,
             (false, true) => CARD_HOVER,
         };
-        q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, (r.h * 0.3).min(16.0 * s), fill));
+        let shade = |c: [f32; 4], k: f32| [c[0] * k, c[1] * k, c[2] * k, c[3]];
+        let fill = if held { shade(fill, 0.88) } else { fill };
+        let k = q.len();
+        let radius = (r.h * 0.3).min(16.0 * s);
+        let lip = 3.0 * s;
+        if held {
+            q.push(Quad::rounded(Space::Screen, r.x, r.y + lip, r.w, r.h, radius, fill));
+        } else {
+            q.push(Quad::rounded(Space::Screen, r.x, r.y + lip, r.w, r.h, radius, shade(fill, 0.62)));
+            q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, radius, fill));
+        }
+        let ty_off = if held { lip } else { 0.0 };
         if let Some(f) = self.bold_font() {
             let ts = (r.h * 0.42).min(24.0 * s);
-            let ty = r.y + (r.h - f.line_height(ts)) * 0.5;
+            let ty = r.y + ty_off + (r.h - f.line_height(ts)) * 0.5;
             centered(f, q, label, r.x + r.w * 0.5, ty, ts, if primary { DARK } else { TEXT });
+        }
+        let scale = if held {
+            0.94
+        } else if let Some((ru, t0)) = self.released.filter(|(ru, _)| *ru == u) {
+            let _ = ru;
+            anim::press_scale(anim::progress(self.time, t0, SPRING_SECS))
+        } else {
+            1.0
+        };
+        if scale != 1.0 {
+            anim::transform(&mut q[k..], r.x + r.w * 0.5, r.y + r.h * 0.5, scale, scale, 0.0, 0.0, 1.0);
+        }
+    }
+
+    /// Dim behind a panel: 0 to 1 over the first moments after it opened.
+    fn dim_level(&self) -> f32 {
+        anim::ease_out_cubic(anim::progress(self.time, self.overlay_since, DIM_SECS))
+    }
+
+    /// Scales and fades a just-opened panel in: the quads from `k` on, about the panel center.
+    fn pop_in(&self, q: &mut [Quad], k: usize, panel: Rect) {
+        let p = anim::progress(self.time, self.overlay_since, PANEL_IN_SECS);
+        if p >= 1.0 {
+            return;
+        }
+        let sc = anim::lerp(0.9, 1.0, anim::ease_out_back(p));
+        anim::transform(&mut q[k..], panel.x + panel.w * 0.5, panel.y + panel.h * 0.5, sc, sc, 0.0, 0.0, anim::ease_out_cubic(p));
+    }
+
+    /// Screen change veil: fades to the backdrop before the switch and back out after it.
+    pub(crate) fn draw_fade(&self, q: &mut Vec<Quad>) {
+        let a = match self.pending {
+            Some((_, t0)) => anim::ease_in_out_cubic(anim::progress(self.time, t0, FADE_OUT_SECS)),
+            None => 1.0 - anim::ease_out_cubic(anim::progress(self.time, self.fade_in_at, FADE_IN_SECS)),
+        };
+        if a > 0.0 {
+            self.fill_screen(q, [BACKDROP[0], BACKDROP[1], BACKDROP[2], a]);
         }
     }
 
@@ -336,10 +386,14 @@ impl Game {
         let font = self.font.as_ref();
         let bold = self.bold_font();
 
+        let mut shown = 0;
         for (i, &r) in l.cards.iter().enumerate() {
             if r.y > full.h || r.y + r.h < l.header_bottom {
                 continue;
             }
+            let k0 = q.len();
+            let delay = self.levels_since + STAGGER_SECS * shown as f64;
+            shown += 1;
             let open = self.unlocked(i);
             let cleared = self.cleared(i);
             let lv = &self.levels[i];
@@ -381,6 +435,12 @@ impl Game {
                 }
             } else if !open {
                 padlock(q, bx, by, 26.0 * s, mc, fill);
+            }
+            // first open of the list: the cards rise and fade in one after another
+            let p = anim::progress(self.time, delay, CARD_IN_SECS);
+            if p < 1.0 {
+                let e = anim::ease_out_cubic(p);
+                anim::transform(&mut q[k0..], 0.0, 0.0, 1.0, 1.0, 0.0, 12.0 * s * (1.0 - e), e);
             }
         }
 
@@ -437,7 +497,8 @@ impl Game {
     pub(crate) fn draw_settings(&self, q: &mut Vec<Quad>) {
         let l = self.settings_layout();
         let s = l.s;
-        self.fill_screen(q, [0.0, 0.0, 0.0, 0.55]);
+        self.fill_screen(q, [0.0, 0.0, 0.0, 0.55 * self.dim_level()]);
+        let k0 = q.len();
         self.panel(q, l.panel, s);
         let p = l.panel;
         if let Some(b) = self.bold_font() {
@@ -478,12 +539,14 @@ impl Game {
                 _ => {}
             }
         }
+        self.pop_in(q, k0, p);
     }
 
     pub(crate) fn draw_menu(&self, q: &mut Vec<Quad>) {
         let l = self.menu_layout();
         let s = l.s;
-        self.fill_screen(q, [0.0, 0.0, 0.0, 0.5]);
+        self.fill_screen(q, [0.0, 0.0, 0.0, 0.5 * self.dim_level()]);
+        let k0 = q.len();
         self.panel(q, l.panel, s);
         if let Some(b) = self.bold_font() {
             centered(b, q, "Paused", l.panel.x + l.panel.w * 0.5, l.panel.y + 20.0 * s, 32.0 * s, TEXT);
@@ -491,6 +554,7 @@ impl Game {
         for &(u, r) in &l.items {
             self.button(q, u, r, u.label(), s, u == Ui::Resume);
         }
+        self.pop_in(q, k0, l.panel);
     }
 
     pub(crate) fn draw_intro(&self, q: &mut Vec<Quad>) {
@@ -499,7 +563,8 @@ impl Game {
         let s = l.s;
         let p = l.panel;
         let cx = p.x + p.w * 0.5;
-        self.fill_screen(q, [0.0, 0.0, 0.0, 0.55]);
+        self.fill_screen(q, [0.0, 0.0, 0.0, 0.55 * self.dim_level()]);
+        let k0 = q.len();
         self.panel(q, p, s);
         let (Some(f), Some(b)) = (self.font.as_ref(), self.bold_font()) else { return };
         centered(f, q, "New job", cx, p.y + 18.0 * s, 18.0 * s, MUTED);
@@ -525,6 +590,7 @@ impl Game {
         let action = if self.touch_ui { "Tap to continue" } else { "Click or press a key" };
         let prompt = if more > 0 { format!("{action} ({more} more)") } else { action.to_string() };
         centered(f, q, &prompt, cx, p.y + p.h - 34.0 * s, 16.0 * s, MUTED);
+        self.pop_in(q, k0, p);
     }
 
     // ---- playing screen extras ----
@@ -532,7 +598,7 @@ impl Game {
     pub(crate) fn draw_hud_buttons(&self, q: &mut Vec<Quad>) {
         let s = self.play_scale();
         for (u, r) in self.hud_buttons() {
-            let r = if self.held(u) { r.grow(-2.0 * s) } else { r };
+            let r = if self.held(u) { r.grow(-3.0 * s) } else { r };
             let active = u == Ui::Hint && self.hint_open;
             let fill = if self.hovered(r) { CARD_HOVER } else { PANEL };
             q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, r.w * 0.5, fill));
