@@ -1,13 +1,18 @@
-App Store screenshots, landscape, RGB PNG without alpha.
+App Store screenshots, landscape, RGB PNG without alpha. Five per set, upload in name order.
 
-iphone-6.9  2868 x 1320  iPhone 6.9-inch display. App Store Connect scales these down for smaller iPhones.
-ipad-13     2752 x 2064  iPad 13-inch display. App Store Connect scales these down for smaller iPads.
+Pick the folder whose size the App Store Connect slot lists:
 
-Upload the files in name order. The first three are the most visible in search results.
+Slot in App Store Connect                Folder
+iPhone 6.1" or 6.3" displays             iphone-6.3-2622x1206
+iPhone 6.5" display                      iphone-6.5-2778x1284
+iPhone 6.9" display                      iphone-6.9-2868x1320
+Slot listing 2853 x 2007 / 2034 x 1398   iphone-fold-2853x2007 or iphone-fold-2034x1398
+iPad 12.9" or 13" displays               ipad-13-2752x2064
 
-To capture them again, run the desktop build with these options (scale and safe area in physical pixels):
-  STELLINGS_SCALE=3 STELLINGS_INSETS=186,0,186,63  desktop --size 2868x1320 --touch ...
-  STELLINGS_SCALE=2 STELLINGS_INSETS=0,0,0,40      desktop --size 2752x2064 --touch ...
+Header art (5244 x 2950 and 3840 x 1646) is in ../header.
+
+To capture again, run the desktop build with STELLINGS_SCALE (3 for iPhone, 2 for iPad),
+STELLINGS_INSETS=l,t,r,b in pixels, --size WxH --touch and one of:
   1-bridge   --level 13 --screen solve:600:1.35:live
   2-crystal  --level 24 --screen solve:400:1.35:live
   3-stairs   --level 7 --screen solve:450:1.35:live
