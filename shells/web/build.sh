@@ -37,6 +37,8 @@ if command -v wasm-opt >/dev/null 2>&1; then
 fi
 
 cp "$here/index.html" "$here/loader.js" "$here/manifest.webmanifest" "$dist/"
+# privacy policy and privacy choices pages, linked from the App Store
+cp "$here/pages/privacy.html" "$here/pages/privacy-choices.html" "$dist/"
 # stamp a build id into the URLs so cached files from older builds are never mixed with new ones
 build_id="${GITHUB_SHA:-$(date +%s)}"
 build_id="${build_id:0:12}"
