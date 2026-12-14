@@ -1,0 +1,573 @@
+{
+ "frames": {
+  "worm/00.png": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 99,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 99,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 99,
+    "h": 90
+   },
+   "anchor": {
+    "x": 49.5,
+    "y": 89
+   }
+  },
+  "worm/01.png": {
+   "frame": {
+    "x": 103,
+    "y": 2,
+    "w": 99,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 99,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 99,
+    "h": 90
+   },
+   "anchor": {
+    "x": 49.5,
+    "y": 89
+   }
+  },
+  "worm/02.png": {
+   "frame": {
+    "x": 204,
+    "y": 2,
+    "w": 99,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 99,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 99,
+    "h": 90
+   },
+   "anchor": {
+    "x": 49.5,
+    "y": 89
+   }
+  },
+  "worm/03.png": {
+   "frame": {
+    "x": 305,
+    "y": 2,
+    "w": 99,
+    "h": 90
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 99,
+    "h": 90
+   },
+   "sourceSize": {
+    "w": 99,
+    "h": 90
+   },
+   "anchor": {
+    "x": 49.5,
+    "y": 89
+   }
+  },
+  "bird/00.png": {
+   "frame": {
+    "x": 406,
+    "y": 2,
+    "w": 70,
+    "h": 66
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 70,
+    "h": 66
+   },
+   "sourceSize": {
+    "w": 70,
+    "h": 66
+   },
+   "anchor": {
+    "x": 35.0,
+    "y": 65
+   }
+  },
+  "bird/01.png": {
+   "frame": {
+    "x": 2,
+    "y": 94,
+    "w": 70,
+    "h": 66
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 70,
+    "h": 66
+   },
+   "sourceSize": {
+    "w": 70,
+    "h": 66
+   },
+   "anchor": {
+    "x": 35.0,
+    "y": 65
+   }
+  },
+  "bird/02.png": {
+   "frame": {
+    "x": 74,
+    "y": 94,
+    "w": 70,
+    "h": 66
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 70,
+    "h": 66
+   },
+   "sourceSize": {
+    "w": 70,
+    "h": 66
+   },
+   "anchor": {
+    "x": 35.0,
+    "y": 65
+   }
+  },
+  "bird/03.png": {
+   "frame": {
+    "x": 146,
+    "y": 94,
+    "w": 70,
+    "h": 66
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 70,
+    "h": 66
+   },
+   "sourceSize": {
+    "w": 70,
+    "h": 66
+   },
+   "anchor": {
+    "x": 35.0,
+    "y": 65
+   }
+  },
+  "snail/00.png": {
+   "frame": {
+    "x": 218,
+    "y": 94,
+    "w": 86,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 86,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 86,
+    "h": 54
+   },
+   "anchor": {
+    "x": 43.0,
+    "y": 53
+   }
+  },
+  "snail/01.png": {
+   "frame": {
+    "x": 306,
+    "y": 94,
+    "w": 86,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 86,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 86,
+    "h": 54
+   },
+   "anchor": {
+    "x": 43.0,
+    "y": 53
+   }
+  },
+  "snail/02.png": {
+   "frame": {
+    "x": 394,
+    "y": 94,
+    "w": 86,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 86,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 86,
+    "h": 54
+   },
+   "anchor": {
+    "x": 43.0,
+    "y": 53
+   }
+  },
+  "beetle/00.png": {
+   "frame": {
+    "x": 2,
+    "y": 162,
+    "w": 66,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 66,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 66,
+    "h": 54
+   },
+   "anchor": {
+    "x": 33.0,
+    "y": 53
+   }
+  },
+  "beetle/01.png": {
+   "frame": {
+    "x": 70,
+    "y": 162,
+    "w": 66,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 66,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 66,
+    "h": 54
+   },
+   "anchor": {
+    "x": 33.0,
+    "y": 53
+   }
+  },
+  "beetle/02.png": {
+   "frame": {
+    "x": 138,
+    "y": 162,
+    "w": 66,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 66,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 66,
+    "h": 54
+   },
+   "anchor": {
+    "x": 33.0,
+    "y": 53
+   }
+  },
+  "firefly/00.png": {
+   "frame": {
+    "x": 206,
+    "y": 162,
+    "w": 40,
+    "h": 42
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 42
+   },
+   "sourceSize": {
+    "w": 40,
+    "h": 42
+   },
+   "anchor": {
+    "x": 20.0,
+    "y": 21.0
+   }
+  },
+  "firefly/01.png": {
+   "frame": {
+    "x": 248,
+    "y": 162,
+    "w": 40,
+    "h": 42
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 40,
+    "h": 42
+   },
+   "sourceSize": {
+    "w": 40,
+    "h": 42
+   },
+   "anchor": {
+    "x": 20.0,
+    "y": 21.0
+   }
+  },
+  "heart/00.png": {
+   "frame": {
+    "x": 290,
+    "y": 162,
+    "w": 37,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 37,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 37,
+    "h": 32
+   },
+   "anchor": {
+    "x": 18.5,
+    "y": 16.0
+   }
+  },
+  "star/00.png": {
+   "frame": {
+    "x": 329,
+    "y": 162,
+    "w": 33,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 33,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 33,
+    "h": 32
+   },
+   "anchor": {
+    "x": 16.5,
+    "y": 16.0
+   }
+  },
+  "glow/00.png": {
+   "frame": {
+    "x": 364,
+    "y": 162,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 32
+   },
+   "anchor": {
+    "x": 16.0,
+    "y": 16.0
+   }
+  }
+ },
+ "animations": {
+  "worm": [
+   "worm/00.png",
+   "worm/01.png",
+   "worm/02.png",
+   "worm/03.png"
+  ],
+  "bird": [
+   "bird/00.png",
+   "bird/01.png",
+   "bird/02.png",
+   "bird/03.png"
+  ],
+  "snail": [
+   "snail/00.png",
+   "snail/01.png",
+   "snail/02.png"
+  ],
+  "beetle": [
+   "beetle/00.png",
+   "beetle/01.png",
+   "beetle/02.png"
+  ],
+  "firefly": [
+   "firefly/00.png",
+   "firefly/01.png"
+  ],
+  "heart": [
+   "heart/00.png"
+  ],
+  "star": [
+   "star/00.png"
+  ],
+  "glow": [
+   "glow/00.png"
+  ]
+ },
+ "playback": {
+  "worm": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 6.1875,
+    "h": 5.625
+   }
+  },
+  "bird": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 4.375,
+    "h": 4.125
+   }
+  },
+  "snail": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 5.375,
+    "h": 3.375
+   }
+  },
+  "beetle": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 4.125,
+    "h": 3.375
+   }
+  },
+  "firefly": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 2.5,
+    "h": 2.625
+   }
+  },
+  "heart": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 2.3125,
+    "h": 2.0
+   }
+  },
+  "star": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 2.0625,
+    "h": 2.0
+   }
+  },
+  "glow": {
+   "fps": 0,
+   "loop": false,
+   "world_size": {
+    "w": 2.0,
+    "h": 2.0
+   }
+  }
+ },
+ "meta": {
+  "image": "ambient.png",
+  "size": {
+   "w": 512,
+   "h": 256
+  },
+  "bodyHeight": 64,
+  "unitsPerBody": 10,
+  "tickRate": 30
+ }
+}

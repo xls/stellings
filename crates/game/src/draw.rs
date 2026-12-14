@@ -19,6 +19,9 @@ impl Game {
         let (ex, ey) = (e.x as f32 + e.w as f32 * 0.5, (e.y + e.h) as f32);
 
         self.draw_pits(q);
+        if let Some(sp) = self.ambient_sprites.as_ref() {
+            self.ambient.draw(q, sp);
+        }
         // a glow ring under each spring pad, so it reads against busy terrain
         let pulse = (self.time as f32 * 3.0).sin() * 0.5 + 0.5;
         for s in &self.world.springs {

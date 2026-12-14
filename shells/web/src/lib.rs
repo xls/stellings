@@ -31,6 +31,9 @@ struct Manifest {
     /// Terrain texture images, `terrain/<name>.png`. Optional: without them the terrain is procedural.
     #[serde(default)]
     terrain: Vec<String>,
+    /// Ambient critter atlas. Optional: without it the levels have no critters.
+    #[serde(default)]
+    ambient: Option<SpritePage>,
 }
 
 #[derive(Deserialize)]
@@ -140,6 +143,8 @@ async fn run() -> Result<(), String> {
         .collect();
     let level_reqs: Vec<_> = manifest.levels.iter().map(|l| fetch(&window, &format!("{base}{l}"))).collect();
     let terrain_reqs: Vec<_> = manifest.terrain.iter().map(|t| fetch(&window, &format!("{base}{t}"))).collect();
+    let ambient_req =
+        manifest.ambient.as_ref().map(|p| (fetch(&window, &format!("{base}{}", p.json)), fetch(&window, &format!("{base}{}", p.image))));
 
     let dpr = window.device_pixel_ratio();
     let (w, h) = canvas_size(&canvas, dpr);
@@ -194,6 +199,16 @@ async fn run() -> Result<(), String> {
     }
     drop(refs);
     drop(terrain);
+    if let Some((json, png)) = ambient_req {
+        let loaded = match (text(json).await, bytes(png).await) {
+            (Ok(j), Ok(p)) => game.load_ambient(&j, &p),
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        };
+        match loaded {
+            Ok(()) => log("loaded the ambient critters"),
+            Err(e) => log(&format!("ambient critters not loaded, levels have none: {e}")),
+        }
+    }
     let mut levels = Vec::new();
     for req in level_reqs {
         levels.push(text(req).await?);

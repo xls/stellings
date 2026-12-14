@@ -59,6 +59,7 @@ val syncGameAssets = tasks.register<Sync>("syncGameAssets") {
         include("full/*.json", "full/*.png")
         include("levels/*.json")
         include("terrain/*.png")
+        include("ambient/ambient.json", "ambient/ambient.png")
         // No meta.image: not an atlas page.
         exclude("full/stardust.json")
     }

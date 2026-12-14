@@ -2,8 +2,8 @@
 //!
 //! Gradle copies them into the APK `assets` folder with this layout:
 //! `fonts/Fredoka.ttf`, `fonts/Fredoka-Bold.ttf`, `full/*.json` and `full/*.png` (atlas pages),
-//! `levels/*.json`, `terrain/*.png`. AAssetDir lists the files of one folder (not subfolders), which is all
-//! this needs, so no manifest file is generated.
+//! `levels/*.json`, `terrain/*.png`, `ambient/ambient.json` and `ambient/ambient.png`. AAssetDir lists
+//! the files of one folder (not subfolders), which is all this needs, so no manifest file is generated.
 
 use std::ffi::{CStr, CString};
 
@@ -20,6 +20,8 @@ pub struct Assets {
     levels: Vec<String>,
     /// Terrain textures as (name, png) pairs. Missing files keep the procedural look.
     terrain: Vec<(&'static str, Vec<u8>)>,
+    /// Ambient critter atlas as (json, png). Optional: without it the levels have no critters.
+    ambient: Option<(String, Vec<u8>)>,
 }
 
 impl Assets {
@@ -52,6 +54,12 @@ impl Assets {
             .filter_map(|n| read(am, &format!("terrain/{n}.png")).ok().map(|b| (*n, b)))
             .collect();
 
+        let ambient = read_text(am, "ambient/ambient.json")
+            .and_then(|j| Ok((game::Sprites::page_image(&j)?, j)))
+            .and_then(|(image, j)| Ok((j, read(am, &format!("ambient/{image}"))?)))
+            .map_err(|e| log::warn!("ambient critters: {e}"))
+            .ok();
+
         log::info!(
             "assets: {} atlas pages, {} levels, {} terrain textures",
             pages.len(),
@@ -64,6 +72,7 @@ impl Assets {
             pages,
             levels,
             terrain,
+            ambient,
         })
     }
 
@@ -95,6 +104,11 @@ impl Assets {
             .collect();
         if let Err(e) = game.load_terrain_textures(&refs) {
             log::warn!("terrain textures not loaded, using the procedural look: {e}");
+        }
+        if let Some((json, png)) = &self.ambient
+            && let Err(e) = game.load_ambient(json, png)
+        {
+            log::warn!("ambient critters not loaded, levels have none: {e}");
         }
         let refs: Vec<&str> = self.levels.iter().map(String::as_str).collect();
         match game.load_levels(&refs) {

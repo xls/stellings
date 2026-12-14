@@ -43,7 +43,7 @@ chmod +x "$APP/Contents/MacOS/$BIN"
 sed "s/@VERSION@/$VERSION/g" "$HERE/Info.plist" > "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
-for d in fonts full levels terrain; do
+for d in fonts full levels terrain ambient; do
     cp -R "assets/$d" "$APP/Contents/Resources/assets/$d"
 done
 

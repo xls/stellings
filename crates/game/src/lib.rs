@@ -14,6 +14,7 @@ mod juice;
 pub mod save;
 mod screens;
 pub mod sound;
+pub mod ambient;
 pub mod sprites;
 pub mod text;
 mod ui;
@@ -132,6 +133,10 @@ pub struct Game {
     terrain_full_upload: bool,
     quads: Vec<Quad>,
     sprites: Option<Sprites>,
+    /// Ambient critter atlas. Optional: without it the level has no critters.
+    ambient_sprites: Option<Sprites>,
+    /// Cosmetic critters; they read the world and never change it.
+    ambient: ambient::Ambient,
     font: Option<Font>,
     /// Heavier font for titles and numbers; falls back to `font`.
     bold: Option<Font>,
@@ -219,6 +224,7 @@ impl Game {
     ) -> Result<Self, String> {
         let renderer = Renderer::new(instance, surface, width, height).await?;
         let level = Level::first_slice();
+        let ambient = ambient::Ambient::new(&World::new(level.clone()));
         let mut game = Self {
             renderer,
             levels: vec![level.clone()],
@@ -239,6 +245,8 @@ impl Game {
             terrain_full_upload: true,
             quads: Vec::new(),
             sprites: None,
+            ambient_sprites: None,
+            ambient,
             font: None,
             bold: None,
             ui_scale: 1.0,
@@ -304,7 +312,17 @@ impl Game {
             None => self.sprite_page_base = Some(self.renderer.page_count()),
         }
         self.sprites = None;
+        // pages added after the base are gone now; shells load the ambient atlas again
+        self.ambient_sprites = None;
         self.sprites = Some(Sprites::load(&mut self.renderer, pages)?);
+        Ok(())
+    }
+
+    /// Loads the ambient critter atlas, a (json, png bytes) pair. Load it after the sprites.
+    /// Optional: without it the levels have no critters.
+    pub fn load_ambient(&mut self, json: &str, png: &[u8]) -> Result<(), String> {
+        self.ambient_sprites = None;
+        self.ambient_sprites = Some(Sprites::load(&mut self.renderer, &[(json, png)])?);
         Ok(())
     }
 
@@ -489,6 +507,7 @@ impl Game {
 
     pub fn restart(&mut self) {
         self.world = World::new(self.level.clone());
+        self.ambient = ambient::Ambient::new(&self.world);
         self.terrain_full_upload = true;
         self.pits_dirty = true;
         self.release_ask = None;
@@ -798,6 +817,9 @@ impl Game {
             self.update_particles(dt as f32 * speed as f32);
         }
         self.update_camera(dt as f32);
+        if self.screen == Screen::Playing && self.ambient_sprites.is_some() {
+            self.ambient.update((dt * speed) as f32, &self.world);
+        }
         if self.screen == Screen::Playing {
             self.check_outcome();
         }

@@ -91,7 +91,7 @@ pub fn feedback_code(f: Feedback) -> u32 {
 // ---- asset loading (same rules as shells/desktop) ----
 
 /// Loads the font, the bold font, the atlas pages and the levels from `dir`.
-/// `dir` holds `fonts/`, `full/`, `levels/` and `terrain/`. Missing parts fall back to built-in defaults.
+/// `dir` holds `fonts/`, `full/`, `levels/`, `terrain/` and `ambient/`. Missing parts fall back to built-in defaults.
 fn load_assets(game: &mut Game, dir: &Path) {
     match std::fs::read(dir.join("fonts").join("Fredoka.ttf")).map_err(|e| e.to_string()).and_then(|t| game.load_font(&t)) {
         Ok(()) => {}
@@ -108,6 +108,10 @@ fn load_assets(game: &mut Game, dir: &Path) {
     match load_terrain(game, &dir.join("terrain")) {
         Ok(n) => eprintln!("loaded {n} terrain textures"),
         Err(e) => eprintln!("terrain textures not loaded, using the procedural look: {e}"),
+    }
+    match load_ambient(game, &dir.join("ambient")) {
+        Ok(()) => eprintln!("loaded the ambient critters"),
+        Err(e) => eprintln!("ambient critters not loaded, levels have none: {e}"),
     }
     match load_levels(game, &dir.join("levels")) {
         Ok(n) => eprintln!("loaded {n} levels"),
@@ -145,6 +149,14 @@ fn load_terrain(game: &mut Game, dir: &Path) -> Result<usize, String> {
         game::TERRAIN_TEXTURES.iter().filter_map(|n| std::fs::read(dir.join(format!("{n}.png"))).ok().map(|b| (*n, b))).collect();
     let refs: Vec<(&str, &[u8])> = files.iter().map(|(n, b)| (*n, b.as_slice())).collect();
     game.load_terrain_textures(&refs)
+}
+
+/// Loads ambient/ambient.json and its image. Optional.
+fn load_ambient(game: &mut Game, dir: &Path) -> Result<(), String> {
+    let json = std::fs::read_to_string(dir.join("ambient.json")).map_err(|e| format!("ambient.json: {e}"))?;
+    let image = game::Sprites::page_image(&json)?;
+    let png = std::fs::read(dir.join(&image)).map_err(|e| format!("{image}: {e}"))?;
+    game.load_ambient(&json, &png)
 }
 
 /// Loads levels/*.json in file name order.

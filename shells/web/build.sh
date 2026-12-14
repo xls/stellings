@@ -71,6 +71,10 @@ terrain = ["terrain/" + n for n in sorted(os.listdir(os.path.join(src, "terrain"
 for t in terrain:
     copy(t)
 manifest = {"font": fonts[0], "bold_font": fonts[1], "sprites": sprites, "levels": levels, "terrain": terrain}
+if os.path.isfile(os.path.join(src, "ambient", "ambient.json")):
+    copy("ambient/ambient.json")
+    copy("ambient/ambient.png")
+    manifest["ambient"] = {"json": "ambient/ambient.json", "image": "ambient/ambient.png"}
 with open(os.path.join(dst, "manifest.json"), "w", encoding="ascii", newline="\n") as fh:
     json.dump(manifest, fh, indent=1)
     fh.write("\n")

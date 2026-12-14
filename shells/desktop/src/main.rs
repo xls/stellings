@@ -285,6 +285,19 @@ fn reload_sprites(game: &mut Game) {
         Ok(n) => println!("loaded {n} terrain textures"),
         Err(e) => eprintln!("terrain textures not loaded, using the procedural look: {e}"),
     }
+    match load_ambient(game) {
+        Ok(()) => println!("loaded the ambient critters"),
+        Err(e) => eprintln!("ambient critters not loaded, levels have none: {e}"),
+    }
+}
+
+/// Loads assets/ambient/ambient.json and its image. Optional.
+fn load_ambient(game: &mut Game) -> Result<(), String> {
+    let dir = assets_dir().ok_or("no assets folder found")?.join("ambient");
+    let json = std::fs::read_to_string(dir.join("ambient.json")).map_err(|e| format!("ambient.json: {e}"))?;
+    let image = game::Sprites::page_image(&json)?;
+    let png = std::fs::read(dir.join(&image)).map_err(|e| format!("{image}: {e}"))?;
+    game.load_ambient(&json, &png)
 }
 
 fn main() {
