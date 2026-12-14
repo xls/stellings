@@ -21,7 +21,7 @@ const NOI_OFF: u8 = 0x80;
 const SAW_OFF: u8 = 0x20;
 
 /// Effect table, in the same order as `crate::Sfx`.
-pub static SFX: [SfxDef; 23] = [
+pub static SFX: [SfxDef; 24] = [
     // Spawn: portal whoosh, noise swelling up then falling away
     SfxDef {
         ad: 0x8a,
@@ -198,5 +198,20 @@ pub static SFX: [SfxDef; 23] = [
         ad: 0x01,
         sr: 0x00,
         steps: &[s(1, NOI, 88, 0, 0), s(1, TRI, 76, 0, 0), s(2, TRI_OFF, 0, -300, 0)],
+    },
+    // Star: bright rising chime for a star earned
+    SfxDef {
+        ad: 0x00,
+        sr: 0xa9,
+        steps: &[
+            s(2, PUL, 79, 0, 0x300),
+            s(2, PUL, 84, 0, 0),
+            s(2, PUL, 88, 0, 0),
+            s(2, PUL, 91, 0, 0),
+            s(3, TRI, 96, 0, 0),
+            s(3, TRI, 91, 0, 0),
+            s(3, TRI, 96, 0, 0),
+            s(14, TRI_OFF, 0, 0, 0),
+        ],
     },
 ];

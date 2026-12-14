@@ -31,6 +31,10 @@ pub(crate) const DOUBLE_TAP_SECS: f64 = 0.35;
 pub(crate) const RELEASE_ASK_SECS: f64 = 2.0;
 /// The result banner shows this long before Enter or a press moves on.
 pub(crate) const RESULT_HOLD_SECS: f64 = 0.6;
+/// Result sequence, in seconds after the outcome: the panel slides in, then the saved count runs up.
+pub(crate) const RESULT_PANEL_AT: f32 = 0.5;
+pub(crate) const RESULT_PANEL_SECS: f32 = 0.26;
+pub(crate) const RESULT_COUNT_AT: f32 = 0.8;
 pub(crate) const NUKE_CONFIRM_SECS: f64 = 2.5;
 /// Hold time on a job card before its description shows on touch screens.
 pub(crate) const LONG_PRESS_SECS: f64 = 0.45;
@@ -39,6 +43,8 @@ pub(crate) const HUD_BTN: f32 = 46.0;
 /// Smallest safe area, in logical pixels, that menus are designed for. Menus scale down below it.
 pub(crate) const MENU_W: f32 = 560.0;
 pub(crate) const MENU_H: f32 = 380.0;
+/// Height of the result panel in logical pixels.
+pub(crate) const RESULT_H: f32 = 22.0 + 40.0 + 14.0 + 22.0 + 16.0 + 24.0 + 10.0 + 18.0 + 10.0 + 44.0 + 16.0 + 54.0 + 22.0;
 
 /// Top-level screens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -353,13 +359,17 @@ impl Game {
         let avail = hud.band_top - it - 20.0 * s;
         let title_w = self.bold_font().map_or(0.0, |b| b.measure(self.result_title().0, 40.0));
         let w = (title_w + 80.0).max(580.0);
-        let h = 22.0 + 40.0 + 12.0 + 22.0 + 6.0 + 18.0 + 6.0 + 22.0 + 22.0 + 54.0 + 22.0;
+        let h = RESULT_H;
         let s = s.min(avail / h).min(self.safe_rect().w / (w + 20.0));
         let sw = self.renderer.size().0 as f32;
         let panel = Rect::new((sw - w * s) * 0.5, (it + hud.band_top - h * s) * 0.5, w * s, h * s);
-        let has_next = outcome == Outcome::Won && self.level_index + 1 < self.levels.len();
-        let buttons: &[Ui] = if has_next { &[Ui::Next, Ui::Retry, Ui::Levels] } else { &[Ui::Retry, Ui::Levels] };
-        let (bw, gap) = (160.0 * s, 14.0 * s);
+        let last = self.level_index + 1 >= self.levels.len();
+        let buttons: &[Ui] = match outcome {
+            Outcome::Won if last => &[Ui::Levels, Ui::Title],
+            Outcome::Won => &[Ui::Next, Ui::Retry, Ui::Levels],
+            _ => &[Ui::Retry, Ui::Levels],
+        };
+        let (bw, gap) = (if outcome == Outcome::Won && last { 230.0 } else { 160.0 } * s, 14.0 * s);
         let total = buttons.len() as f32 * bw + (buttons.len() - 1) as f32 * gap;
         let x0 = panel.x + (panel.w - total) * 0.5;
         let y = panel.y + panel.h - (22.0 + 54.0) * s;
@@ -371,9 +381,64 @@ impl Game {
     pub(crate) fn result_title(&self) -> (&'static str, [f32; 4]) {
         let last = self.level_index + 1 >= self.levels.len();
         match self.shown_outcome() {
-            Outcome::Won if last => ("Every level complete", GOOD),
+            Outcome::Won if last => ("You did it!", ACCENT),
             Outcome::Won => ("Level complete", GOOD),
-            _ => ("Not enough Stellars saved", BAD),
+            _ if self.world.saved + 2 >= self.level.quota => ("So close!", ACCENT),
+            _ => ("Try again", BAD),
+        }
+    }
+
+    /// Seconds since the level ended.
+    pub(crate) fn result_t(&self) -> f32 {
+        (self.time - self.outcome_since) as f32
+    }
+
+    /// Length of the saved count-up: 25 a second, 0.4 to 1.2 seconds.
+    pub(crate) fn count_secs(&self) -> f32 {
+        (self.world.saved as f32 / 25.0).clamp(0.4, 1.2)
+    }
+
+    /// Saved number the count-up shows at result time `t`.
+    pub(crate) fn count_at(&self, t: f32) -> f32 {
+        self.world.saved as f32 * ((t - RESULT_COUNT_AT) / self.count_secs()).clamp(0.0, 1.0)
+    }
+
+    /// Result time at which the count-up reaches `n`.
+    pub(crate) fn count_time(&self, n: u32) -> f32 {
+        RESULT_COUNT_AT + self.count_secs() * (n as f32 / self.world.saved.max(1) as f32).min(1.0)
+    }
+
+    /// Result time at which the buttons appear and take presses.
+    pub(crate) fn buttons_at(&self) -> f32 {
+        RESULT_COUNT_AT + self.count_secs() + 0.15
+    }
+
+    /// True once the result buttons show and may be pressed.
+    pub(crate) fn result_ready(&self) -> bool {
+        self.result_t() as f64 >= (self.buttons_at() as f64).max(RESULT_HOLD_SECS)
+    }
+
+    /// The attempt that just ended earns the star.
+    pub(crate) fn star_earned_now(&self) -> bool {
+        self.shown_outcome() == Outcome::Won && self.world.saved >= self.star_target
+    }
+
+    /// Plays the one-shot moments of the result sequence: a tap when the count passes the
+    /// quota, the star chime when it reaches the star target.
+    pub(crate) fn update_result(&mut self) {
+        let o = self.shown_outcome();
+        if o == Outcome::Running || self.seen_outcome != o {
+            return;
+        }
+        let t = self.result_t();
+        if o == Outcome::Won && self.result_flags & 1 == 0 && t >= self.count_time(self.level.quota) {
+            self.result_flags |= 1;
+            self.emit(crate::Feedback::Haptic(crate::Haptic::Light));
+        }
+        if self.star_earned_now() && self.result_flags & 2 == 0 && t >= self.count_time(self.star_target) {
+            self.result_flags |= 2;
+            self.emit(crate::Feedback::Sound(crate::Cue::Star));
+            self.emit(crate::Feedback::Haptic(crate::Haptic::Success));
         }
     }
 

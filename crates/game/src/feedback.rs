@@ -28,6 +28,8 @@ pub enum Cue {
     Nuke,
     /// Soft tick for each of a ramp builder's last planks.
     PlankLow,
+    /// A star earned at the end of a level.
+    Star,
 }
 
 /// Music to play. `Level(n)` picks one of the in-game loops, n in 0..4.

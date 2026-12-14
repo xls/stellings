@@ -91,7 +91,7 @@ impl Game {
                 }
             }
             // the banner shows for a moment first, so a press meant for Finish does not skip it
-            Key::NextLevel if self.seen_outcome == Outcome::Running || self.time - self.outcome_since < RESULT_HOLD_SECS => {}
+            Key::NextLevel if self.seen_outcome == Outcome::Running || !self.result_ready() => {}
             Key::NextLevel => {
                 let next = self.level_index + 1;
                 if next < self.levels.len() && self.unlocked(next) {
@@ -284,8 +284,8 @@ impl Game {
     fn press_ui(&mut self, id: u64, x: f32, y: f32) -> bool {
         let hit = self.hit_ui(x, y).map(|(u, _)| u);
         // the result buttons wait a moment, so a tap meant for a walker does not skip the banner
-        let fresh_result = self.time - self.outcome_since < RESULT_HOLD_SECS;
-        let hit = hit.filter(|u| !(fresh_result && matches!(u, Ui::Next | Ui::Retry | Ui::Levels) && self.screen == Screen::Playing));
+        let fresh_result = !self.result_ready();
+        let hit = hit.filter(|u| !(fresh_result && matches!(u, Ui::Next | Ui::Retry | Ui::Levels | Ui::Title) && self.screen == Screen::Playing));
         if hit.is_none() && !self.modal() {
             return false;
         }

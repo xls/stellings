@@ -213,6 +213,10 @@ pub struct Game {
     levels_staggered: bool,
     /// Last item released after a press, and when: its button springs back.
     released: Option<(Ui, f64)>,
+    /// Best result of this level before the attempt that just ended.
+    result_best_before: u32,
+    /// One-shot moments of the result sequence already played: 1 quota passed, 2 star earned.
+    result_flags: u8,
 }
 
 impl Game {
@@ -296,6 +300,8 @@ impl Game {
             levels_since: -10.0,
             levels_staggered: false,
             released: None,
+            result_best_before: 0,
+            result_flags: 0,
         };
         game.restart();
         game.play_music(Tune::Title);
@@ -621,6 +627,7 @@ impl Game {
         self.screen_seen = self.screen;
         self.levels_since = -10.0;
         self.levels_staggered = true;
+        self.result_flags = u8::MAX;
     }
 
     fn debug_screen_inner(&mut self, name: &str) {
@@ -822,6 +829,11 @@ impl Game {
         }
         if self.screen == Screen::Playing {
             self.check_outcome();
+            self.update_result();
+            // confetti keeps falling while the result shows, even when the level ended paused
+            if self.frozen() && self.shown_outcome() != Outcome::Running && self.overlay.is_none() {
+                self.update_particles(dt as f32);
+            }
         }
         self.upload_terrain();
         if self.pits_dirty && self.time - self.pits_at >= 0.5 {
@@ -876,7 +888,13 @@ impl Game {
                 Outcome::Running => {}
             }
             if outcome != Outcome::Running {
+                self.result_best_before = self.record(self.level_index).map_or(0, |r| r.best);
+                self.result_flags = 0;
                 self.record_result(outcome == Outcome::Won);
+            }
+            if outcome == Outcome::Won {
+                let e = self.level.exit;
+                self.spawn_fx(Fx::Confetti { x: e.x + e.w / 2, y: e.y + e.h / 3 });
             }
             self.seen_outcome = outcome;
             self.outcome_since = self.time;

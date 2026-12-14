@@ -146,10 +146,12 @@ pub enum Sfx {
     Release,
     /// Soft tick for each of a ramp builder's last planks.
     PlankLow,
+    /// A star earned at the end of a level.
+    Star,
 }
 
 impl Sfx {
-    pub const ALL: [Sfx; 23] = [
+    pub const ALL: [Sfx; 24] = [
         Sfx::Spawn,
         Sfx::Select,
         Sfx::Assign,
@@ -173,6 +175,7 @@ impl Sfx {
         Sfx::Nuke,
         Sfx::Release,
         Sfx::PlankLow,
+        Sfx::Star,
     ];
 
     pub fn name(self) -> &'static str {
@@ -200,6 +203,7 @@ impl Sfx {
             Sfx::Nuke => "nuke",
             Sfx::Release => "release",
             Sfx::PlankLow => "plank_low",
+            Sfx::Star => "star",
         }
     }
 
@@ -207,7 +211,7 @@ impl Sfx {
     /// 3 = outcome and error cues, 2 = actions, 1 = repetitive work and ticks.
     pub fn priority(self) -> u8 {
         match self {
-            Sfx::Saved | Sfx::Splat | Sfx::Denied | Sfx::Freeze | Sfx::Drown | Sfx::Nuke => 3,
+            Sfx::Saved | Sfx::Splat | Sfx::Denied | Sfx::Freeze | Sfx::Drown | Sfx::Nuke | Sfx::Star => 3,
             Sfx::Dig | Sfx::Tunnel | Sfx::Plank | Sfx::Countdown | Sfx::Spawn => 1,
             _ => 2,
         }

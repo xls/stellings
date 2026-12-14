@@ -627,33 +627,159 @@ impl Game {
         let s = l.s;
         let p = l.panel;
         let cx = p.x + p.w * 0.5;
-        let outcome = self.world.outcome();
+        let outcome = self.shown_outcome();
+        let won = outcome == Outcome::Won;
+        let ending = won && self.level_index + 1 >= self.levels.len();
+        let t = self.result_t();
+        let now = self.time as f32;
         let (title, col) = self.result_title();
+        let (saved, total, quota) = (self.world.saved, self.level.walker_count, self.level.quota);
+
+        // a loss greys the world out first; the last level gets a full ending card
+        if !won {
+            let a = anim::ease_out_cubic(t / 0.4);
+            self.fill_screen(q, [0.06, 0.06, 0.09, 0.35 * a]);
+        }
+        if ending {
+            let a = anim::ease_out_cubic((t - 0.3) / 0.6);
+            self.fill_screen(q, [BACKDROP[0], BACKDROP[1], BACKDROP[2], 0.9 * a]);
+            let full = self.screen_rect();
+            for i in 0..90 {
+                let tw = 0.5 + 0.5 * (now * (0.6 + hash(i, 3) * 1.6) + hash(i, 4) * 6.3).sin();
+                circle(q, hash(i, 1) * full.w, hash(i, 2) * full.h, (1.5 + hash(i, 5) * 2.5) * s, [1.0, 0.97, 0.85, (0.2 + 0.6 * tw) * a]);
+            }
+            // a parade of Stellars along the bottom edge
+            let k = 3.0 * s;
+            let span = full.w + 200.0 * s;
+            for i in 0..8 {
+                let x = (now * 60.0 * s + i as f32 * span / 8.0) % span - 100.0 * s;
+                let k0 = q.len();
+                self.anim_screen(q, "walk", (now * sim::TICK_RATE as f32) as u32 + i * 7, x, full.h - 14.0 * s, k, false);
+                anim::fade(&mut q[k0..], a);
+            }
+        }
+        if t < RESULT_PANEL_AT {
+            return;
+        }
+        let k0 = q.len();
         self.panel(q, p, s);
         let mut y = p.y + 22.0 * s;
         centered(b, q, title, cx, y, 40.0 * s, col);
-        y += 52.0 * s;
-        let line = format!("Saved {} of {}, needed {}", self.world.saved, self.level.walker_count, self.level.quota);
-        centered(f, q, &line, cx, y, 22.0 * s, TEXT);
-        y += 28.0 * s;
-        let best = self.record(self.level_index).map_or(0, |r| r.best);
-        centered(f, q, &format!("Best {best} of {}", self.level.walker_count), cx, y, 18.0 * s, MUTED);
-        y += 26.0 * s;
-        let all = self.record(self.level_index).is_some_and(|r| r.all);
-        let goal = if all {
-            format!("Star earned: {} saved", self.star_target)
+        y += 54.0 * s;
+
+        // saved count-up
+        let n = self.count_at(t).floor() as u32;
+        let line = if ending {
+            let stars = (0..self.levels.len()).filter(|&i| self.record(i).is_some_and(|r| r.all)).count();
+            format!("Every level complete - stars {stars} / {}", self.levels.len())
+        } else if won {
+            format!("Saved {n} of {total} - needed {quota}")
         } else {
-            format!("Star: save {} of {}", self.star_target, self.level.walker_count)
+            format!("Saved {n} of {total} - need {quota}")
         };
-        let gc = if all { ACCENT } else { MUTED };
-        let goal = goal.as_str();
-        let gs = 17.0 * s;
-        let gw = f.measure(goal, gs) + 26.0 * s;
-        star(q, cx - gw * 0.5 + 9.0 * s, y + gs * 0.62, 20.0 * s, if all { ACCENT } else { [0.30, 0.32, 0.44, 1.0] });
-        f.draw(q, goal, cx - gw * 0.5 + 26.0 * s, y, gs, gc);
-        for &(u, r) in &l.items {
-            let primary = matches!((u, outcome), (Ui::Next, _) | (Ui::Retry, Outcome::Lost));
-            self.button(q, u, r, u.label(), s, primary);
+        centered(f, q, &line, cx, y, 22.0 * s, TEXT);
+        y += 38.0 * s;
+
+        // quota bar: progress, a notch at the quota, a star over the star target
+        let (bw, bh) = (260.0 * s, 10.0 * s);
+        let bx = cx - bw * 0.5;
+        let frac = |v: f32| (v / total.max(1) as f32).clamp(0.0, 1.0);
+        if ending {
+            // the ending shows a big star for the stars collected in place of the bar
+            let pp = anim::pop((t - RESULT_COUNT_AT) / 0.4, 1.3, 0.5);
+            let ks = q.len();
+            star(q, cx, y + 40.0 * s, 72.0 * s, ACCENT);
+            anim::transform(&mut q[ks..], cx, y + 40.0 * s, pp, pp, 0.0, 0.0, pp.min(1.0));
+        }
+        let bar_q = q.len();
+        q.push(Quad::rounded(Space::Screen, bx, y, bw, bh, bh * 0.5, TRACK));
+        let fill = if n >= quota { GOOD } else if won { ACCENT } else { BAD };
+        let fw = bw * frac(self.count_at(t));
+        if fw > 0.5 {
+            q.push(Quad::rounded(Space::Screen, bx, y, fw.max(bh), bh, bh * 0.5, fill));
+        }
+        let flash = 1.0 - ((t - self.count_time(quota)) / 0.3).clamp(0.0, 1.0);
+        if won && t >= self.count_time(quota) && flash > 0.0 {
+            let g = Rect::new(bx, y, bw, bh).grow(4.0 * s * flash);
+            q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, g.h * 0.5, [1.0, 1.0, 1.0, 0.5 * flash]));
+        }
+        let qx = bx + bw * frac(quota as f32);
+        q.push(Quad::rounded(Space::Screen, qx - 1.5 * s, y - 4.0 * s, 3.0 * s, bh + 8.0 * s, 1.5 * s, TEXT));
+        let sx = bx + bw * frac(self.star_target as f32);
+        let star_lit = self.star_earned_now() && t >= self.count_time(self.star_target);
+        star(q, sx, y + bh + 9.0 * s, 13.0 * s, if star_lit { ACCENT } else { [0.45, 0.47, 0.60, 1.0] });
+        if ending {
+            q.truncate(bar_q);
+        }
+        y += 30.0 * s;
+
+        // best, or a new best that pops in when the count ends
+        let count_end = RESULT_COUNT_AT + self.count_secs();
+        if saved > self.result_best_before && saved > 0 && !ending {
+            let pp = anim::pop((t - count_end) / 0.3, 1.25, 0.5);
+            if pp > 0.0 {
+                let kb = q.len();
+                centered(b, q, "New best!", cx, y, 18.0 * s, ACCENT);
+                anim::transform(&mut q[kb..], cx, y + 9.0 * s, pp, pp, 0.0, 0.0, pp.min(1.0));
+            }
+        } else if !ending {
+            let best = self.record(self.level_index).map_or(0, |r| r.best);
+            centered(f, q, &format!("Best {best} of {total}"), cx, y, 18.0 * s, MUTED);
+        }
+        y += 28.0 * s;
+
+        // the star: grey until the count reaches the target, then it pops with a burst
+        if !ending {
+            let earned = self.star_earned_now();
+            let goal = if earned { "Star earned!".to_string() } else { format!("Star: save {} of {total}", self.star_target) };
+            let gs = 20.0 * s;
+            let ss = 44.0 * s;
+            let gw = ss + 12.0 * s + f.measure(&goal, gs);
+            let (scx, scy) = (cx - gw * 0.5 + ss * 0.5, y + ss * 0.5);
+            let t_star = self.count_time(self.star_target);
+            if earned && t >= t_star {
+                let st = (t - t_star) / 0.35;
+                let sc = anim::pop(st, 1.4, 0.55);
+                // eight sparks fly out and fade
+                let bt = ((t - t_star) / 0.6).clamp(0.0, 1.0);
+                if bt < 1.0 {
+                    for i in 0..8 {
+                        let ang = i as f32 * std::f32::consts::TAU / 8.0 + 0.3;
+                        let r = ss * (0.4 + 0.9 * anim::ease_out_cubic(bt));
+                        let d = 7.0 * s * (1.0 - bt);
+                        circle(q, scx + ang.cos() * r, scy + ang.sin() * r, d, [1.0, 0.92, 0.5, 1.0 - bt]);
+                    }
+                }
+                let ks = q.len();
+                star(q, scx, scy, ss, ACCENT);
+                anim::transform(&mut q[ks..], scx, scy, sc, sc, 0.0, 0.0, 1.0);
+                f.draw(q, &goal, scx + ss * 0.5 + 12.0 * s, scy - gs * 0.62, gs, ACCENT);
+            } else {
+                star(q, scx, scy, ss, [0.30, 0.32, 0.44, 1.0]);
+                let shown = if earned { format!("Star: save {} of {total}", self.star_target) } else { goal };
+                f.draw(q, &shown, scx + ss * 0.5 + 12.0 * s, scy - gs * 0.62, gs, MUTED);
+            }
+        }
+
+        // buttons fade in last; the primary one breathes
+        let ba = anim::ease_out_cubic((t - self.buttons_at()) / 0.2);
+        if ba > 0.0 {
+            for &(u, r) in &l.items {
+                let primary = matches!((u, outcome), (Ui::Next, _) | (Ui::Retry, Outcome::Lost)) || (ending && u == Ui::Levels);
+                let label = if ending && u == Ui::Levels { "Replay for stars" } else { u.label() };
+                let kb = q.len();
+                self.button(q, u, r, label, s, primary);
+                let pulse = if primary { 1.0 + 0.02 * (1.0 - (now * std::f32::consts::TAU).cos()) } else { 1.0 };
+                anim::transform(&mut q[kb..], r.x + r.w * 0.5, r.y + r.h * 0.5, pulse, pulse, 0.0, 0.0, ba);
+            }
+        }
+
+        // the whole panel slides up, scales and fades in
+        let pi = (t - RESULT_PANEL_AT) / RESULT_PANEL_SECS;
+        if pi < 1.0 {
+            let sc = anim::lerp(0.92, 1.0, anim::ease_out_back(pi));
+            let dy = 24.0 * s * (1.0 - anim::ease_out_cubic(pi));
+            anim::transform(&mut q[k0..], cx, p.y + p.h * 0.5, sc, sc, 0.0, dy, anim::ease_out_cubic(pi));
         }
     }
 

@@ -29,6 +29,7 @@ pub fn sfx(c: Cue) -> Sfx {
         Cue::Countdown => Sfx::Countdown,
         Cue::Nuke => Sfx::Nuke,
         Cue::PlankLow => Sfx::PlankLow,
+        Cue::Star => Sfx::Star,
     }
 }
 

@@ -8,7 +8,7 @@ use sim::{Material, State, Terrain, World, walker};
 use crate::Game;
 
 /// Most particles alive at once. New ones are dropped above it.
-pub(crate) const MAX_PARTICLES: usize = 320;
+pub(crate) const MAX_PARTICLES: usize = 480;
 /// A walker that moved further than this in one tick (either axis) is drawn at its new place at once.
 pub(crate) const SNAP_PX: i32 = 8;
 /// Shortest real time between two work cues (dig, tunnel, plank), all together.
@@ -99,6 +99,8 @@ pub(crate) enum Fx {
     Shards { x: i32, y: i32 },
     Leaves { x: i32, y: i32, dir: i32 },
     Burst { x: i32, y: i32 },
+    /// Celebration at the gate when a level is won.
+    Confetti { x: i32, y: i32 },
 }
 
 /// Drawn position between the previous and the current tick. Large jumps snap.
@@ -420,6 +422,23 @@ impl Game {
                     drag: 1.5,
                     shape: Shape::Dot,
                 });
+            }
+            Fx::Confetti { x, y } => {
+                let colors = [[1.0, 0.80, 0.30], [0.40, 0.90, 0.55], [1.0, 1.0, 1.0], [0.6, 0.75, 1.0]];
+                for shape in [Shape::Star, Shape::Dot] {
+                    self.spray(x as f32 + 0.5, y as f32, &Spray {
+                        n: 20,
+                        colors: &colors,
+                        angle: (UP - 1.0, UP + 1.0),
+                        speed: (40.0, 110.0),
+                        life: (1.2, 2.0),
+                        size: (2.0, 3.6),
+                        spread: (4.0, 2.0),
+                        grav: 60.0,
+                        drag: 0.9,
+                        shape,
+                    });
+                }
             }
         }
     }
