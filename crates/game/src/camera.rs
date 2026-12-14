@@ -9,6 +9,8 @@ use crate::ui::Rect;
 
 /// How fast the follow camera closes on its target, per second.
 const FOLLOW_RATE: f32 = 2.5;
+/// Camera ease from the whole level to the close view after the start.
+pub(crate) const INTRO_SECS: f64 = 0.9;
 /// Keyboard pan speed in logical pixels per second.
 const KEY_PAN_SPEED: f32 = 700.0;
 
@@ -38,9 +40,19 @@ impl Game {
         MAX_VIEW_ZOOM.max(self.default_view_zoom() * 2.5)
     }
 
-    /// Current view zoom: the player's, or the default.
+    /// Current view zoom: the player's, or the default. Before the start the whole level shows,
+    /// and the camera eases in to the default over the first moments.
     pub(crate) fn view_zoom(&self) -> f32 {
-        self.view_zoom.unwrap_or_else(|| self.default_view_zoom()).clamp(1.0, self.max_view_zoom())
+        let z = self.view_zoom.unwrap_or_else(|| crate::anim::lerp(1.0, self.default_view_zoom(), self.intro_blend()));
+        z.clamp(1.0, self.max_view_zoom())
+    }
+
+    /// 0 while the level waits for its start, easing to 1 over `INTRO_SECS` after it.
+    pub(crate) fn intro_blend(&self) -> f32 {
+        if self.ready && self.screen == crate::ui::Screen::Playing {
+            return 0.0;
+        }
+        crate::anim::ease_in_out_cubic(crate::anim::progress(self.time, self.intro_at, INTRO_SECS))
     }
 
     pub(crate) fn camera(&self) -> Camera {
@@ -49,7 +61,11 @@ impl Game {
         let (ww, wh) = self.world_size();
         let zoom = self.fit_zoom() * self.view_zoom();
         let (vw, vh) = (v.w / zoom, v.h / zoom);
-        let (cx, cy) = self.view_center.unwrap_or(self.follow_center);
+        let (cx, cy) = self.view_center.unwrap_or_else(|| {
+            let b = self.intro_blend();
+            let (fx, fy) = self.follow_center;
+            (crate::anim::lerp(ww * 0.5, fx, b), crate::anim::lerp(wh * 0.5, fy, b))
+        });
         let cx = if vw >= ww { ww * 0.5 } else { cx.clamp(vw * 0.5, ww - vw * 0.5) };
         let cy = if vh >= wh { wh * 0.5 } else { cy.clamp(vh * 0.5, wh - vh * 0.5) };
         let origin = [cx - (v.x + v.w * 0.5) / zoom, cy - (v.y + v.h * 0.5) / zoom];

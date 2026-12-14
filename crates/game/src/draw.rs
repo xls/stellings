@@ -34,8 +34,21 @@ impl Game {
         match self.sprites.as_ref() {
             None => self.draw_placeholders(q),
             Some(sp) => {
-                sp.draw(q, "entry_portal", tick, sx, sy - walker::HEIGHT as f32 * 0.5, false);
+                // before the start the closed portal glows softly in place of its first frame, a dot
+                let k = q.len();
+                let portal_tick = if self.ready { 12 } else { tick };
+                sp.draw(q, "entry_portal", portal_tick, sx, sy - walker::HEIGHT as f32 * 0.5, false);
+                if self.ready {
+                    let a = 0.55 + 0.15 * (self.time as f32 * std::f32::consts::PI).sin();
+                    crate::anim::transform(&mut q[k..], sx, sy, 1.0, 1.0, 0.0, 0.0, a);
+                }
+                // the gate pulses while the player studies the level and just after the start
+                let k = q.len();
                 sp.draw(q, "exit_gate", tick, ex, ey, false);
+                let g = self.goal_pulse();
+                if g > 0.0 {
+                    crate::anim::transform(&mut q[k..], ex, ey, 1.0 + 0.15 * g, 1.0 + 0.15 * g, 0.0, 0.0, 1.0);
+                }
                 for s in &self.world.springs {
                     let since = s.last_launch.map(|t| (self.world.tick - t) as u32).unwrap_or(u32::MAX);
                     let done = sp.anim("spring_pad").is_none_or(|a| a.finished_at(since, sp.tick_rate));
@@ -259,7 +272,7 @@ impl Game {
                 bold.unwrap_or(f).draw_shadowed(q, name, right - nw - MARGIN * s, y, size, MUTED);
             }
             // the hint until the first job is given, translucent at the top of the playfield
-            if self.hint_open && !self.level.hint.is_empty() {
+            if self.hint_open && !self.level.hint.is_empty() && !(hud.touch && self.ready) {
                 let hs = (if hud.touch { 14.0 } else { 17.0 }) * s;
                 let lines = wrap(f, &self.level.hint, hs, hud.hint_max_w());
                 let lh = hs * 1.3;
@@ -344,9 +357,31 @@ impl Game {
             f.draw(q, t, r.x + (r.w - f.measure(t, ts)) * 0.5, r.y + (r.h - ts * 1.2) * 0.5, ts, DARK);
         }
 
+        // a bouncing arrow over the gate shows the goal
+        if self.goal_shown() && running {
+            let e = self.world.level.exit;
+            let (gx, gy) = Self::to_screen(cam, e.x as f32 + e.w as f32 * 0.5, e.y as f32 - 8.0);
+            let bob = (self.time as f32 * 2.0 * std::f32::consts::TAU).sin().abs() * 6.0 * s;
+            arrow_down(q, gx, gy - 8.0 * s - bob, 22.0 * s, ACCENT);
+        }
+
         self.draw_hud_buttons(q);
         self.draw_result(q);
         self.draw_ready(q);
+    }
+
+    /// True while the goal arrow shows: before the start and for a moment after it.
+    fn goal_shown(&self) -> bool {
+        self.ready || self.time - self.intro_at < 1.2
+    }
+
+    /// Gate pulse 0..1: a beat every 1.2 s while the goal shows.
+    pub(crate) fn goal_pulse(&self) -> f32 {
+        if !self.goal_shown() {
+            return 0.0;
+        }
+        let ph = (self.time as f32 / 0.6) % 2.0;
+        if ph < 1.0 { (ph * std::f32::consts::PI).sin() } else { 0.0 }
     }
 
     /// Job card: icon, stock badge, short name, and the key number with a mouse.
@@ -525,6 +560,21 @@ pub(crate) fn arrow(q: &mut Vec<Quad>, x: f32, y: f32, dir: i32, size: f32, colo
             let bx = if d > 0.0 { x - (k as f32 + 1.0) * bw } else { x + k as f32 * bw };
             q.push(Quad::new(Space::Screen, bx - grow * 0.25, y - h * 0.5, bw + grow * 0.5, h, col));
         }
+    }
+}
+
+/// Arrow pointing down with its tip at (x, y), built from bars, with a dark outline.
+pub(crate) fn arrow_down(q: &mut Vec<Quad>, x: f32, y: f32, size: f32, color: [f32; 4]) {
+    let n = 6;
+    let bh = size * 0.6 / n as f32;
+    for (grow, col) in [(bh * 0.7, [0.03, 0.03, 0.06, 0.85]), (0.0, color)] {
+        for k in 0..n {
+            let w = size * (k as f32 + 1.0) / n as f32 + grow;
+            q.push(Quad::new(Space::Screen, x - w * 0.5, y - (k as f32 + 1.0) * bh - grow * 0.25, w, bh + grow * 0.5, col));
+        }
+        // the shaft
+        let sw = size * 0.36 + grow;
+        q.push(Quad::new(Space::Screen, x - sw * 0.5, y - size - grow * 0.5, sw, size * 0.42 + grow, col));
     }
 }
 

@@ -796,6 +796,34 @@ impl Game {
         let group = self.level.group.trim();
         let label = if group.is_empty() { format!("Level {}", self.level_index + 1) } else { format!("{group} - Level {}", self.level_index + 1) };
         let tip = self.pause_tip_due().then_some("Tip: you can give jobs while the game is paused");
+        if hud.touch {
+            // a slim pill at the top of the playfield, so the whole level stays in view
+            let goal = format!("Save {} of {}", self.level.quota, self.level.walker_count);
+            let hint = if self.level.hint.is_empty() { tip.unwrap_or("") } else { self.level.hint.as_str() };
+            let (ns, gs, ps, hs) = (16.0 * s, 18.0 * s, 16.0 * s, 13.0 * s);
+            let pad = 14.0 * s;
+            let w = (hud.view.w - 2.0 * MARGIN * s).min(720.0 * s);
+            let max_hint = w - 2.0 * pad;
+            let hint_lines = if hint.is_empty() { Vec::new() } else { wrap(f, hint, hs, max_hint) };
+            let hint_lines: Vec<String> = hint_lines.into_iter().take(2).collect();
+            let h = 34.0 * s + hint_lines.len() as f32 * hs * 1.25 + if hint_lines.is_empty() { 0.0 } else { 6.0 * s };
+            let p = Rect::new(hud.view.x + (hud.view.w - w) * 0.5, hud.view.y + 4.0 * s, w, h);
+            let a = anim::ease_out_cubic(anim::progress(self.time, self.fade_in_at, 0.3));
+            let k0 = q.len();
+            q.push(Quad::rounded(Space::Screen, p.x - 1.5 * s, p.y - 1.5 * s, p.w + 3.0 * s, p.h + 3.0 * s, 18.0 * s, RIM));
+            q.push(Quad::rounded(Space::Screen, p.x, p.y, p.w, p.h, 17.0 * s, [PANEL[0], PANEL[1], PANEL[2], 0.96]));
+            let row = p.y + 8.0 * s;
+            let name = ellipsize(b, &self.level.name, ns, w * 0.36);
+            b.draw(q, &name, p.x + pad, row + 1.0 * s, ns, TEXT);
+            b.draw(q, &goal, p.x + (p.w - b.measure(&goal, gs)) * 0.5, row - 1.0 * s, gs, GOOD);
+            let pulse = 0.75 + 0.25 * (self.time as f32 * 3.0).sin();
+            b.draw(q, prompt, p.x + p.w - pad - b.measure(prompt, ps), row + 1.0 * s, ps, [ACCENT[0], ACCENT[1], ACCENT[2], pulse]);
+            for (k, l) in hint_lines.iter().enumerate() {
+                centered(f, q, l, p.x + p.w * 0.5, row + 26.0 * s + k as f32 * hs * 1.25, hs, MUTED);
+            }
+            anim::transform(&mut q[k0..], 0.0, 0.0, 1.0, 1.0, 0.0, -8.0 * s * (1.0 - a), a);
+            return;
+        }
         let (ls, ns, gs, ps, tss) = (15.0 * s, 26.0 * s, 18.0 * s, 20.0 * s, 15.0 * s);
         let pad = 16.0 * s;
         let left_w = b.measure(&self.level.name, ns).max(f.measure(&label, ls));

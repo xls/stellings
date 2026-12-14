@@ -228,6 +228,8 @@ pub struct Game {
     /// Job stock last frame, and when each count last changed, for the badge bump.
     stock_seen: [u32; Job::COUNT],
     stock_bump: [f64; Job::COUNT],
+    /// When the level started: the camera eases from the whole level to the close view.
+    intro_at: f64,
 }
 
 impl Game {
@@ -319,6 +321,7 @@ impl Game {
             denied: None,
             stock_seen: [0; Job::COUNT],
             stock_bump: [-10.0; Job::COUNT],
+            intro_at: -10.0,
         };
         game.restart();
         game.play_music(Tune::Title);
@@ -581,6 +584,7 @@ impl Game {
             return;
         }
         self.ready = false;
+        self.intro_at = self.time;
         if self.pause_tip_due() {
             self.progress.tips.push(save::TIP_PAUSE.to_string());
             self.save_progress();
@@ -651,6 +655,7 @@ impl Game {
         self.levels_since = -10.0;
         self.levels_staggered = true;
         self.result_flags = u8::MAX;
+        self.intro_at = -10.0;
     }
 
     fn debug_screen_inner(&mut self, name: &str) {
