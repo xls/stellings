@@ -90,7 +90,7 @@ fn mat_at(p: vec2<i32>) -> u32 {
 // ---- terrain textures ----
 // Tile size in world pixels per material layer (soil, rock, plank, crystal). Walkers are about
 // 12 tall on screen (body 10).
-const TILE = array<f32, 4>(88.0, 104.0, 44.0, 72.0);
+const TILE = array<f32, 4>(88.0, 104.0, 44.0, 40.0);
 // Colour grade per layer: brightness and saturation, so walkers stay readable on top.
 const TEX_GAIN = array<f32, 4>(0.92, 0.95, 1.02, 0.9);
 const TEX_SAT = array<f32, 4>(0.85, 0.9, 0.95, 0.8);
@@ -485,6 +485,8 @@ struct Edge {
     depth: f32,
     // normal from the wide blur, valid further from the edge
     wide_n: vec2<f32>,
+    // signed distance from the narrow blur alone, before the texel union, +-8 far away
+    raw: f32,
 };
 
 // Inverse of the narrow blur profile across a level edge (box 5 then box 3): coverage to depth.
@@ -524,6 +526,7 @@ fn edge_at(w: vec2<f32>) -> Edge {
         e.sd = clamp((c.r - 0.5) / max(lr, 0.12), -8.0, 8.0);
         e.n = -gr / lr;
     }
+    e.raw = e.sd;
     // Never erode: every solid texel stays fully covered (union with the exact texel squares).
     // The smooth edge sits slightly outside the staircase and may fill air only close to solid
     // texels, so narrow gaps such as the wedge under a ramp stay open.
@@ -594,6 +597,17 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
             + coverage_at(w + vec2(0.125, 0.375) * o, z) + coverage_at(w + vec2(-0.375, 0.125) * o, z));
     }
 
+    // Ice grows out into open air by up to 2.2 px along noise, so its outline is irregular
+    // instead of the straight texel edge. Drawing only, the solid shape is unchanged.
+    var ice_grow = 0.0;
+    if (e.sd < 0.5 && e.raw > -3.0 && dot(e.n, e.n) > 0.25) {
+        let back = vec2<i32>(floor(w - e.n * (max(-e.raw, 0.0) + 0.6)));
+        if (mat_at(back) == 4u) {
+            ice_grow = 2.2 * smoothstep(0.1, 0.9, vnoise(w * 0.3 + vec2(23.0, 5.0)));
+            cover = max(cover, clamp((e.raw + ice_grow) * z + 0.5, 0.0, 1.0));
+        }
+    }
+
     var bg = vec3(0.0);
     if (cover < 1.0) {
         bg = framed_space(sp, t);
@@ -619,7 +633,7 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
             m = mat_at(vec2<i32>(floor(w - e.n * 2.0)));
         }
         if (m == 0u) {
-            m = 1u;
+            m = select(1u, 4u, ice_grow > 0.0);
         }
         // outside a plank band, an edge pixel takes the other solid neighbour, not plank
         if (m == 3u && e.band < 0.0) {
@@ -639,13 +653,18 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     // ice_k: distance from that line into the ice, 9 far from any other solid.
     var ice_k = 9.0;
     if (m == 4u && m0 == 4u) {
+        // nearest other solid along 8 rays, up to 7 px away
         var near = 9.0;
         var other = 0u;
-        for (var y = -3; y <= 3; y++) {
-            for (var x = -3; x <= 3; x++) {
-                let q = ip + vec2(x, y);
+        for (var k = 0; k < 8; k++) {
+            let dir = vec2<i32>(i32(round(cos(f32(k) * 0.785398))), i32(round(sin(f32(k) * 0.785398))));
+            for (var n = 1; n <= 7; n++) {
+                let q = ip + dir * n;
                 let mq = mat_at(q);
-                if (mq != 0u && mq != 4u) {
+                if (mq == 4u) {
+                    continue;
+                }
+                if (mq != 0u) {
                     let a = max(abs(w - vec2<f32>(q) - 0.5) - 0.5, vec2(0.0));
                     let d = length(a);
                     if (d < near) {
@@ -653,9 +672,11 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
                         other = mq;
                     }
                 }
+                break;
             }
         }
-        let reach = 0.8 + 2.0 * vnoise(w * 0.28 + vec2(7.0, 3.0));
+        // the stone covers most of the ice it touches, so mainly the opening shows ice
+        let reach = 1.2 + 2.4 * vnoise(w * 0.22 + vec2(7.0, 3.0));
         if (near < reach) {
             m = other;
         } else {
@@ -665,7 +686,7 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
 
     // Rim, outline and edge shading all follow the smooth edge. du: depth below an upward-facing
     // edge, growing on steep sides so the rim fades out there.
-    let dist = max(e.sd, 0.0);
+    let dist = select(max(e.sd, 0.0), max(e.raw + ice_grow, 0.0), ice_grow > 0.0 && e.sd < 0.5);
     let up = clamp((-e.n.y - 0.3) / 0.5, 0.0, 1.0);
     let du = dist + (1.0 - up) * 3.0;
     let thick = mix(4.0, 2.2, e.thin);
@@ -698,7 +719,7 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
 
     if (m == 4u) {
         // translucent: a little of the night sky shows through the ice
-        c = mix(c, framed_space(sp, t) * 1.3 + vec3(0.04, 0.10, 0.20), 0.28);
+        c = mix(c, framed_space(sp, t) * 1.3 + vec3(0.06, 0.14, 0.26), 0.42);
         // frosty rim and a thin dark contact line where the ice meets stone
         c = mix(c, vec3(0.86, 0.96, 1.0), (1.0 - smoothstep(0.3, 2.2, ice_k)) * 0.4);
         c *= mix(0.45, 1.0, smoothstep(0.0, max(0.7, 1.2 / z), ice_k));
