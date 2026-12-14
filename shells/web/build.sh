@@ -67,11 +67,14 @@ for name in sorted(os.listdir(os.path.join(src, "full"))):
 levels = ["levels/" + n for n in sorted(os.listdir(os.path.join(src, "levels"))) if n.endswith(".json")]
 for l in levels:
     copy(l)
-manifest = {"font": fonts[0], "bold_font": fonts[1], "sprites": sprites, "levels": levels}
+terrain = ["terrain/" + n for n in sorted(os.listdir(os.path.join(src, "terrain"))) if n.endswith(".png")]
+for t in terrain:
+    copy(t)
+manifest = {"font": fonts[0], "bold_font": fonts[1], "sprites": sprites, "levels": levels, "terrain": terrain}
 with open(os.path.join(dst, "manifest.json"), "w", encoding="ascii", newline="\n") as fh:
     json.dump(manifest, fh, indent=1)
     fh.write("\n")
-print("manifest: %d atlas pages, %d levels" % (len(sprites), len(levels)))
+print("manifest: %d atlas pages, %d levels, %d terrain textures" % (len(sprites), len(levels), len(terrain)))
 PY
 
 echo "built $dist"

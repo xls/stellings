@@ -2,7 +2,7 @@
 //!
 //! Gradle copies them into the APK `assets` folder with this layout:
 //! `fonts/Fredoka.ttf`, `fonts/Fredoka-Bold.ttf`, `full/*.json` and `full/*.png` (atlas pages),
-//! `levels/*.json`. AAssetDir lists the files of one folder (not subfolders), which is all
+//! `levels/*.json`, `terrain/*.png`. AAssetDir lists the files of one folder (not subfolders), which is all
 //! this needs, so no manifest file is generated.
 
 use std::ffi::{CStr, CString};
@@ -18,6 +18,8 @@ pub struct Assets {
     pages: Vec<(String, Vec<u8>)>,
     /// Level files in file name order.
     levels: Vec<String>,
+    /// Terrain textures as (name, png) pairs. Missing files keep the procedural look.
+    terrain: Vec<(&'static str, Vec<u8>)>,
 }
 
 impl Assets {
@@ -45,16 +47,23 @@ impl Assets {
             .map(|n| read_text(am, &format!("levels/{n}")))
             .collect::<Result<Vec<_>, _>>()?;
 
+        let terrain: Vec<(&'static str, Vec<u8>)> = game::TERRAIN_TEXTURES
+            .iter()
+            .filter_map(|n| read(am, &format!("terrain/{n}.png")).ok().map(|b| (*n, b)))
+            .collect();
+
         log::info!(
-            "assets: {} atlas pages, {} levels",
+            "assets: {} atlas pages, {} levels, {} terrain textures",
             pages.len(),
-            levels.len()
+            levels.len(),
+            terrain.len()
         );
         Ok(Self {
             font,
             bold_font,
             pages,
             levels,
+            terrain,
         })
     }
 
@@ -78,6 +87,14 @@ impl Assets {
             .collect();
         if let Err(e) = game.load_sprites(&refs) {
             log::warn!("sprites not loaded, using placeholders: {e}");
+        }
+        let refs: Vec<(&str, &[u8])> = self
+            .terrain
+            .iter()
+            .map(|(n, b)| (*n, b.as_slice()))
+            .collect();
+        if let Err(e) = game.load_terrain_textures(&refs) {
+            log::warn!("terrain textures not loaded, using the procedural look: {e}");
         }
         let refs: Vec<&str> = self.levels.iter().map(String::as_str).collect();
         match game.load_levels(&refs) {

@@ -267,10 +267,23 @@ fn load_levels(game: &mut Game) -> Result<usize, String> {
     game.load_levels(&refs)
 }
 
+/// Loads assets/terrain/<name>.png for each name in game::TERRAIN_TEXTURES. Missing files are skipped.
+fn load_terrain(game: &mut Game) -> Result<usize, String> {
+    let dir = assets_dir().ok_or("no assets folder found")?.join("terrain");
+    let files: Vec<(&str, Vec<u8>)> =
+        game::TERRAIN_TEXTURES.iter().filter_map(|n| std::fs::read(dir.join(format!("{n}.png"))).ok().map(|b| (*n, b))).collect();
+    let refs: Vec<(&str, &[u8])> = files.iter().map(|(n, b)| (*n, b.as_slice())).collect();
+    game.load_terrain_textures(&refs)
+}
+
 fn reload_sprites(game: &mut Game) {
     match load_sprites(game) {
         Ok((dir, n)) => println!("loaded {n} atlas pages from {}", dir.display()),
         Err(e) => eprintln!("sprites not loaded, using placeholders: {e}"),
+    }
+    match load_terrain(game) {
+        Ok(n) => println!("loaded {n} terrain textures"),
+        Err(e) => eprintln!("terrain textures not loaded, using the procedural look: {e}"),
     }
 }
 

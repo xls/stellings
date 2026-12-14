@@ -1,10 +1,12 @@
 //! Own renderer on top of wgpu. Two pipelines: full-screen terrain with procedural background, and instanced quads.
+//! Terrain materials use tileable textures when set, else a procedural look.
 //! Platform shells create the wgpu surface and hand it in.
 
 use bytemuck::{Pod, Zeroable};
 pub use wgpu;
 
 mod mip;
+mod soft;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default)]
@@ -86,6 +88,17 @@ impl Quad {
     }
 }
 
+/// One RGBA8 straight-alpha image for `Renderer::set_terrain_textures`.
+#[derive(Clone, Copy, Debug)]
+pub struct TerrainImage<'a> {
+    pub rgba: &'a [u8],
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Square tileable texture per solid material, in material order: soil, rock, plank, crystal.
+pub const TERRAIN_MATERIALS: usize = 4;
+
 /// Sampling of an atlas page when scaled up. Downscaling always uses mipmaps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Filter {
@@ -104,7 +117,15 @@ pub struct Renderer {
     bind_layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     terrain_tex: wgpu::Texture,
+    /// Blurred solid coverage of the material map, for smooth anti-aliased edges (see `soft`).
+    soft_tex: wgpu::Texture,
+    sampler_clamp: wgpu::Sampler,
     terrain_size: (u32, u32),
+    /// Material textures (array, one layer per material) and the grass cap strip.
+    mat_tex: wgpu::Texture,
+    grass_tex: wgpu::Texture,
+    sampler_repeat: wgpu::Sampler,
+    sampler_strip: wgpu::Sampler,
     terrain_pipe: wgpu::RenderPipeline,
     quad_pipe: wgpu::RenderPipeline,
     quad_buf: wgpu::Buffer,
@@ -186,6 +207,54 @@ impl Renderer {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 4,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
 
@@ -262,7 +331,40 @@ impl Renderer {
         );
 
         let terrain_tex = Self::make_terrain_tex(&device, 1, 1);
-        let bind_group = Self::make_bind_group(&device, &bind_layout, &camera_buf, &terrain_tex);
+        let soft_tex = Self::make_soft_tex(&device, 1, 1);
+        let sampler_clamp = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("terrain coverage"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        // 1x1 transparent placeholders: the shader then draws the procedural terrain
+        let mat_tex = Self::make_mat_tex(&device, 1, 1);
+        let grass_tex = Self::make_grass_tex(&device, 1, 1, 1);
+        Self::write_rgba(&queue, &grass_tex, 0, &[(vec![0; 4], 1, 1)]);
+        for layer in 0..TERRAIN_MATERIALS as u32 {
+            Self::write_rgba(&queue, &mat_tex, layer, &[(vec![0; 4], 1, 1)]);
+        }
+        let terrain_sampler = |v| {
+            device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("terrain textures"),
+                address_mode_u: wgpu::AddressMode::Repeat,
+                address_mode_v: v,
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                ..Default::default()
+            })
+        };
+        let sampler_repeat = terrain_sampler(wgpu::AddressMode::Repeat);
+        let sampler_strip = terrain_sampler(wgpu::AddressMode::ClampToEdge);
+        let bind_group = Self::make_bind_group(
+            &device,
+            &bind_layout,
+            &camera_buf,
+            [&terrain_tex, &mat_tex, &grass_tex, &soft_tex],
+            [&sampler_repeat, &sampler_strip, &sampler_clamp],
+        );
         let quad_cap = 1024;
         let quad_buf = Self::make_quad_buf(&device, quad_cap);
         let sampler = |filter| {
@@ -286,7 +388,13 @@ impl Renderer {
             bind_layout,
             bind_group,
             terrain_tex,
+            soft_tex,
+            sampler_clamp,
             terrain_size: (1, 1),
+            mat_tex,
+            grass_tex,
+            sampler_repeat,
+            sampler_strip,
             terrain_pipe,
             quad_pipe,
             quad_buf,
@@ -382,21 +490,157 @@ impl Renderer {
         })
     }
 
+    fn make_soft_tex(device: &wgpu::Device, w: u32, h: u32) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("terrain coverage"),
+            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
+        })
+    }
+
+    /// Material texture array, one layer per solid material, with a full mip chain.
+    fn make_mat_tex(device: &wgpu::Device, size: u32, levels: u32) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("terrain materials"),
+            size: wgpu::Extent3d { width: size, height: size, depth_or_array_layers: TERRAIN_MATERIALS as u32 },
+            mip_level_count: levels,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2Array),
+        })
+    }
+
+    fn make_grass_tex(device: &wgpu::Device, w: u32, h: u32, levels: u32) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("terrain grass"),
+            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            mip_level_count: levels,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
+        })
+    }
+
+    /// Writes a mip chain into one array layer of `tex`.
+    fn write_rgba(queue: &wgpu::Queue, tex: &wgpu::Texture, layer: u32, levels: &[(Vec<u8>, u32, u32)]) {
+        for (i, (data, w, h)) in levels.iter().enumerate() {
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: tex,
+                    mip_level: i as u32,
+                    origin: wgpu::Origin3d { x: 0, y: 0, z: layer },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                data,
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(*h) },
+                wgpu::Extent3d { width: *w, height: *h, depth_or_array_layers: 1 },
+            );
+        }
+    }
+
+    /// textures: material map, material array, grass strip, coverage. samplers: repeat, strip, clamp.
     fn make_bind_group(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         camera: &wgpu::Buffer,
-        tex: &wgpu::Texture,
+        textures: [&wgpu::Texture; 4],
+        samplers: [&wgpu::Sampler; 3],
     ) -> wgpu::BindGroup {
-        let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
+        let map = textures[0].create_view(&wgpu::TextureViewDescriptor::default());
+        let mats = textures[1].create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let grass = textures[2].create_view(&wgpu::TextureViewDescriptor::default());
+        let soft = textures[3].create_view(&wgpu::TextureViewDescriptor::default());
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("main"),
             layout,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: camera.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&view) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&map) },
+                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&mats) },
+                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&grass) },
+                wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::Sampler(samplers[0]) },
+                wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(samplers[1]) },
+                wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&soft) },
+                wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(samplers[2]) },
             ],
         })
+    }
+
+    fn rebuild_bind_group(&mut self) {
+        self.bind_group = Self::make_bind_group(
+            &self.device,
+            &self.bind_layout,
+            &self.camera_buf,
+            [&self.terrain_tex, &self.mat_tex, &self.grass_tex, &self.soft_tex],
+            [&self.sampler_repeat, &self.sampler_strip, &self.sampler_clamp],
+        );
+    }
+
+    /// Sets the tileable terrain textures, sampled in world space by material.
+    /// `materials` holds soil, rock, plank and crystal; the given ones must be square and share one size.
+    /// A missing material keeps its procedural look. `grass` is a horizontally tileable strip
+    /// for the cap on soil under air, top row at the surface. Pass all `None` to go back to procedural.
+    pub fn set_terrain_textures(
+        &mut self,
+        materials: [Option<TerrainImage>; TERRAIN_MATERIALS],
+        grass: Option<TerrainImage>,
+    ) -> Result<(), String> {
+        let max = self.max_page_size();
+        let check = |name: &str, i: &TerrainImage| {
+            if i.width == 0 || i.height == 0 || i.width > max || i.height > max {
+                return Err(format!("terrain {name} {}x{} outside 1..={max}", i.width, i.height));
+            }
+            if i.rgba.len() != (i.width * i.height * 4) as usize {
+                return Err(format!("terrain {name}: byte length does not match its size"));
+            }
+            Ok(())
+        };
+        let mut size = None;
+        for (n, m) in materials.iter().enumerate() {
+            let Some(m) = m else { continue };
+            check(&format!("material {n}"), m)?;
+            if m.width != m.height {
+                return Err(format!("terrain material {n} is {}x{}, not square", m.width, m.height));
+            }
+            if size.is_some_and(|s| s != m.width) {
+                return Err("terrain materials differ in size".into());
+            }
+            size = Some(m.width);
+        }
+        if let Some(g) = &grass {
+            check("grass", g)?;
+        }
+
+        let size = size.unwrap_or(1);
+        let empty = vec![0u8; (size * size * 4) as usize];
+        let chains: Vec<_> = materials.iter().map(|m| mip::chain(m.map_or(&empty[..], |m| m.rgba), size, size)).collect();
+        self.mat_tex = Self::make_mat_tex(&self.device, size, chains[0].len() as u32);
+        for (layer, chain) in chains.iter().enumerate() {
+            Self::write_rgba(&self.queue, &self.mat_tex, layer as u32, chain);
+        }
+        let chain = match &grass {
+            Some(g) => mip::chain(g.rgba, g.width, g.height),
+            None => vec![(vec![0; 4], 1, 1)],
+        };
+        self.grass_tex = Self::make_grass_tex(&self.device, chain[0].1, chain[0].2, chain.len() as u32);
+        Self::write_rgba(&self.queue, &self.grass_tex, 0, &chain);
+        self.rebuild_bind_group();
+        Ok(())
     }
 
     fn make_quad_buf(device: &wgpu::Device, cap: usize) -> wgpu::Buffer {
@@ -432,7 +676,8 @@ impl Renderer {
     pub fn upload_terrain(&mut self, cells: &[u8], width: u32, height: u32, rect: (u32, u32, u32, u32)) {
         if self.terrain_size != (width, height) {
             self.terrain_tex = Self::make_terrain_tex(&self.device, width, height);
-            self.bind_group = Self::make_bind_group(&self.device, &self.bind_layout, &self.camera_buf, &self.terrain_tex);
+            self.soft_tex = Self::make_soft_tex(&self.device, width, height);
+            self.rebuild_bind_group();
             self.terrain_size = (width, height);
         }
         let (x, y, w, h) = rect;
@@ -449,6 +694,18 @@ impl Renderer {
             &cells[(y * width + x) as usize..],
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width), rows_per_image: Some(h) },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+        let (rgba, (sx, sy, sw, sh)) = soft::coverage(cells, width, height, rect);
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.soft_tex,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x: sx, y: sy, z: 0 },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &rgba,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(sw * 4), rows_per_image: Some(sh) },
+            wgpu::Extent3d { width: sw, height: sh, depth_or_array_layers: 1 },
         );
     }
 

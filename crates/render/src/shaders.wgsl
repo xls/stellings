@@ -11,6 +11,17 @@ struct Camera {
 
 @group(0) @binding(0) var<uniform> cam: Camera;
 @group(0) @binding(1) var terrain: texture_2d<u32>;
+// Tileable material textures (soil, rock, plank, crystal) and the grass cap strip, premultiplied.
+// A 1x1 transparent placeholder means: not loaded, draw the procedural look.
+@group(0) @binding(2) var mat_tex: texture_2d_array<f32>;
+@group(0) @binding(3) var grass_tex: texture_2d<f32>;
+@group(0) @binding(4) var tex_repeat: sampler;
+@group(0) @binding(5) var tex_strip: sampler;
+// Blurred solid coverage of the material map, one texel per world pixel (see render/src/soft.rs).
+// r: narrow blur, g: wide blur, b: distance to a straight band fitted to thin features
+// (0.5 + d / 4), a: 1 on thin solid texels.
+@group(0) @binding(6) var soft_tex: texture_2d<f32>;
+@group(0) @binding(7) var tex_clamp: sampler;
 @group(1) @binding(0) var atlas: texture_2d<f32>;
 @group(1) @binding(1) var atlas_sampler: sampler;
 
@@ -74,19 +85,58 @@ fn mat_at(p: vec2<i32>) -> u32 {
     return textureLoad(terrain, clamp(p, vec2(0), max(hi, vec2(0))), 0).r;
 }
 
-// Distance in texels from sub-texel position f to the nearest air along dir, given the
-// material one step away. Checks up to `steps` texels (2 or 3). 4 means no air found.
-fn air_dist(p: vec2<i32>, dir: vec2<i32>, f: f32, first: u32, steps: i32) -> f32 {
-    if (first == 0u) {
-        return f;
+// ---- terrain textures ----
+// Tile size in world pixels per material layer (soil, rock, plank, crystal). Walkers are about
+// 12 tall on screen (body 10).
+const TILE = array<f32, 4>(88.0, 104.0, 44.0, 72.0);
+// Colour grade per layer: brightness and saturation, so walkers stay readable on top.
+const TEX_GAIN = array<f32, 4>(0.92, 0.95, 1.02, 0.9);
+const TEX_SAT = array<f32, 4>(0.85, 0.9, 0.95, 0.8);
+// Grass strip: tile width and cap depth in world pixels. The cap is about a fifth of a walker.
+const GRASS_W = 29.0;
+const GRASS_H = 2.5;
+// Part of the strip height used: the top rows, without the hanging drips.
+const GRASS_V = 0.69;
+// Grass fades out between these surface slopes, as the cosine of the angle from flat (37 and 55 degrees).
+const GRASS_FULL = 0.80;
+const GRASS_NONE = 0.57;
+
+fn textured() -> bool {
+    return textureDimensions(mat_tex).x > 1u;
+}
+
+fn grass_loaded() -> bool {
+    return textureDimensions(grass_tex).y > 1u;
+}
+
+// Mip level for a texture with `texels` per world pixel at the current zoom.
+fn tex_lod(texels: f32) -> f32 {
+    return max(log2(texels / max(cam.zoom, 0.0001)), 0.0);
+}
+
+// Material texture at world position w. Alpha 0 means the layer is not loaded.
+fn mat_sample(layer: i32, w: vec2<f32>) -> vec4<f32> {
+    let size = f32(textureDimensions(mat_tex).x);
+    var tiles = TILE;
+    var gains = TEX_GAIN;
+    var sats = TEX_SAT;
+    let tile = tiles[layer];
+    let s = textureSampleLevel(mat_tex, tex_repeat, w / tile, layer, tex_lod(size / tile));
+    let grey = dot(s.rgb, vec3(0.299, 0.587, 0.114));
+    let rgb = mix(vec3(grey), s.rgb, sats[layer]) * gains[layer];
+    return vec4(rgb, s.a);
+}
+
+// Grass cap over colour c at world x and depth du below the surface. Premultiplied strip.
+fn grass_over(c: vec3<f32>, x: f32, du: f32) -> vec3<f32> {
+    let dims = vec2<f32>(textureDimensions(grass_tex));
+    let v = du / GRASS_H * GRASS_V;
+    if (v >= GRASS_V) {
+        return c;
     }
-    if (mat_at(p + dir * 2) == 0u) {
-        return f + 1.0;
-    }
-    if (steps > 2 && mat_at(p + dir * 3) == 0u) {
-        return f + 2.0;
-    }
-    return 4.0;
+    let g = textureSampleLevel(grass_tex, tex_strip, vec2(x / GRASS_W, max(v, 0.5 / dims.y)), tex_lod(dims.x / GRASS_W));
+    // the scalloped lower edge of the strip ends the cap; the drips below GRASS_V are never drawn
+    return g.rgb + c * (1.0 - g.a);
 }
 
 // One star layer. p in screen pixels, cell size in pixels.
@@ -125,6 +175,23 @@ fn space(s: vec2<f32>, t: f32) -> vec3<f32> {
 
 // Terrain colour for material m at world position w. du: air distance upwards, dist: nearest air distance.
 fn material_color(m: u32, w: vec2<f32>, ip: vec2<i32>, du: f32, dist: f32, t: f32) -> vec3<f32> {
+    let layer = i32(clamp(m, 1u, 4u)) - 1;
+    if (textured()) {
+        let s = mat_sample(layer, w);
+        if (s.a > 0.5) {
+            var c = s.rgb;
+            if (m == 4u) {
+                // crystal keeps its slow diagonal sheen
+                let sf = fract((w.x + w.y) * 0.006 - t * 0.1);
+                c += vec3(0.30, 0.36, 0.40) * smoothstep(0.0, 0.02, sf) * (1.0 - smoothstep(0.02, 0.07, sf));
+            }
+            if (!(m == 1u && grass_loaded())) {
+                // soft lit rim on top surfaces (the grass cap draws its own)
+                c = mix(c, min(c * 1.35 + 0.08, vec3(1.0)), (1.0 - smoothstep(0.0, 1.2, du)) * 0.5);
+            }
+            return c;
+        }
+    }
     let n1 = vnoise(w * 0.09);
     let n2 = vnoise(w * 0.45 + vec2(19.0, 7.0));
     var c: vec3<f32>;
@@ -213,6 +280,152 @@ fn framed_space(sp: vec2<f32>, t: f32) -> vec3<f32> {
     return bg;
 }
 
+// How far the smooth edge is pushed out past the texel staircase, in world pixels.
+const EDGE_GROW = 0.25;
+// Furthest the smooth edge may reach into air past the solid texels, in world pixels.
+const EDGE_FILL = 0.75;
+
+fn thin_texel(p: vec2<i32>) -> bool {
+    let hi = vec2<i32>(cam.world) - 1;
+    return textureLoad(soft_tex, clamp(p, vec2(0), max(hi, vec2(0))), 0).a > 0.5;
+}
+
+// Signed distance to the union of solid texel squares around w, positive inside, within 1.5.
+// Thin texels are left out: the fitted band draws them.
+fn texel_sd(w: vec2<f32>) -> f32 {
+    let ip = vec2<i32>(floor(w));
+    let inside = mat_at(ip) != 0u && !thin_texel(ip);
+    var d = 1.5;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let q = ip + vec2(x, y);
+            if ((mat_at(q) != 0u && !thin_texel(q)) != inside) {
+                let a = max(abs(w - vec2<f32>(q) - 0.5) - 0.5, vec2(0.0));
+                d = min(d, length(a));
+            }
+        }
+    }
+    return select(-d, d, inside);
+}
+
+// Horizontal distance in world pixels from w to the nearest plank texel that rests on the soil
+// surface above w: rows from w up to 2 px above the surface (d is the depth below it). 9 when
+// none is within 3 columns. Ground under a ramp with air between keeps its grass.
+fn plank_gap(w: vec2<f32>, d: f32) -> f32 {
+    let ip = vec2<i32>(floor(w));
+    let rows = i32(ceil(d)) + 2;
+    var best = 9.0;
+    for (var dx = -3; dx <= 3; dx++) {
+        for (var k = 0; k <= rows; k++) {
+            if (mat_at(vec2(ip.x + dx, ip.y - k)) == 3u) {
+                best = min(best, max(abs(w.x - f32(ip.x + dx) - 0.5) - 0.5, 0.0));
+                break;
+            }
+        }
+    }
+    return best;
+}
+
+fn soft_at(w: vec2<f32>) -> vec4<f32> {
+    return textureSampleLevel(soft_tex, tex_clamp, w / cam.world, 0.0);
+}
+
+// Smooth terrain edge at a world position, from the blurred coverage.
+struct Edge {
+    band: f32,
+    // signed distance to the edge in world pixels, positive inside solid, +-8 far from any edge
+    sd: f32,
+    // outward surface normal (towards air) near the edge, zero far from it
+    n: vec2<f32>,
+    // 1 on and next to thin features, drawn from the exact texel shape
+    thin: f32,
+    // depth below the edge from the blur profiles (exact for level edges), for the grass cap
+    depth: f32,
+    // normal from the wide blur, valid further from the edge
+    wide_n: vec2<f32>,
+};
+
+// Inverse of the narrow blur profile across a level edge (box 5 then box 3): coverage to depth.
+fn narrow_depth(f: f32) -> f32 {
+    if (f <= 0.7) {
+        return (f - 0.5) * 5.0;
+    }
+    return 4.0 - sqrt(30.0 * max(1.0 - f, 0.0));
+}
+
+// Inverse of the wide blur profile (box 9 twice): coverage to depth, for coverage >= 0.5.
+fn wide_depth(f: f32) -> f32 {
+    return 9.0 - 9.0 * sqrt(2.0 * max(1.0 - f, 0.0));
+}
+
+// Outward normal of the wide blur at w, zero on flat coverage.
+fn wide_normal(w: vec2<f32>) -> vec2<f32> {
+    let g = vec2(soft_at(w + vec2(1.0, 0.0)).g - soft_at(w - vec2(1.0, 0.0)).g,
+        soft_at(w + vec2(0.0, 1.0)).g - soft_at(w - vec2(0.0, 1.0)).g);
+    let l = length(g);
+    return select(vec2(0.0), -g / l, l > 0.004);
+}
+
+fn edge_at(w: vec2<f32>) -> Edge {
+    let c = soft_at(w);
+    let gx = (soft_at(w + vec2(1.0, 0.0)) - soft_at(w - vec2(1.0, 0.0))) * 0.5;
+    let gy = (soft_at(w + vec2(0.0, 1.0)) - soft_at(w - vec2(0.0, 1.0))) * 0.5;
+    let gr = vec2(gx.r, gy.r);
+    let gg = vec2(gx.g, gy.g);
+    var e: Edge;
+    let lr = length(gr);
+    // the 0.5 level of the narrow blur is a straight line over pixel staircases
+    e.sd = select(-8.0, 8.0, c.r > 0.5);
+    e.n = vec2(0.0);
+    if (lr > 0.004) {
+        // the gradient floor keeps the estimate growing steadily where the blur flattens out
+        e.sd = clamp((c.r - 0.5) / max(lr, 0.12), -8.0, 8.0);
+        e.n = -gr / lr;
+    }
+    // Never erode: every solid texel stays fully covered (union with the exact texel squares).
+    // The smooth edge sits slightly outside the staircase and may fill air only close to solid
+    // texels, so narrow gaps such as the wedge under a ramp stay open.
+    let band = (c.b - 0.5) * 4.0;
+    var ts = select(-1.5, 1.5, e.sd > 0.0);
+    if (abs(e.sd) < 1.5 || band > -1.5) {
+        ts = texel_sd(w);
+    }
+    let body = max(ts, min(e.sd + EDGE_GROW, ts + EDGE_FILL));
+    // Thin features (built ramps, ledges) come from a straight band fitted to their texels.
+    // inside thin features only the band counts, so their texel steps never show
+    e.thin = smoothstep(0.02, 0.25, c.a);
+    e.sd = mix(max(body, band), band, e.thin);
+    e.band = band;
+    let gb = vec2(gx.b, gy.b) * 4.0;
+    if (e.thin > 0.5 && length(gb) > 0.05) {
+        e.n = -normalize(gb);
+    }
+    let dn = narrow_depth(c.r);
+    e.depth = mix(dn, max(wide_depth(c.g), dn), smoothstep(2.0, 3.0, dn));
+    let lg = length(gg);
+    e.wide_n = vec2(0.0);
+    if (lg > 0.002) {
+        e.wide_n = -gg / lg;
+    }
+    return e;
+}
+
+fn coverage_at(w: vec2<f32>, z: f32) -> f32 {
+    return clamp(edge_at(w).sd * z + 0.5, 0.0, 1.0);
+}
+
+// Plank look for thin bands (built ramps): one honey board along the band direction with soft
+// grain, faint joints and a continuous lit rim on the upper edge.
+fn thin_plank(w: vec2<f32>, e: Edge, up: f32) -> vec3<f32> {
+    // across the board: depth into the band; along it: world x, steady at any slope
+    let b = max(e.band, 0.0);
+    var c = vec3(0.86, 0.58, 0.27) * (0.92 + 0.1 * vnoise(vec2(w.x * 0.05, b * 1.3)));
+    // a faint grain line along the middle of the board
+    c *= 1.0 - 0.08 * (1.0 - smoothstep(0.0, 0.35, abs(b - 1.1)));
+    // one lit rim along the whole top edge
+    return mix(c, vec3(1.0, 0.85, 0.52), (1.0 - smoothstep(0.0, 0.6, b)) * up * 0.6);
+}
+
 @fragment
 fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let t = cam.time;
@@ -228,83 +441,96 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let ip = vec2<i32>(fl);
     let f = w - fl;
     let m0 = mat_at(ip);
-    // quadrant of the texel that this fragment is in
-    let sx = select(-1, 1, f.x >= 0.5);
-    let sy = select(-1, 1, f.y >= 0.5);
-    let ml = mat_at(ip + vec2(-1, 0));
-    let mr = mat_at(ip + vec2(1, 0));
-    let mu = mat_at(ip + vec2(0, -1));
-    let md = mat_at(ip + vec2(0, 1));
-    let mh = select(ml, mr, sx > 0);
-    let mv = select(mu, md, sy > 0);
-    // distance from the quadrant corner edges, 0..0.5
-    let qc = vec2(select(f.x, 1.0 - f.x, sx > 0), select(f.y, 1.0 - f.y, sy > 0));
-    let rd = length(qc - vec2(0.5)) - 0.5;
 
-    var m = m0;
-    var cover = 1.0;
-    if (m0 != 0u) {
-        if (mh == 0u && mv == 0u) {
-            cover = clamp(0.5 - rd * z, 0.0, 1.0); // round convex corner
-        }
-    } else {
-        if (mh != 0u && mv != 0u) {
-            m = mh;
-            cover = clamp(0.5 + rd * z, 0.0, 1.0); // fill concave corner
-        } else {
-            cover = 0.0;
-        }
+    // Smooth edge, ramped over one screen pixel. Zoomed out, average a few samples over the
+    // pixel footprint so thin features do not flicker.
+    let e = edge_at(w);
+    var cover = clamp(e.sd * z + 0.5, 0.0, 1.0);
+    if (z < 1.0) {
+        let o = 1.0 / z;
+        cover = 0.25 * (coverage_at(w + vec2(-0.125, -0.375) * o, z) + coverage_at(w + vec2(0.375, -0.125) * o, z)
+            + coverage_at(w + vec2(0.125, 0.375) * o, z) + coverage_at(w + vec2(-0.375, 0.125) * o, z));
     }
 
     var bg = vec3(0.0);
     if (cover < 1.0) {
         bg = framed_space(sp, t);
-        if (m0 == 0u) {
-            // soft contact shadow on the background just around solid terrain
-            var near = 0.0;
-            if (mh != 0u) {
-                near = max(near, 1.0 - qc.x * 1.6);
-            }
-            if (mv != 0u) {
-                near = max(near, 1.0 - qc.y * 1.6);
-            }
-            bg *= 1.0 - 0.3 * clamp(near, 0.0, 1.0);
-        }
+        // soft contact shadow on the background just around solid terrain
+        bg *= 1.0 - 0.3 * (1.0 - smoothstep(-1.5, 0.0, e.sd));
         if (cover <= 0.0) {
             return vec4(bg, 1.0);
         }
     }
 
-    var du = 4.0;
-    var dist = 0.0;
-    var thick = 4.0;
-    if (m0 != 0u) {
-        du = air_dist(ip, vec2(0, -1), f.y, mu, 3);
-        let dd = air_dist(ip, vec2(0, 1), 1.0 - f.y, md, 2);
-        let dl = air_dist(ip, vec2(-1, 0), f.x, ml, 2);
-        let dr = air_dist(ip, vec2(1, 0), 1.0 - f.x, mr, 2);
-        dist = min(min(du, dd), min(dl, dr));
-        thick = min(du + dd, dl + dr);
-        if (mh == 0u && mv == 0u) {
-            dist = min(dist, max(-rd, 0.0));
-        } else if (mh != 0u && mv != 0u && mat_at(ip + vec2(sx, sy)) == 0u) {
-            dist = min(dist, length(qc)); // inner stair corner: air only on the diagonal
+    // Material: this texel, or for an edge smoothed over air, the nearest solid neighbour.
+    var m = m0;
+    if (m == 0u) {
+        let sx = select(-1, 1, f.x >= 0.5);
+        let sy = select(-1, 1, f.y >= 0.5);
+        let mh = mat_at(ip + vec2(sx, 0));
+        let mv = mat_at(ip + vec2(0, sy));
+        m = select(select(mat_at(ip + vec2(sx, sy)), mv, mv != 0u), mh, mh != 0u);
+        if (m == 0u) {
+            m = mat_at(vec2<i32>(floor(w - e.n)));
         }
-    } else {
-        dist = max(0.0, -rd) * 0.5;
-        thick = 1.0;
-        if (sy > 0) {
-            du = dist; // filled corner sits on solid below, so it is a top surface
+        if (m == 0u) {
+            m = mat_at(vec2<i32>(floor(w - e.n * 2.0)));
+        }
+        if (m == 0u) {
+            m = 1u;
+        }
+        // outside a plank band, an edge pixel takes the other solid neighbour, not plank
+        if (m == 3u && e.band < 0.0) {
+            let md = mat_at(ip + vec2(sx, sy));
+            if (mv != 0u && mv != 3u) {
+                m = mv;
+            } else if (mh != 0u && mh != 3u) {
+                m = mh;
+            } else if (md != 0u && md != 3u) {
+                m = md;
+            }
         }
     }
 
+    // Rim, outline and edge shading all follow the smooth edge. du: depth below an upward-facing
+    // edge, growing on steep sides so the rim fades out there.
+    let dist = max(e.sd, 0.0);
+    let up = clamp((-e.n.y - 0.3) / 0.5, 0.0, 1.0);
+    let du = dist + (1.0 - up) * 3.0;
+    let thick = mix(4.0, 2.2, e.thin);
+
     var c = material_color(m, w, ip, du, dist, t);
+    if (m == 3u && e.thin > 0.0) {
+        // full strength right at the band, so no textured plank pixel shows at its rim
+        c = mix(c, thin_plank(w, e, up), select(e.thin, 1.0, e.band > -1.0));
+    }
+
+    // Grass cap on soil, laid along the surface normal: strip v is the depth along the normal,
+    // u the x of the surface point. Full on flat and gentle slopes, gone on steep ones and overhangs.
+    if (m == 1u && textured() && grass_loaded() && mat_sample(0, w).a > 0.5) {
+        // slope of the surface point above this pixel, so the fade is the same at every depth
+        let d = max(e.depth, 0.0);
+        let sn = wide_normal(w + e.wide_n * d);
+        var fade = smoothstep(GRASS_NONE, GRASS_FULL, -sn.y);
+        // hidden only where a plank rests on the soil, with a short soft fade beside it
+        if (fade > 0.0 && d < GRASS_H) {
+            fade *= smoothstep(0.5, 3.0, plank_gap(w, d));
+        }
+        if (fade > 0.0) {
+            // where the cap fades out it gets shorter, then see-through, so it tapers off cleanly
+            let k = fade;
+            if (k > 0.05 && d < GRASS_H * k) {
+                c = mix(c, grass_over(c, w.x, d / k), smoothstep(0.2, 0.5, k));
+            }
+        }
+    }
+
     // inner shadow towards edges and a dark outline in screen pixels, both lighter on thin features
     let solid = smoothstep(1.0, 3.0, thick);
     c *= mix(mix(0.9, 0.72, solid), 1.0, smoothstep(0.0, 2.0, dist));
     let ow = max(1.0, z * 0.28) * mix(0.5, 1.0, solid);
     let outline = 1.0 - smoothstep(ow * 0.5, ow * 1.4, dist * z);
-    c = mix(c, c * 0.25 + vec3(0.03, 0.02, 0.06), outline * mix(0.35, 0.85, solid));
+    c = mix(c, c * 0.25 + vec3(0.03, 0.02, 0.06), outline * mix(0.55, 0.85, solid));
 
     return vec4(mix(bg, c, cover), 1.0);
 }

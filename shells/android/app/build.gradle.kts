@@ -58,6 +58,7 @@ val syncGameAssets = tasks.register<Sync>("syncGameAssets") {
         include("fonts/Fredoka.ttf", "fonts/Fredoka-Bold.ttf", "fonts/OFL.txt")
         include("full/*.json", "full/*.png")
         include("levels/*.json")
+        include("terrain/*.png")
         // No meta.image: not an atlas page.
         exclude("full/stardust.json")
     }

@@ -15,7 +15,7 @@ rm -rf "$appdir"
 mkdir -p "$appdir/usr/bin" "$appdir/usr/share/stellings/assets" \
          "$appdir/usr/share/applications" "$appdir/usr/share/metainfo"
 install -m755 "$bin" "$appdir/usr/bin/stellings"
-for d in fonts full levels; do
+for d in fonts full levels terrain; do
     cp -r "$root/assets/$d" "$appdir/usr/share/stellings/assets/$d"
 done
 install -m644 "$here/stellings.desktop" "$appdir/usr/share/applications/stellings.desktop"

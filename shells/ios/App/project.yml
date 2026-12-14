@@ -20,7 +20,7 @@ targets:
       - path: Stellings
       - path: ../include
         buildPhase: none
-      # Folder references: copied into the bundle root as fonts/, full/ and levels/.
+      # Folder references: copied into the bundle root as fonts/, full/, levels/ and terrain/.
       - path: ../../../assets/fonts
         type: folder
         buildPhase: resources
@@ -28,6 +28,9 @@ targets:
         type: folder
         buildPhase: resources
       - path: ../../../assets/levels
+        type: folder
+        buildPhase: resources
+      - path: ../../../assets/terrain
         type: folder
         buildPhase: resources
     dependencies:

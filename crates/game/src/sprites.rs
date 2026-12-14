@@ -256,7 +256,7 @@ pub fn push_frame(out: &mut Vec<Quad>, space: Space, f: &Frame, scale: f32, x: f
     out.push(Quad::sprite(space, x + left * scale, y + f.off_y * scale, f.w * scale, f.h * scale, f.page, uv, [1.0; 4]));
 }
 
-fn decode_png(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
+pub(crate) fn decode_png(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
     let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
     dec.set_transformations(png::Transformations::normalize_to_color8());
     let mut reader = dec.read_info().map_err(|e| format!("png: {e}"))?;

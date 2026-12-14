@@ -70,10 +70,12 @@ try {
     }
     $levels = @(Get-ChildItem (Join-Path $src 'levels') -Filter *.json | Sort-Object Name | ForEach-Object { "levels/$($_.Name)" })
     foreach ($l in $levels) { Copy-Asset $l }
-    $manifest = [ordered]@{ font = $fonts[0]; bold_font = $fonts[1]; sprites = $sprites; levels = $levels }
+    $terrain = @(Get-ChildItem (Join-Path $src 'terrain') -Filter *.png | Sort-Object Name | ForEach-Object { "terrain/$($_.Name)" })
+    foreach ($t in $terrain) { Copy-Asset $t }
+    $manifest = [ordered]@{ font = $fonts[0]; bold_font = $fonts[1]; sprites = $sprites; levels = $levels; terrain = $terrain }
     $json = $manifest | ConvertTo-Json -Depth 4
     [System.IO.File]::WriteAllText((Join-Path $dst 'manifest.json'), $json + "`n", [System.Text.Encoding]::ASCII)
-    Write-Host "manifest: $($sprites.Count) atlas pages, $($levels.Count) levels"
+    Write-Host "manifest: $($sprites.Count) atlas pages, $($levels.Count) levels, $($terrain.Count) terrain textures"
     Write-Host "built $dist"
 }
 finally {

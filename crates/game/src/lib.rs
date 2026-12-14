@@ -24,6 +24,9 @@ pub use sound::MixerSettings;
 pub use sprites::Sprites;
 pub use text::Font;
 
+/// Terrain texture names, loaded from `assets/terrain/<name>.png`: soil, rock, plank, crystal, grass cap.
+pub const TERRAIN_TEXTURES: [&str; 5] = ["soil", "rock", "plank", "crystal", "grass"];
+
 use crate::save::{Progress, Settings};
 use crate::juice::{Fx, Particle, Prev};
 use crate::ui::*;
@@ -279,6 +282,20 @@ impl Game {
         self.sprites = None;
         self.sprites = Some(Sprites::load(&mut self.renderer, pages)?);
         Ok(())
+    }
+
+    /// Loads the tileable terrain textures, each a (name, png bytes) pair with a name from
+    /// `TERRAIN_TEXTURES`. Missing materials keep the procedural look. Returns the number used.
+    pub fn load_terrain_textures(&mut self, files: &[(&str, &[u8])]) -> Result<usize, String> {
+        let mut decoded: [Option<(Vec<u8>, u32, u32)>; 5] = Default::default();
+        for (name, png) in files {
+            let i = TERRAIN_TEXTURES.iter().position(|n| n == name).ok_or_else(|| format!("unknown terrain texture {name}"))?;
+            decoded[i] = Some(sprites::decode_png(png).map_err(|e| format!("terrain {name}: {e}"))?);
+        }
+        let images = decoded.each_ref().map(|d| d.as_ref().map(|(rgba, width, height)| render::TerrainImage { rgba, width: *width, height: *height }));
+        let [soil, rock, plank, crystal, grass] = images;
+        self.renderer.set_terrain_textures([soil, rock, plank, crystal], grass)?;
+        Ok(decoded.iter().flatten().count())
     }
 
     /// Loads the interface font (TrueType or OpenType bytes). Load it before the sprites.

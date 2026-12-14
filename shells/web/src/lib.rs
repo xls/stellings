@@ -28,6 +28,9 @@ struct Manifest {
     bold_font: Option<String>,
     sprites: Vec<SpritePage>,
     levels: Vec<String>,
+    /// Terrain texture images, `terrain/<name>.png`. Optional: without them the terrain is procedural.
+    #[serde(default)]
+    terrain: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -136,6 +139,7 @@ async fn run() -> Result<(), String> {
         .map(|p| (fetch(&window, &format!("{base}{}", p.json)), fetch(&window, &format!("{base}{}", p.image))))
         .collect();
     let level_reqs: Vec<_> = manifest.levels.iter().map(|l| fetch(&window, &format!("{base}{l}"))).collect();
+    let terrain_reqs: Vec<_> = manifest.terrain.iter().map(|t| fetch(&window, &format!("{base}{t}"))).collect();
 
     let dpr = window.device_pixel_ratio();
     let (w, h) = canvas_size(&canvas, dpr);
@@ -175,6 +179,21 @@ async fn run() -> Result<(), String> {
     }
     drop(refs);
     drop(pages);
+    let mut terrain = Vec::new();
+    for (path, req) in manifest.terrain.iter().zip(terrain_reqs) {
+        let name = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".png");
+        match bytes(req).await {
+            Ok(b) => terrain.push((name, b)),
+            Err(e) => log(&format!("terrain texture not loaded: {e}")),
+        }
+    }
+    let refs: Vec<(&str, &[u8])> = terrain.iter().map(|(n, b)| (*n, b.as_slice())).collect();
+    match game.load_terrain_textures(&refs) {
+        Ok(n) => log(&format!("loaded {n} terrain textures")),
+        Err(e) => log(&format!("terrain textures not loaded, using the procedural look: {e}")),
+    }
+    drop(refs);
+    drop(terrain);
     let mut levels = Vec::new();
     for req in level_reqs {
         levels.push(text(req).await?);
