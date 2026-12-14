@@ -713,6 +713,8 @@ impl Game {
         let mut parts = rest.map(|r| r.split(':')).into_iter().flatten();
         let ticks = parts.next().and_then(|n| n.parse::<u64>().ok());
         let zoom = parts.next().and_then(|z| z.parse::<f32>().ok());
+        // solve:N:ZOOM:live keeps the level running after the jump, for store screenshots
+        let live = parts.next() == Some("live");
         if let Some(n) = ticks {
             let i = self.level_index;
             self.play_level(i);
@@ -743,7 +745,7 @@ impl Game {
             self.check_outcome();
             self.outcome_since = -10.0;
             self.feedback.clear();
-            self.paused = true;
+            self.paused = !live;
             self.hint_open = false;
             if let (Some(z), Some(p)) = (zoom, self.particles.last()) {
                 let z = (z * self.default_view_zoom()).clamp(1.0, self.max_view_zoom());
