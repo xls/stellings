@@ -11,10 +11,14 @@ iPad 12.9" or 13" displays               ipad-13-2752x2064
 
 Header art (5244 x 2950 and 3840 x 1646) is in ../header.
 
-To capture again, run the desktop build with STELLINGS_SCALE (3 for iPhone, 2 for iPad),
-STELLINGS_INSETS=l,t,r,b in pixels, --size WxH --touch and one of:
-  1-bridge   --level 13 --screen solve:600:1.35:live
-  2-crystal  --level 24 --screen solve:400:1.35:live
-  3-stairs   --level 7 --screen solve:450:1.35:live
-  4-won      --level 13 --screen won
-  5-levels   --level 18 --screen levels   (with a save that has 17 levels cleared)
+Each set shows different scenes, so no two device sizes share a screenshot. The file name
+says the level, or the menu screen.
+
+To capture again, run the desktop build with STELLINGS_SCALE (3 for iPhone, 2.5 for the
+2034 x 1398 set, 2 for iPad), STELLINGS_INSETS=l,t,r,b in pixels, and
+--size WxH --touch --quiet with one of:
+  gameplay   --level N --screen solve:TICKS:1.35:live   (iPad: zoom 2.2; ticks 300 or 600)
+  won        --level N --screen won
+  intro      --level N --screen intro
+  title      --screen title
+  levels     --level 18 --screen levels   (with a save that has 17 levels cleared)
