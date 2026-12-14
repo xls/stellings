@@ -634,6 +634,35 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
         }
     }
 
+    // Ice set into rock or soil: the stone spills over the ice along an irregular line, so a
+    // crystal block reads as ice filling a crevice, not a rectangle pasted on top.
+    // ice_k: distance from that line into the ice, 9 far from any other solid.
+    var ice_k = 9.0;
+    if (m == 4u && m0 == 4u) {
+        var near = 9.0;
+        var other = 0u;
+        for (var y = -3; y <= 3; y++) {
+            for (var x = -3; x <= 3; x++) {
+                let q = ip + vec2(x, y);
+                let mq = mat_at(q);
+                if (mq != 0u && mq != 4u) {
+                    let a = max(abs(w - vec2<f32>(q) - 0.5) - 0.5, vec2(0.0));
+                    let d = length(a);
+                    if (d < near) {
+                        near = d;
+                        other = mq;
+                    }
+                }
+            }
+        }
+        let reach = 0.8 + 2.0 * vnoise(w * 0.28 + vec2(7.0, 3.0));
+        if (near < reach) {
+            m = other;
+        } else {
+            ice_k = near - reach;
+        }
+    }
+
     // Rim, outline and edge shading all follow the smooth edge. du: depth below an upward-facing
     // edge, growing on steep sides so the rim fades out there.
     let dist = max(e.sd, 0.0);
@@ -665,6 +694,14 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
                 c = mix(c, grass_over(c, w.x, d / k), smoothstep(0.2, 0.5, k));
             }
         }
+    }
+
+    if (m == 4u) {
+        // translucent: a little of the night sky shows through the ice
+        c = mix(c, framed_space(sp, t) * 1.3 + vec3(0.04, 0.10, 0.20), 0.28);
+        // frosty rim and a thin dark contact line where the ice meets stone
+        c = mix(c, vec3(0.86, 0.96, 1.0), (1.0 - smoothstep(0.3, 2.2, ice_k)) * 0.4);
+        c *= mix(0.45, 1.0, smoothstep(0.0, max(0.7, 1.2 / z), ice_k));
     }
 
     // inner shadow towards edges and a dark outline in screen pixels, both lighter on thin features
