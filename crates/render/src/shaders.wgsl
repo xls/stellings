@@ -571,6 +571,32 @@ fn thin_plank(w: vec2<f32>, e: Edge, up: f32) -> vec3<f32> {
     return mix(c, vec3(1.0, 0.85, 0.52), (1.0 - smoothstep(0.0, 0.6, b)) * up * 0.6);
 }
 
+// Exact distance from w to the nearest rock, soil or plank texel within 4, and its material.
+// (9, 0) when there is none.
+fn nearest_stone(w: vec2<f32>) -> vec2<f32> {
+    let ip = vec2<i32>(floor(w));
+    var best = vec2(9.0, 0.0);
+    for (var y = -4; y <= 4; y++) {
+        for (var x = -4; x <= 4; x++) {
+            let q = ip + vec2(x, y);
+            let mq = mat_at(q);
+            if (mq != 0u && mq != 4u) {
+                let d = length(max(abs(w - vec2<f32>(q) - 0.5) - 0.5, vec2(0.0)));
+                if (d < best.x) {
+                    best = vec2(d, f32(mq));
+                }
+            }
+        }
+    }
+    return best;
+}
+
+// How far ice grows out into open air at w, 0 to 2.2 px along noise. It fades out near stone
+// (stone: distance to it), so corners where ice meets stone stay clean.
+fn ice_growth(w: vec2<f32>, stone: f32) -> f32 {
+    return 2.2 * smoothstep(0.1, 0.9, vnoise(w * 0.3 + vec2(23.0, 5.0))) * smoothstep(0.8, 3.0, stone);
+}
+
 @fragment
 fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let t = cam.time;
@@ -599,13 +625,20 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
 
     // Ice grows out into open air by up to 2.2 px along noise, so its outline is irregular
     // instead of the straight texel edge. Drawing only, the solid shape is unchanged.
+    var ice_near = m0 == 4u;
+    if (!ice_near && e.sd < 0.5 && e.raw > -3.0 && dot(e.n, e.n) > 0.25) {
+        ice_near = mat_at(vec2<i32>(floor(w - e.n * (max(-e.raw, 0.0) + 0.6)))) == 4u;
+    }
+    var ns = vec2(9.0, 0.0);
+    var ice_g = 0.0;
+    if (ice_near) {
+        ns = nearest_stone(w);
+        ice_g = ice_growth(w, ns.x);
+    }
     var ice_grow = 0.0;
-    if (e.sd < 0.5 && e.raw > -3.0 && dot(e.n, e.n) > 0.25) {
-        let back = vec2<i32>(floor(w - e.n * (max(-e.raw, 0.0) + 0.6)));
-        if (mat_at(back) == 4u) {
-            ice_grow = 2.2 * smoothstep(0.1, 0.9, vnoise(w * 0.3 + vec2(23.0, 5.0)));
-            cover = max(cover, clamp((e.raw + ice_grow) * z + 0.5, 0.0, 1.0));
-        }
+    if (ice_near && m0 == 0u) {
+        ice_grow = ice_g;
+        cover = max(cover, clamp((e.raw + ice_grow) * z + 0.5, 0.0, 1.0));
     }
 
     var bg = vec3(0.0);
@@ -625,7 +658,21 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
         let sy = select(-1, 1, f.y >= 0.5);
         let mh = mat_at(ip + vec2(sx, 0));
         let mv = mat_at(ip + vec2(0, sy));
-        m = select(select(mat_at(ip + vec2(sx, sy)), mv, mv != 0u), mh, mh != 0u);
+        // the nearest solid texel by exact distance, so the choice does not jump texel by texel
+        var bd = 9.0;
+        for (var y = -1; y <= 1; y++) {
+            for (var x = -1; x <= 1; x++) {
+                let q = ip + vec2(x, y);
+                let mq = mat_at(q);
+                if (mq != 0u) {
+                    let d = length(max(abs(w - vec2<f32>(q) - 0.5) - 0.5, vec2(0.0)));
+                    if (d < bd) {
+                        bd = d;
+                        m = mq;
+                    }
+                }
+            }
+        }
         if (m == 0u) {
             m = mat_at(vec2<i32>(floor(w - e.n)));
         }
@@ -652,41 +699,23 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     // crystal block reads as ice filling a crevice, not a rectangle pasted on top.
     // ice_k: distance from that line into the ice, 9 far from any other solid.
     var ice_k = 9.0;
-    if (m == 4u && m0 == 4u) {
-        // nearest other solid along 8 rays, up to 7 px away
-        var near = 9.0;
-        var other = 0u;
-        for (var k = 0; k < 8; k++) {
-            let dir = vec2<i32>(i32(round(cos(f32(k) * 0.785398))), i32(round(sin(f32(k) * 0.785398))));
-            for (var n = 1; n <= 7; n++) {
-                let q = ip + dir * n;
-                let mq = mat_at(q);
-                if (mq == 4u) {
-                    continue;
-                }
-                if (mq != 0u) {
-                    let a = max(abs(w - vec2<f32>(q) - 0.5) - 0.5, vec2(0.0));
-                    let d = length(a);
-                    if (d < near) {
-                        near = d;
-                        other = mq;
-                    }
-                }
-                break;
-            }
-        }
-        // the stone covers most of the ice it touches, so mainly the opening shows ice
+    if (m == 4u && ice_near) {
+        // the stone covers the ice it touches up to an irregular line
         let reach = 1.2 + 2.4 * vnoise(w * 0.22 + vec2(7.0, 3.0));
-        if (near < reach) {
-            m = other;
+        if (ns.x < reach) {
+            m = u32(ns.y);
         } else {
-            ice_k = near - reach;
+            ice_k = ns.x - reach;
         }
     }
 
     // Rim, outline and edge shading all follow the smooth edge. du: depth below an upward-facing
     // edge, growing on steep sides so the rim fades out there.
-    let dist = select(max(e.sd, 0.0), max(e.raw + ice_grow, 0.0), ice_grow > 0.0 && e.sd < 0.5);
+    var dist = select(max(e.sd, 0.0), max(e.raw + ice_grow, 0.0), ice_grow > 0.0 && e.sd < 0.5);
+    if (m == 4u && m0 == 4u && e.sd < 4.0) {
+        // inside the ice the edge shading follows the grown outline, not the texel square
+        dist = e.sd + ice_g;
+    }
     let up = clamp((-e.n.y - 0.3) / 0.5, 0.0, 1.0);
     let du = dist + (1.0 - up) * 3.0;
     let thick = mix(4.0, 2.2, e.thin);
