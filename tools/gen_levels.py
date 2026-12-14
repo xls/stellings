@@ -117,7 +117,7 @@ L("Stony Ground", "Rock will not give way, but soft ground can hide more than on
   (30, 70), exit_at(30, G), 10, 8, {"dig": 3}, [S("dig", 268, 99, 1), S("dig", 150, 164, -1)], interval=50)
 
 # 3 Stop: turn the crowd away from the water and back to the gate
-L("Hold the Line", "A Stopper stands with arms out and turns back every walker who meets it.",
+L("Hold the Line", "A Stopper stands with arms out and turns back every Stellar who meets it.",
   [R(0, G, 500, 40), hill(120, 260, G, 6), hill(300, 440, G, 5), R(500, 262, 60, 8, "rock"),
    R(0, 150, 8, 80, "rock")],
   (60, 190), exit_at(26, G), 10, 8, {"stop": 2}, [S("stop", 470, G - 1, 1)],
@@ -244,7 +244,7 @@ L("Crystal Wall", "A Freezer turns into a block of crystal that nobody can walk 
 
 # 16 Freeze twice: a crystal wall at the chasm, then a crystal block to fill the pit on the way back
 F = 300
-L("Ice Steps", "A pit swallows walkers whole, but a crystal block fills it to the brim.",
+L("Ice Steps", "A pit swallows Stellars whole, but a crystal block fills it to the brim.",
   [R(0, 0, 720, 340, "rock"), R(20, 100, 680, F - 100, "air"), E(360, 110, 340, 60, "air"),
    R(0, F, 600, 40), hill(30, 150, F, 4), hill(300, 520, F, 5), pit(200, F, 8, 12),
    R(600, 200, 100, 140, "air"), R(600, 320, 100, 20, "rock"),

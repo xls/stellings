@@ -373,7 +373,7 @@ impl Game {
         match self.shown_outcome() {
             Outcome::Won if last => ("Every level complete", GOOD),
             Outcome::Won => ("Level complete", GOOD),
-            _ => ("Not enough walkers saved", BAD),
+            _ => ("Not enough Stellars saved", BAD),
         }
     }
 

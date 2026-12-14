@@ -505,13 +505,13 @@ pub(crate) fn job_short(job: Job) -> &'static str {
 
 pub(crate) fn job_description(job: Job) -> &'static str {
     match job {
-        Job::Climb => "Scales vertical walls. Stays with the walker.",
-        Job::Glide => "Opens a leaf cape on long falls. Stays with the walker.",
+        Job::Climb => "Scales vertical walls. Stays with the Stellar.",
+        Job::Glide => "Opens a leaf cape on long falls. Stays with the Stellar.",
         Job::Dig => "Digs straight down through soil.",
         Job::Tunnel => "Drills sideways through soil.",
         Job::Ramp => "Builds a rising ramp of 12 planks.",
-        Job::Spring => "Places a pad that launches other walkers.",
-        Job::Stop => "Turns walkers back. Tap it again to release.",
+        Job::Spring => "Places a pad that launches other Stellars.",
+        Job::Stop => "Turns Stellars back. Tap it again to release.",
         Job::Freeze => "Turns into a solid crystal block.",
     }
 }
@@ -526,7 +526,7 @@ fn walker_label(w: &Walker) -> String {
         State::Building { .. } | State::OutOfPlanks { .. } => "Ramp builder",
         State::PlacingSpring { .. } => "Spring pad",
         State::Stopping => "Stopper",
-        _ => "Walker",
+        _ => "Stellar",
     };
     let mut s = doing.to_string();
     if w.climber {

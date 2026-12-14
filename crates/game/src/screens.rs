@@ -310,7 +310,7 @@ impl Game {
             b.draw_shadowed(q, name, tx, l.title_y + bob, l.title_size, ACCENT);
         }
         if let Some(f) = self.font.as_ref() {
-            let sub = "Get the walkers home";
+            let sub = "Get the Stellars home";
             centered(f, q, sub, a.x + a.w * 0.5, l.title_y + l.title_size * 1.12, 24.0 * s, MUTED);
         }
         for &(u, r) in &l.buttons {
@@ -600,7 +600,7 @@ impl Game {
         let hud = self.hud();
         let s = hud.s;
         let prompt = if self.touch_ui { "Tap to start" } else { "Click or press a key to start" };
-        let goal = format!("Save {} of {} walkers", self.level.quota, self.level.walker_count);
+        let goal = format!("Save {} of {} Stellars", self.level.quota, self.level.walker_count);
         let group = self.level.group.trim();
         let label = if group.is_empty() { format!("Level {}", self.level_index + 1) } else { format!("{group} - Level {}", self.level_index + 1) };
         let tip = self.pause_tip_due().then_some("Tip: you can give jobs while the game is paused");

@@ -2,11 +2,11 @@
 
 **[Play it in your browser](https://www.rizos.net/stellings/)**
 
-A crowd of small star-haired walkers drops out of a swirling portal and marches forward. They do not stop. They do not look down. They walk off cliffs, into water and straight into walls, and turn back only when something stops them.
+A crowd of small star-haired Stellars drops out of a swirling portal and marches forward. They do not stop. They do not look down. They walk off cliffs, into water and straight into walls, and turn back only when something stops them.
 
 Your job is to get enough of them home to the golden gate. You cannot steer them. You can only give them jobs: dig a hole, drill a tunnel, build a ramp, plant a spring pad, stand in the way with both arms out, or freeze solid and become part of the level. Every level hands you a few of each, and every one counts.
 
-There are dozens of levels in three worlds, from a gentle first dig to a finale that needs almost every trick in the book. When it all goes wrong, press Nuke twice: every walker gets a ten-second fuse and pops in a shower of sparks.
+There are dozens of levels in three worlds, from a gentle first dig to a finale that needs almost every trick in the book. When it all goes wrong, press Nuke twice: every Stellar gets a ten-second fuse and pops in a shower of sparks.
 
 The music and sound effects come from an emulated SID sound chip, written from scratch, playing original tunes through a small tracker.
 
@@ -14,13 +14,13 @@ The music and sound effects come from an emulated SID sound chip, written from s
 
 | Key | Job | What it does |
 |---|---|---|
-| 1 | Climber | Scales vertical walls. Stays with the walker. |
-| 2 | Glider | Opens a leaf cape on long falls. Stays with the walker. |
+| 1 | Climber | Scales vertical walls. Stays with the Stellar. |
+| 2 | Glider | Opens a leaf cape on long falls. Stays with the Stellar. |
 | 3 | Digger | Digs straight down through soil. |
 | 4 | Tunneler | Drills sideways through soil. |
 | 5 | Ramp builder | Lays 12 planks in a rising ramp. |
-| 6 | Spring | Plants a pad that launches the walkers behind. |
-| 7 | Stopper | Stands with arms out and turns walkers back. Tap again to release. |
+| 6 | Spring | Plants a pad that launches the Stellars behind. |
+| 7 | Stopper | Stands with arms out and turns Stellars back. Tap again to release. |
 | 8 | Freezer | Turns into a crystal block that others can walk on. |
 
 Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
@@ -30,7 +30,7 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 | Action | Mouse and keyboard | Touch |
 |---|---|---|
 | Pick a job | Click a card, or keys 1, 2, 3... for the cards from left to right | Tap a card |
-| Give the job | Click a walker | Tap a walker |
+| Give the job | Click a Stellar | Tap a Stellar |
 | Zoom | Mouse wheel | Pinch |
 | Move the view | Right-drag or arrow keys | Drag with one finger |
 | Whole level / close view | Double-click empty ground | Double-tap empty ground |

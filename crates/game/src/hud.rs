@@ -299,7 +299,7 @@ mod tests {
     }
 
     fn hint(h: &Hud) -> Rect {
-        let text = "Two walkers must stand guard while a Ramp builder bridges the gap. Release them when the ramp is done.";
+        let text = "Two Stellars must stand guard while a Ramp builder bridges the gap. Release them when the ramp is done.";
         let size = if h.touch { 14.0 } else { 17.0 } * h.s;
         let max_w = h.hint_max_w();
         let lines = (measure(text, size) / max_w).ceil().max(1.0);
