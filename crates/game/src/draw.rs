@@ -38,7 +38,26 @@ impl Game {
                     let done = sp.anim("spring_pad").is_none_or(|a| a.finished_at(since, sp.tick_rate));
                     sp.draw(q, "spring_pad", if done { 0 } else { since }, s.x as f32 + 0.5, s.y as f32 + 1.0, false);
                 }
-                for (i, w) in self.world.walkers.iter().enumerate() {
+                // Stellars at work draw last, on top of the crowd: a Digger stays visible when
+                // others drop into its hole, a Stopper in front of the ones it holds back
+                let busy = |st: State| {
+                    matches!(
+                        st,
+                        State::Digging { .. }
+                            | State::Tunneling { .. }
+                            | State::Building { .. }
+                            | State::OutOfPlanks { .. }
+                            | State::PlacingSpring { .. }
+                            | State::Stopping
+                            | State::Freezing { .. }
+                            | State::Climbing { .. }
+                            | State::ClimbOver { .. }
+                    )
+                };
+                let mut order: Vec<usize> = (0..self.world.walkers.len()).collect();
+                order.sort_by_key(|&i| busy(self.world.walkers[i].state));
+                for i in order {
+                    let w = &self.world.walkers[i];
                     let (x, y) = self.draw_pos(i);
                     if w.state == State::Frozen {
                         let (x, y) = (w.x as f32 + 0.5, w.y as f32 + 1.0);
