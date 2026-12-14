@@ -124,10 +124,18 @@ impl Game {
             let stopper = w.state == State::Stopping;
             let ok = stopper || self.world.can_assign(i, self.selected);
             let c = if ok { GOOD } else { BAD };
-            // no box around the walker: the label above and the facing arrow mark it
             let pad = 1.5;
+            let (wl, wt, ww, wh) = (l - pad, t - pad, r - l + 2.0 * pad, b - t + 2.0 * pad);
+            let edge = (2.0 / cam.zoom).max(0.2);
+            q.push(Quad::rounded(Space::World, wl - edge, wt - edge, ww + 2.0 * edge, wh + 2.0 * edge, 3.0, [c[0], c[1], c[2], 0.9]));
+            q.push(Quad::rounded(Space::World, wl, wt, ww, wh, 3.0 - edge, [0.05, 0.06, 0.11, 0.55]));
+            if let (Some(sp), Some(id)) = (self.sprites.as_ref(), self.anim_id(w)) {
+                let (x, y) = self.draw_pos(i);
+                sp.draw(q, id, w.age, x, y, w.dir < 0);
+            }
+            // facing arrow beside the box, so the player sees which way the picked walker goes
             if !stopper {
-                let (ax, ay) = Self::to_screen(cam, if w.dir > 0 { r + pad } else { l - pad }, (t + b) * 0.5);
+                let (ax, ay) = Self::to_screen(cam, if w.dir > 0 { r + pad + edge } else { l - pad - edge }, (t + b) * 0.5);
                 arrow(q, ax + w.dir as f32 * 15.0 * s, ay, w.dir, 11.0 * s, c);
             }
             if let Some(f) = font {

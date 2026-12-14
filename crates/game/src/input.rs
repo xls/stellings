@@ -480,7 +480,7 @@ impl Game {
         if self.shown_outcome() != Outcome::Running {
             return;
         }
-        self.tap_highlight_until = self.time + 0.8;
+        self.tap_highlight_until = self.time + 0.5;
         let Some(i) = self.walker_at(x, y, touch) else {
             // two taps on empty playfield switch between the whole level and the close view
             let reach = 40.0 * self.play_scale();
