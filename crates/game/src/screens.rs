@@ -811,7 +811,8 @@ impl Game {
         if hud.touch {
             // a slim pill at the top of the playfield, so the whole level stays in view
             let goal = format!("Save {} of {}", self.level.quota, self.level.walker_count);
-            let hint = if self.level.hint.is_empty() { tip.unwrap_or("") } else { self.level.hint.as_str() };
+            // the one-time tip wins over the hint: the hint shows again after the start
+            let hint = tip.unwrap_or(self.level.hint.as_str());
             let (ns, gs, ps, hs) = (16.0 * s, 18.0 * s, 16.0 * s, 13.0 * s);
             let pad = 14.0 * s;
             let w = (hud.view.w - 2.0 * MARGIN * s).min(720.0 * s);

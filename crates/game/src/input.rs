@@ -131,6 +131,7 @@ impl Game {
         }
         let fades = match item {
             Ui::Play | Ui::Levels | Ui::LevelSelect | Ui::Title | Ui::Retry | Ui::Restart => true,
+            Ui::Back => self.overlay.is_none() && self.screen == Screen::Levels,
             Ui::Next => self.level_index + 1 < self.levels.len(),
             Ui::Card(i) => self.unlocked(i),
             _ => false,

@@ -585,6 +585,11 @@ impl Game {
         }
         self.ready = false;
         self.intro_at = self.time;
+        // a pan or zoom before the start must not pin the whole-level view
+        if self.view_zoom.is_some_and(|z| z <= 1.01) {
+            self.view_zoom = None;
+            self.view_center = None;
+        }
         if self.pause_tip_due() {
             self.progress.tips.push(save::TIP_PAUSE.to_string());
             self.save_progress();
