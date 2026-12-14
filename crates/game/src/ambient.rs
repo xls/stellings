@@ -108,6 +108,8 @@ struct Critter {
     descending: bool,
     /// Beetle: seconds left running away.
     scurry: f32,
+    /// Beetle: distance walked, which steps the legs.
+    gait: f32,
     /// Time of the last heart, so cheers do not flood the screen.
     cheer_at: f32,
     /// Moved distance since the last slime dot (snail).
@@ -137,6 +139,7 @@ impl Critter {
             perch: None,
             descending: false,
             scurry: 0.0,
+            gait: 0.0,
             cheer_at: -10.0,
             trail: 0.0,
             shy: false,
@@ -762,7 +765,9 @@ impl Ambient {
                         c.dir = if wx < c.x { 1.0 } else { -1.0 };
                     }
                     c.scurry = 1.0;
-                    c.set(Mode::Move);
+                    if c.mode != Mode::Move {
+                        c.set(Mode::Move);
+                    }
                 }
                 if c.mode == Mode::Idle {
                     c.frame = 0;
@@ -778,10 +783,13 @@ impl Ambient {
                 }
                 let fast = c.scurry > 0.0;
                 c.scurry -= dt;
-                c.frame = if ((c.age * if fast { 16.0 } else { 8.0 }) as u32).is_multiple_of(2) { 0 } else { 1 };
-                if !self.walk(c, if fast { 8.0 } else { 2.6 } * dt, world) {
+                let step = if fast { 8.0 } else { 2.6 } * dt;
+                if !self.walk(c, step, world) {
                     c.dir = -c.dir;
                 }
+                // one leg swap per 0.4 world pixels, so the legs keep pace with the ground
+                c.gait += step;
+                c.frame = if ((c.gait / 0.4) as u32).is_multiple_of(2) { 0 } else { 1 };
                 c.timer -= dt;
                 if c.timer <= 0.0 && !fast {
                     c.set(Mode::Idle);
