@@ -337,6 +337,7 @@ impl Walker {
                 if grounded(t, self.x, self.y) { State::Stopping } else { State::Falling { dist: 0 } }
             }
             State::Freezing { timer: 0 } => {
+                self.center_in_pit(t);
                 let rect = self.crystal_rect();
                 t.fill(rect, Material::Crystal);
                 event = Some(Event::Crystal { rect });
@@ -376,6 +377,25 @@ impl Walker {
                 side => side == self.dir && (nx - sx).abs() <= STOP_REACH,
             }
         })
+    }
+
+    /// In an opening no wider than a crystal block (a pit), moves the freezer to the middle of it,
+    /// so its block fills the pit from wall to wall instead of leaving a slit on one side.
+    fn center_in_pit(&mut self, t: &Terrain) {
+        let y = self.y;
+        let mut l = self.x;
+        while l > self.x - CRYSTAL_W && !t.solid(l - 1, y) {
+            l -= 1;
+        }
+        let mut r = self.x;
+        while r < self.x + CRYSTAL_W && !t.solid(r + 1, y) {
+            r += 1;
+        }
+        let open = r - l + 1;
+        if t.solid(l - 1, y) && t.solid(r + 1, y) && open < CRYSTAL_W {
+            // crystal_rect spans x - W/2 ..= x + W/2 - 1: center that span on the opening
+            self.x = (l + r + 1) / 2;
+        }
     }
 
     /// The block a freezer becomes.

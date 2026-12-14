@@ -495,3 +495,21 @@ fn tunnel_with_rock_right_in_front_is_refused() {
     assert_eq!(world.job_stock[Job::Tunnel as usize], stock);
     assert!(world.assign(1, Job::Tunnel), "soil face");
 }
+
+#[test]
+fn crystal_in_a_pit_fills_it_from_wall_to_wall() {
+    // an 8 px pit, 12 deep, with the freezer standing against its left wall
+    for (wide, at) in [(8, 0), (8, 7), (10, 0), (11, 10)] {
+        let mut world = flat_world(200);
+        world.terrain.fill(Rect::new(100, 100, wide, 12), Material::Air);
+        world.walkers.push(walking(100 + at, 111, 1));
+        assert!(world.assign(0, Job::Freeze));
+        for _ in 0..40 {
+            world.step();
+        }
+        assert_eq!(world.walkers[0].state, State::Frozen);
+        for x in 100..100 + wide {
+            assert!(world.terrain.solid(x, 100), "pit {wide} wide, freezer at +{at}: column {x} left open");
+        }
+    }
+}
