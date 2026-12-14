@@ -37,6 +37,12 @@ impl ApplicationHandler for App {
             Some((w, h)) => attrs.with_inner_size(winit::dpi::PhysicalSize::new(w, h)),
             None => attrs.with_inner_size(winit::dpi::LogicalSize::new(1280.0, 760.0)),
         };
+        // hidden: --quiet opens the window without focus and off-screen, for screenshots
+        let attrs = if std::env::args().any(|a| a == "--quiet") {
+            attrs.with_active(false).with_position(winit::dpi::PhysicalPosition::new(-30000, 0))
+        } else {
+            attrs
+        };
         let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
         let size = window.inner_size();
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
