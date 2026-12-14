@@ -272,7 +272,7 @@ impl Game {
                 bold.unwrap_or(f).draw_shadowed(q, name, right - nw - MARGIN * s, y, size, MUTED);
             }
             // the hint until the first job is given, translucent at the top of the playfield
-            if self.hint_open && !self.level.hint.is_empty() && !(hud.touch && self.ready) {
+            if self.hint_open && !self.level.hint.is_empty() && !(hud.touch && self.ready) && !matches!(self.coach_step(), Some(crate::coach::CoachStep::Card | crate::coach::CoachStep::Spot)) {
                 let hs = (if hud.touch { 14.0 } else { 17.0 }) * s;
                 let lines = wrap(f, &self.level.hint, hs, hud.hint_max_w());
                 let lh = hs * 1.3;
@@ -284,7 +284,8 @@ impl Game {
                     f.draw(q, l, hx, r.y + 5.0 * s + k as f32 * lh, hs, ACCENT);
                 }
             }
-            if self.paused && !self.ready {
+            // the coach label over the job card sits where the Paused text would
+            if self.paused && !self.ready && self.coach_step() != Some(crate::coach::CoachStep::Card) {
                 let t = "Paused";
                 let ps = (if hud.touch { 26.0 } else { 34.0 }) * s;
                 let b = bold.unwrap_or(f);
@@ -314,6 +315,7 @@ impl Game {
         // bottom bar
         let bar = hud.bar;
         q.push(Quad::rounded(Space::Screen, bar.x, bar.y, bar.w, bar.h, RADIUS * (if hud.touch { 1.0 } else { 1.4 }) * s, PANEL));
+        self.draw_coach_under(q, &hud);
         let mut tooltip = None;
         for (c, r) in self.controls() {
             let hover = !self.pointer_is_touch && r.contains(px, py);
@@ -365,6 +367,7 @@ impl Game {
             arrow_down(q, gx, gy - 8.0 * s - bob, 22.0 * s, ACCENT);
         }
 
+        self.draw_coach(q, cam, &hud);
         self.draw_hud_buttons(q);
         self.draw_result(q);
         self.draw_ready(q);

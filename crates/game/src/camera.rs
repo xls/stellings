@@ -126,7 +126,12 @@ impl Game {
             sy += w.y as f32 - sim::walker::HEIGHT as f32 * 0.5;
             n += 1.0;
         }
-        if n > 0.0 { (sx / n, sy / n) } else { (self.level.spawn.0 as f32, self.level.spawn.1 as f32) }
+        let (tx, ty) = if n > 0.0 { (sx / n, sy / n) } else { (self.level.spawn.0 as f32, self.level.spawn.1 as f32) };
+        // while the coach marks a spot, the view keeps it in sight
+        match self.coach.as_ref().filter(|c| c.step == crate::coach::CoachStep::Spot) {
+            Some(c) if self.coach_step().is_some() => ((tx + c.x as f32) * 0.5, (ty + c.y as f32 - sim::walker::HEIGHT as f32 * 0.5) * 0.5),
+            _ => (tx, ty),
+        }
     }
 
     /// Moves the follow camera toward its target and applies held arrow keys.

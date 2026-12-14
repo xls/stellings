@@ -6,6 +6,7 @@ use sim::{Job, Level, Outcome, State, Walker, World, walker};
 
 mod anim;
 mod camera;
+mod coach;
 mod draw;
 pub mod feedback;
 mod hud;
@@ -230,6 +231,8 @@ pub struct Game {
     stock_bump: [f64; Job::COUNT],
     /// When the level started: the camera eases from the whole level to the close view.
     intro_at: f64,
+    /// Coach marks on a tutorial level, until the player used the taught job once.
+    coach: Option<coach::Coach>,
 }
 
 impl Game {
@@ -322,6 +325,7 @@ impl Game {
             stock_seen: [0; Job::COUNT],
             stock_bump: [-10.0; Job::COUNT],
             intro_at: -10.0,
+            coach: None,
         };
         game.restart();
         game.play_music(Tune::Title);
@@ -561,6 +565,7 @@ impl Game {
             self.selected = *j;
         }
         self.refresh_intro();
+        self.setup_coach();
         if self.screen == Screen::Playing {
             self.play_music(Tune::Level((self.level_index % 10) as u8));
         }
@@ -665,6 +670,15 @@ impl Game {
 
     fn debug_screen_inner(&mut self, name: &str) {
         self.debug_view = true;
+        // coach-card, coach-spot: a tutorial level a few seconds in, with that coach step showing
+        if let Some(step) = name.strip_prefix("coach-") {
+            self.debug_screen_inner("idle:200");
+            self.setup_coach();
+            if let Some(c) = self.coach.as_mut() {
+                c.step = if step == "spot" { coach::CoachStep::Spot } else { coach::CoachStep::Card };
+            }
+            return;
+        }
         let idle = name.starts_with("idle:");
         let rest = name.strip_prefix("solve:").or_else(|| name.strip_prefix("idle:"));
         let mut parts = rest.map(|r| r.split(':')).into_iter().flatten();
@@ -860,8 +874,10 @@ impl Game {
         self.time += dt;
         self.update_motion();
         self.update_marks();
+        self.update_coach();
         let speed = if self.fast { 3.0 } else { 1.0 };
         if !self.frozen() {
+            let speed = speed * self.coach_speed();
             self.acc += dt * speed;
             while self.acc >= STEP_SECS {
                 self.capture_prev();
@@ -958,6 +974,7 @@ impl Game {
         let mut fx = Vec::new();
         let mut countdown = false;
         let mut work = None;
+        let mut moves = Vec::new();
         for (i, w) in self.world.walkers.iter().enumerate() {
             let fuse_secs = w.fuse.map(|f| f.div_ceil(30));
             let now = Seen { state: w.state, x: w.x, y: w.y, fuse_secs };
@@ -967,6 +984,9 @@ impl Game {
                 continue;
             };
             self.seen[i] = now;
+            if old.x != w.x {
+                moves.push((old.x, w.x, w.y, w.dir, w.state));
+            }
             let mat = self.prev.get(i).map_or(sim::Material::Air, |p| p.mat);
             if std::mem::discriminant(&old.state) != std::mem::discriminant(&w.state) {
                 match w.state {
@@ -1054,6 +1074,11 @@ impl Game {
             self.saved_pop_at = self.time;
         }
         self.seen_saved = self.world.saved;
+        if self.coach.is_some() {
+            for (ox, x, y, dir, st) in moves {
+                self.coach_watch(ox, x, y, dir, st);
+            }
+        }
         for f in out {
             self.emit(f);
         }

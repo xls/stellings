@@ -66,6 +66,7 @@ impl Game {
                 // key n picks the nth card: the level's jobs in their usual order
                 if let Some(j) = crate::hud::stocked_jobs(&self.level.job_stock).get(n).map(|&i| Job::ALL[i]) {
                     self.selected = j;
+                    self.coach_card(j);
                     self.emit(Feedback::Sound(Cue::Select));
                     self.emit(Feedback::Haptic(Haptic::Selection));
                 }
@@ -596,6 +597,7 @@ impl Game {
         if self.world.assign(i, job) {
             self.hint_open = false;
             self.mark_assign(i, job);
+            self.coach_assigned(i, job);
             self.emit(Feedback::Sound(if job == Job::Stop { Cue::Stop } else { Cue::Assign }));
             self.emit(Feedback::Haptic(Haptic::Light));
         } else {
