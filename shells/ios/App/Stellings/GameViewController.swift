@@ -138,6 +138,10 @@ final class GameViewController: UIViewController {
         }
         sentSize = (width, height)
         sentScale = scale
+        // Progress and settings live in Application Support, which iCloud and device backups include.
+        if let game, let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            dir.path(percentEncoded: false).withCString { stellings_set_data_dir(game, $0) }
+        }
         feedback.prepare()
     }
 
