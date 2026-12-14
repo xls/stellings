@@ -372,7 +372,7 @@ impl Game {
             if cleared {
                 circle(q, bx, by, 32.0 * s, GOOD);
                 check_mark(q, bx, by + 1.0 * s, 26.0 * s, DARK);
-                // replay goal: no walker lost (crystals do not count)
+                // replay goal: the star target, what the reference solution saves
                 let all = self.record(i).is_some_and(|rec| rec.all);
                 if all {
                     star(q, bx - 36.0 * s, by, 28.0 * s, ACCENT);
@@ -574,7 +574,13 @@ impl Game {
         centered(f, q, &format!("Best {best} of {}", self.level.walker_count), cx, y, 18.0 * s, MUTED);
         y += 26.0 * s;
         let all = self.record(self.level_index).is_some_and(|r| r.all);
-        let (goal, gc) = if all { ("Star earned: no walker lost", ACCENT) } else { ("Star: lose no walker (crystals do not count)", MUTED) };
+        let goal = if all {
+            format!("Star earned: {} saved", self.star_target)
+        } else {
+            format!("Star: save {} of {}", self.star_target, self.level.walker_count)
+        };
+        let gc = if all { ACCENT } else { MUTED };
+        let goal = goal.as_str();
         let gs = 17.0 * s;
         let gw = f.measure(goal, gs) + 26.0 * s;
         star(q, cx - gw * 0.5 + 9.0 * s, y + gs * 0.62, 20.0 * s, if all { ACCENT } else { [0.30, 0.32, 0.44, 1.0] });

@@ -116,6 +116,8 @@ pub struct Game {
     /// Seconds since start, real time.
     time: f64,
     pointer: (f32, f32),
+    /// Walkers to save for the level's star: what its reference solution saves.
+    pub(crate) star_target: u32,
     /// Draws a crosshair at `pointer`, for checking input mapping on a device.
     debug_pointer: bool,
     pointer_is_touch: bool,
@@ -211,6 +213,7 @@ impl Game {
             time: 0.0,
             pointer: (-1.0, -1.0),
             debug_pointer: false,
+            star_target: u32::MAX,
             pointer_is_touch: false,
             touch_ui: false,
             tap_highlight_until: 0.0,
@@ -361,6 +364,17 @@ impl Game {
     pub fn select_level(&mut self, index: usize) {
         self.level_index = index.min(self.levels.len() - 1);
         self.level = self.levels[self.level_index].clone();
+        self.star_target = star_target(&self.level);
+        // an earlier best that already meets the star target earns the star now
+        let target = self.star_target;
+        if let Some(r) = self.progress.levels.get_mut(&self.level.name)
+            && r.cleared
+            && !r.all
+            && r.best >= target
+        {
+            r.all = true;
+            self.save_progress();
+        }
         // every level starts at normal speed, unpaused
         self.fast = false;
         self.paused = false;
@@ -397,6 +411,11 @@ impl Game {
     }
 
     /// New surface size, also on rotation and fold changes. The view keeps its world center.
+    /// Walkers to save for the star on the current level.
+    pub fn star_target(&self) -> u32 {
+        self.star_target
+    }
+
     /// Draws a crosshair where the game sees the pointer or the last touch.
     pub fn set_debug_pointer(&mut self, on: bool) {
         self.debug_pointer = on;
@@ -483,9 +502,7 @@ impl Game {
 
     /// Stores the best result and, on a win, marks the level cleared.
     fn record_result(&mut self, won: bool) {
-        // star: nobody lost. A walker turned into a crystal is spent on the puzzle, not lost.
-        let crystals = self.world.walkers.iter().filter(|w| matches!(w.state, State::Frozen | State::Freezing { .. })).count() as u32;
-        let all = won && self.world.saved + crystals >= self.level.walker_count;
+        let all = won && self.world.saved >= self.star_target;
         let rec = self.progress.levels.entry(self.level.name.clone()).or_default();
         let best = rec.best.max(self.world.saved);
         let changed = best != rec.best || (won && !rec.cleared) || (all && !rec.all);
@@ -989,4 +1006,15 @@ impl Game {
             .collect();
         hud::pick(&cands, x, PICK_NEAR * s)
     }
+}
+
+/// The star goal of a level: as many walkers as its reference solution saves, so the star is
+/// always reachable, even where crystals, stoppers or an early rush cost walkers. A level
+/// without a solution asks for every walker.
+pub(crate) fn star_target(level: &Level) -> u32 {
+    if level.solution.is_empty() {
+        return level.walker_count;
+    }
+    let saved = sim::solution::run(level, sim::solution::MAX_TICKS).saved;
+    saved.clamp(level.quota, level.walker_count)
 }
