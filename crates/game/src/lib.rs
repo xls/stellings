@@ -141,6 +141,8 @@ pub struct Game {
     font: Option<Font>,
     /// Heavier font for titles and numbers; falls back to `font`.
     bold: Option<Font>,
+    /// The bold font at title size, holding only the glyphs of the game name.
+    title_font: Option<Font>,
     ui_scale: f32,
     /// Safe area insets in physical pixels: left, top, right, bottom.
     insets: [f32; 4],
@@ -277,6 +279,7 @@ impl Game {
             ambient,
             font: None,
             bold: None,
+            title_font: None,
             ui_scale: 1.0,
             insets: [0.0; 4],
             sprite_page_base: None,
@@ -397,7 +400,12 @@ impl Game {
             return Err("load the bold font before the sprites".into());
         }
         self.bold = Some(Font::load(&mut self.renderer, ttf)?);
+        self.title_font = Some(Font::load_title(&mut self.renderer, ttf, GAME_NAME)?);
         Ok(())
+    }
+
+    fn title_font(&self) -> Option<&Font> {
+        self.title_font.as_ref().or(self.bold_font())
     }
 
     fn bold_font(&self) -> Option<&Font> {
@@ -1270,6 +1278,9 @@ impl Game {
 /// The star goal of a level: as many walkers as its reference solution saves, so the star is
 /// always reachable, even where crystals, stoppers or an early rush cost walkers. A level
 /// without a solution asks for every walker.
+/// The game name as the title screen draws it.
+pub(crate) const GAME_NAME: &str = "Stellings";
+
 pub(crate) fn star_target(level: &Level) -> u32 {
     if level.solution.is_empty() {
         return level.walker_count;

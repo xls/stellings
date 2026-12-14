@@ -352,8 +352,8 @@ impl Game {
         }
 
         // name and buttons
-        if let Some(b) = self.bold_font() {
-            let name = "Stellings";
+        if let Some(b) = self.title_font() {
+            let name = crate::GAME_NAME;
             let bob = (t * 1.6).sin() * 3.0 * s;
             let tw = b.measure(name, l.title_size);
             let tx = a.x + (a.w - tw) * 0.5;
