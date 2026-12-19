@@ -1,0 +1,444 @@
+{
+  "name": "Steam Valve",
+  "hint": "Leave the glass until the return trip.",
+  "group": "Clockwork City",
+  "width": 647,
+  "height": 274,
+  "spawn": [
+    45,
+    76
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 33,
+    "y": 170,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 19,
+  "quota": 16,
+  "spawn_interval": 46,
+  "jobs": {
+    "tunnel": 3,
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 73,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 112,
+      "w": 583,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 118,
+      "w": 583,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 12,
+      "y": 128,
+      "w": 87,
+      "h": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 47,
+      "y": 132,
+      "w": 16,
+      "h": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 107,
+      "y": 128,
+      "w": 87,
+      "h": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 142,
+      "y": 132,
+      "w": 16,
+      "h": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 202,
+      "y": 128,
+      "w": 87,
+      "h": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 237,
+      "y": 132,
+      "w": 16,
+      "h": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 297,
+      "y": 128,
+      "w": 87,
+      "h": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 332,
+      "y": 132,
+      "w": 16,
+      "h": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 392,
+      "y": 128,
+      "w": 87,
+      "h": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 427,
+      "y": 132,
+      "w": 16,
+      "h": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 487,
+      "y": 128,
+      "w": 87,
+      "h": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 522,
+      "y": 132,
+      "w": 16,
+      "h": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 121,
+      "y": 85,
+      "w": 32,
+      "h": 27,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 137,
+      "cy": 85,
+      "rx": 16,
+      "ry": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 485,
+      "y": 80,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 490,
+      "cy": 80,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 627,
+      "y": 145,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 184,
+      "w": 631,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 190,
+      "w": 631,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 544,
+      "y": 208,
+      "w": 95,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 591,
+      "cy": 242,
+      "rx": 39,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 552,
+      "y": 242,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 449,
+      "y": 208,
+      "w": 95,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 496,
+      "cy": 242,
+      "rx": 39,
+      "ry": 30,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 457,
+      "y": 242,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 354,
+      "y": 208,
+      "w": 95,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 401,
+      "cy": 242,
+      "rx": 39,
+      "ry": 32,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 362,
+      "y": 242,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 259,
+      "y": 208,
+      "w": 95,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 306,
+      "cy": 242,
+      "rx": 39,
+      "ry": 27,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 267,
+      "y": 242,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 164,
+      "y": 208,
+      "w": 95,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 211,
+      "cy": 242,
+      "rx": 39,
+      "ry": 27,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 172,
+      "y": 242,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 69,
+      "y": 208,
+      "w": 95,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 116,
+      "cy": 242,
+      "rx": 39,
+      "ry": 29,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 77,
+      "y": 242,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 208,
+      "w": 61,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 38,
+      "cy": 242,
+      "rx": 22,
+      "ry": 31,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 16,
+      "y": 242,
+      "w": 45,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 485,
+      "y": 157,
+      "w": 41,
+      "h": 27,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          525,
+          157
+        ],
+        [
+          512,
+          142
+        ],
+        [
+          484,
+          157
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 104,
+      "y": 150,
+      "w": 46,
+      "h": 34,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 126,
+      "cy": 150,
+      "rx": 23,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "tunnel",
+      "x": 113,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "spring",
+      "x": 463,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 533,
+      "y": 183,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 157,
+      "y": 183,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

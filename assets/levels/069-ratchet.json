@@ -1,0 +1,290 @@
+{
+  "name": "Ratchet",
+  "hint": "Each step needs a separate set of boards.",
+  "group": "Clockwork City",
+  "width": 595,
+  "height": 274,
+  "spawn": [
+    45,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 545,
+    "y": 165,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 16,
+  "quota": 14,
+  "spawn_interval": 55,
+  "jobs": {
+    "ramp": 4
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 579,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 579,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 218,
+      "w": 74,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 45,
+      "cy": 252,
+      "rx": 29,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 16,
+      "y": 252,
+      "w": 59,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 82,
+      "y": 218,
+      "w": 74,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 119,
+      "cy": 252,
+      "rx": 29,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 90,
+      "y": 252,
+      "w": 59,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 156,
+      "y": 218,
+      "w": 74,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 193,
+      "cy": 252,
+      "rx": 29,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 164,
+      "y": 252,
+      "w": 59,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 230,
+      "y": 218,
+      "w": 74,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 267,
+      "cy": 252,
+      "rx": 29,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 238,
+      "y": 252,
+      "w": 59,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 304,
+      "y": 218,
+      "w": 74,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 341,
+      "cy": 252,
+      "rx": 29,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 312,
+      "y": 252,
+      "w": 59,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 378,
+      "y": 218,
+      "w": 74,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 415,
+      "cy": 252,
+      "rx": 29,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 386,
+      "y": 252,
+      "w": 59,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 452,
+      "y": 218,
+      "w": 74,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 489,
+      "cy": 252,
+      "rx": 29,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 460,
+      "y": 252,
+      "w": 59,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 526,
+      "y": 218,
+      "w": 61,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 556,
+      "cy": 252,
+      "rx": 22,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 534,
+      "y": 252,
+      "w": 45,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 121,
+      "y": 189,
+      "w": 466,
+      "h": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 283,
+      "y": 184,
+      "w": 304,
+      "h": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 445,
+      "y": 179,
+      "w": 142,
+      "h": 5,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 104,
+      "y": 193,
+      "tol": 1,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 266,
+      "y": 188,
+      "tol": 1,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 428,
+      "y": 183,
+      "tol": 1,
+      "dir": 1
+    }
+  ]
+}

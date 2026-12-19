@@ -1,0 +1,277 @@
+{
+  "name": "Casting Pit",
+  "hint": "A filled pit lets the drill reach the far wall.",
+  "group": "Emberforge",
+  "width": 632,
+  "height": 274,
+  "spawn": [
+    586,
+    158
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 180,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 18,
+  "quota": 15,
+  "spawn_interval": 49,
+  "jobs": {
+    "tunnel": 2,
+    "freeze": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 612,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 616,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 616,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          623,
+          217
+        ],
+        [
+          601,
+          231
+        ],
+        [
+          543,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          543,
+          217
+        ],
+        [
+          494,
+          234
+        ],
+        [
+          463,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          463,
+          217
+        ],
+        [
+          424,
+          248
+        ],
+        [
+          383,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          383,
+          217
+        ],
+        [
+          354,
+          238
+        ],
+        [
+          303,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          303,
+          217
+        ],
+        [
+          247,
+          241
+        ],
+        [
+          223,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          223,
+          217
+        ],
+        [
+          177,
+          231
+        ],
+        [
+          143,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          143,
+          217
+        ],
+        [
+          107,
+          245
+        ],
+        [
+          63,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          63,
+          217
+        ],
+        [
+          43,
+          235
+        ],
+        [
+          7,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 481,
+      "y": 163,
+      "w": 30,
+      "h": 31,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          510,
+          163
+        ],
+        [
+          500,
+          148
+        ],
+        [
+          480,
+          163
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 315,
+      "y": 198,
+      "w": 22,
+      "h": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 321,
+      "y": 194,
+      "w": 10,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 110,
+      "y": 168,
+      "w": 40,
+      "h": 26,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 129,
+      "cy": 168,
+      "rx": 20,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "tunnel",
+      "x": 518,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "freeze",
+      "x": 325,
+      "y": 205,
+      "tol": 3,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 157,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

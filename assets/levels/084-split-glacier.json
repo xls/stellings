@@ -1,0 +1,861 @@
+{
+  "name": "Split Glacier",
+  "hint": "Keep one volunteer for the pit beyond the glass.",
+  "group": "Frostfall",
+  "width": 755,
+  "height": 274,
+  "spawn": [
+    45,
+    76
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 33,
+    "y": 170,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 17,
+  "quota": 14,
+  "spawn_interval": 56,
+  "jobs": {
+    "spring": 1,
+    "tunnel": 2,
+    "freeze": 1,
+    "dig": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 73,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 112,
+      "w": 739,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 118,
+      "w": 739,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          8,
+          127
+        ],
+        [
+          41,
+          132
+        ],
+        [
+          87,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          47,
+          127
+        ],
+        [
+          53,
+          137
+        ],
+        [
+          62,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          87,
+          127
+        ],
+        [
+          124,
+          136
+        ],
+        [
+          166,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          126,
+          127
+        ],
+        [
+          132,
+          141
+        ],
+        [
+          141,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          166,
+          127
+        ],
+        [
+          207,
+          133
+        ],
+        [
+          245,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          205,
+          127
+        ],
+        [
+          211,
+          138
+        ],
+        [
+          220,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          245,
+          127
+        ],
+        [
+          290,
+          137
+        ],
+        [
+          324,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          284,
+          127
+        ],
+        [
+          290,
+          142
+        ],
+        [
+          299,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          324,
+          127
+        ],
+        [
+          373,
+          134
+        ],
+        [
+          403,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          363,
+          127
+        ],
+        [
+          369,
+          139
+        ],
+        [
+          378,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          403,
+          127
+        ],
+        [
+          456,
+          138
+        ],
+        [
+          482,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          442,
+          127
+        ],
+        [
+          448,
+          143
+        ],
+        [
+          457,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          482,
+          127
+        ],
+        [
+          502,
+          133
+        ],
+        [
+          561,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          521,
+          127
+        ],
+        [
+          527,
+          138
+        ],
+        [
+          536,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          561,
+          127
+        ],
+        [
+          585,
+          137
+        ],
+        [
+          640,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          600,
+          127
+        ],
+        [
+          606,
+          142
+        ],
+        [
+          615,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          640,
+          127
+        ],
+        [
+          668,
+          134
+        ],
+        [
+          719,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          679,
+          127
+        ],
+        [
+          685,
+          139
+        ],
+        [
+          694,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 735,
+      "y": 82,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 121,
+      "y": 80,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 126,
+      "cy": 80,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 357,
+      "y": 84,
+      "w": 24,
+      "h": 28,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          357,
+          84
+        ],
+        [
+          365,
+          69
+        ],
+        [
+          381,
+          84
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 587,
+      "y": 116,
+      "w": 22,
+      "h": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 593,
+      "y": 112,
+      "w": 10,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 675,
+      "y": 112,
+      "w": 48,
+      "h": 54,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 675,
+      "y": 112,
+      "w": 48,
+      "h": 13,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 735,
+      "y": 145,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 184,
+      "w": 739,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 190,
+      "w": 739,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          746,
+          207
+        ],
+        [
+          700,
+          222
+        ],
+        [
+          667,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          707,
+          207
+        ],
+        [
+          701,
+          227
+        ],
+        [
+          692,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          667,
+          207
+        ],
+        [
+          617,
+          226
+        ],
+        [
+          588,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          628,
+          207
+        ],
+        [
+          622,
+          231
+        ],
+        [
+          613,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          588,
+          207
+        ],
+        [
+          534,
+          230
+        ],
+        [
+          509,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          549,
+          207
+        ],
+        [
+          543,
+          235
+        ],
+        [
+          534,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          509,
+          207
+        ],
+        [
+          488,
+          221
+        ],
+        [
+          430,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          470,
+          207
+        ],
+        [
+          464,
+          226
+        ],
+        [
+          455,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          430,
+          207
+        ],
+        [
+          405,
+          225
+        ],
+        [
+          351,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          391,
+          207
+        ],
+        [
+          385,
+          230
+        ],
+        [
+          376,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          351,
+          207
+        ],
+        [
+          322,
+          229
+        ],
+        [
+          272,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          312,
+          207
+        ],
+        [
+          306,
+          234
+        ],
+        [
+          297,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          272,
+          207
+        ],
+        [
+          239,
+          233
+        ],
+        [
+          193,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          233,
+          207
+        ],
+        [
+          227,
+          238
+        ],
+        [
+          218,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          193,
+          207
+        ],
+        [
+          156,
+          237
+        ],
+        [
+          114,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          154,
+          207
+        ],
+        [
+          148,
+          242
+        ],
+        [
+          139,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          114,
+          207
+        ],
+        [
+          73,
+          241
+        ],
+        [
+          35,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          75,
+          207
+        ],
+        [
+          69,
+          246
+        ],
+        [
+          60,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 364,
+      "y": 144,
+      "w": 28,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 377,
+      "cy": 144,
+      "rx": 14,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 99,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 349,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 598,
+      "y": 123,
+      "tol": 3,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 699,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 399,
+      "y": 183,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

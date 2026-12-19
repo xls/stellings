@@ -1,0 +1,201 @@
+{
+  "name": "North Wind",
+  "hint": "Drift across the chute and prepare the bridge.",
+  "group": "Frostfall",
+  "width": 743,
+  "height": 331,
+  "spawn": [
+    45,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 693,
+    "y": 253,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 18,
+  "quota": 15,
+  "spawn_interval": 24,
+  "jobs": {
+    "glide": 1,
+    "ramp": 1,
+    "freeze": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 727,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 727,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 196,
+      "y": 194,
+      "w": 539,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 212,
+      "y": 258,
+      "w": 523,
+      "h": 16,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 258,
+      "w": 192,
+      "h": 16,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 258,
+      "w": 18,
+      "h": 56,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 306,
+      "w": 374,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 212,
+      "y": 248,
+      "w": 6,
+      "h": 38,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 316,
+      "y": 258,
+      "w": 82,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          302,
+          306
+        ],
+        [
+          398,
+          258
+        ],
+        [
+          398,
+          312
+        ],
+        [
+          302,
+          312
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 214,
+      "w": 12,
+      "h": 108,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 428,
+      "y": 258,
+      "w": 8,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 470,
+      "y": 258,
+      "w": 265,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 587,
+      "y": 271,
+      "w": 22,
+      "h": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 593,
+      "y": 267,
+      "w": 10,
+      "h": 12,
+      "material": "air"
+    }
+  ],
+  "water": [
+    {
+      "x": 428,
+      "y": 263,
+      "w": 8,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 143,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 420,
+      "y": 257,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 598,
+      "y": 278,
+      "tol": 3,
+      "dir": 1
+    }
+  ]
+}

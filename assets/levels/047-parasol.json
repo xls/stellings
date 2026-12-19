@@ -1,0 +1,252 @@
+{
+  "name": "Parasol",
+  "hint": "Aim for the top of the cap before opening a way down.",
+  "group": "Glowcap Grove",
+  "width": 531,
+  "height": 274,
+  "spawn": [
+    485,
+    76
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 481,
+    "y": 140,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 15,
+  "quota": 13,
+  "spawn_interval": 47,
+  "jobs": {
+    "spring": 1,
+    "dig": 1,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 511,
+      "y": 73,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 112,
+      "w": 515,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 118,
+      "w": 515,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 477,
+      "cy": 128,
+      "rx": 46,
+      "ry": 9,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 375,
+      "cy": 128,
+      "rx": 46,
+      "ry": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 273,
+      "cy": 128,
+      "rx": 46,
+      "ry": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 171,
+      "cy": 128,
+      "rx": 46,
+      "ry": 7,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 69,
+      "cy": 128,
+      "rx": 46,
+      "ry": 11,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 82,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 82,
+      "w": 278,
+      "h": 30,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 278,
+      "y": 82,
+      "w": 8,
+      "h": 30,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 82,
+      "w": 48,
+      "h": 54,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 82,
+      "w": 48,
+      "h": 13,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 115,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 154,
+      "w": 515,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 160,
+      "w": 515,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 44,
+      "cy": 178,
+      "rx": 36,
+      "ry": 12,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 116,
+      "cy": 178,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 188,
+      "cy": 178,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 260,
+      "cy": 178,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 332,
+      "cy": 178,
+      "rx": 36,
+      "ry": 13,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 404,
+      "cy": 178,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 476,
+      "cy": 178,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 251,
+      "y": 110,
+      "w": 24,
+      "h": 44,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 263,
+      "cy": 110,
+      "rx": 12,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 304,
+      "y": 111,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "dig",
+      "x": 55,
+      "y": 81,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 243,
+      "y": 153,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

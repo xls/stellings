@@ -1,0 +1,423 @@
+{
+  "name": "Smelter",
+  "hint": "A sentry buys time for the work underground.",
+  "group": "Emberforge",
+  "width": 641,
+  "height": 274,
+  "spawn": [
+    363,
+    76
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 170,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 17,
+  "quota": 14,
+  "spawn_interval": 50,
+  "jobs": {
+    "freeze": 1,
+    "tunnel": 1,
+    "dig": 1,
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 112,
+      "w": 601,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 118,
+      "w": 601,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          32,
+          127
+        ],
+        [
+          62,
+          133
+        ],
+        [
+          121,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          121,
+          127
+        ],
+        [
+          163,
+          138
+        ],
+        [
+          210,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          210,
+          127
+        ],
+        [
+          264,
+          136
+        ],
+        [
+          299,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          299,
+          127
+        ],
+        [
+          328,
+          132
+        ],
+        [
+          388,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          388,
+          127
+        ],
+        [
+          429,
+          137
+        ],
+        [
+          477,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          477,
+          127
+        ],
+        [
+          530,
+          135
+        ],
+        [
+          566,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          566,
+          127
+        ],
+        [
+          588,
+          138
+        ],
+        [
+          633,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 621,
+      "y": 82,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 423,
+      "y": 72,
+      "w": 31,
+      "h": 40,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 438,
+      "cy": 72,
+      "rx": 15,
+      "ry": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 561,
+      "y": 112,
+      "w": 48,
+      "h": 54,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 561,
+      "y": 112,
+      "w": 48,
+      "h": 13,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 621,
+      "y": 145,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 184,
+      "w": 625,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 190,
+      "w": 625,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          632,
+          207
+        ],
+        [
+          586,
+          219
+        ],
+        [
+          543,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          543,
+          207
+        ],
+        [
+          485,
+          231
+        ],
+        [
+          454,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          454,
+          207
+        ],
+        [
+          421,
+          230
+        ],
+        [
+          365,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          365,
+          207
+        ],
+        [
+          320,
+          242
+        ],
+        [
+          276,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          276,
+          207
+        ],
+        [
+          219,
+          230
+        ],
+        [
+          187,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          187,
+          207
+        ],
+        [
+          155,
+          229
+        ],
+        [
+          98,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          98,
+          207
+        ],
+        [
+          54,
+          241
+        ],
+        [
+          9,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 273,
+      "y": 127,
+      "w": 94,
+      "h": 24,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 324,
+      "y": 152,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 329,
+      "cy": 152,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 0,
+      "y": 116,
+      "w": 32,
+      "h": 28
+    }
+  ],
+  "solution": [
+    {
+      "job": "freeze",
+      "x": 51,
+      "y": 111,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 415,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 585,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "spring",
+      "x": 356,
+      "y": 183,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

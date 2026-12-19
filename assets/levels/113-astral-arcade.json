@@ -1,0 +1,227 @@
+{
+  "name": "Astral Arcade",
+  "hint": "Start with a climber and end with a volunteer.",
+  "group": "Celestial Citadel",
+  "width": 857,
+  "height": 274,
+  "spawn": [
+    45,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 807,
+    "y": 189,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 20,
+  "quota": 17,
+  "spawn_interval": 24,
+  "jobs": {
+    "climb": 1,
+    "ramp": 1,
+    "tunnel": 1,
+    "freeze": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 841,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 841,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 188,
+      "y": 148,
+      "w": 62,
+      "h": 46,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 194,
+      "w": 20,
+      "h": 46,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 12,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 240,
+      "w": 356,
+      "h": 16,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 220,
+      "y": 194,
+      "w": 90,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 220,
+      "y": 194,
+      "w": 90,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 310,
+      "y": 194,
+      "w": 70,
+      "h": 38,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          287,
+          240
+        ],
+        [
+          380,
+          194
+        ],
+        [
+          380,
+          252
+        ],
+        [
+          287,
+          252
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 428,
+      "y": 194,
+      "w": 8,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 470,
+      "y": 194,
+      "w": 379,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 567,
+      "y": 168,
+      "w": 39,
+      "h": 35,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          567,
+          168
+        ],
+        [
+          580,
+          153
+        ],
+        [
+          606,
+          168
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 701,
+      "y": 207,
+      "w": 22,
+      "h": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 707,
+      "y": 203,
+      "w": 10,
+      "h": 12,
+      "material": "air"
+    }
+  ],
+  "water": [
+    {
+      "x": 428,
+      "y": 199,
+      "w": 8,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "climb",
+      "x": 143,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 420,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 559,
+      "y": 202,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 712,
+      "y": 214,
+      "tol": 3,
+      "dir": 1
+    }
+  ]
+}

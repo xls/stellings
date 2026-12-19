@@ -6,7 +6,7 @@ A crowd of small star-haired Stellars drops out of a swirling portal and marches
 
 Your job is to get enough of them home to the golden gate. You cannot steer them. You can only give them jobs: dig a hole, drill a tunnel, build a ramp, plant a spring pad, stand in the way with both arms out, or freeze solid and become part of the level. Every level hands you a few of each, and every one counts.
 
-There are dozens of levels in three worlds, from a gentle first dig to a finale that needs almost every trick in the book. When it all goes wrong, press Nuke twice: every Stellar gets a ten-second fuse and pops in a shower of sparks.
+The campaign has 120 levels across eight worlds. Each world has a map with 15 stops. Follow the trail from Meadow through Caverns, Stardust, Glowcap Grove, Clockwork City, Frostfall and Emberforge to the Celestial Citadel. When it all goes wrong, press Nuke twice: every Stellar gets a ten-second fuse and pops in a shower of sparks.
 
 The music and sound effects come from an emulated SID sound chip, written from scratch, playing original tunes through a small tracker.
 
@@ -29,6 +29,7 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 
 | Action | Mouse and keyboard | Touch |
 |---|---|---|
+| Browse the world map | Arrows, mouse wheel or keys 1 to 8 | Swipe sideways or tap a dot |
 | Pick a job | Click a card, or keys 1, 2, 3... for the cards from left to right | Tap a card |
 | Give the job | Click a Stellar | Tap a Stellar |
 | Zoom | Mouse wheel | Pinch |
@@ -43,7 +44,9 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 | Menu (restart, levels, settings) | Esc | Menu button, top right |
 | Mute | M | Settings |
 
-On a phone, the camera starts close and follows the crowd. The web version goes fullscreen and turns to landscape on your first tap where the browser allows it. On iPhone, use Share, then Add to Home Screen for true fullscreen.
+Open **World map** from the title or pause menu. A tick marks a cleared level and a star marks a rescue that met the bonus target. Select a number to play, or press Enter to start the first open, unfinished level in that world.
+
+Before the first walker appears, the camera shows the whole route. On a phone it then moves closer and follows the crowd. The web version goes fullscreen and turns to landscape on your first tap where the browser allows it. On iPhone, use Share, then Add to Home Screen for true fullscreen.
 
 ## Build and run
 
@@ -113,7 +116,11 @@ gradle wrapper --gradle-version 8.11.1
 | `assets` | Sprite atlas pages, fonts and the level files. |
 | `tools/gen_levels.py` | Generates the level files. |
 
-Every level file holds a recorded solution. `cargo test -p sim` replays all of them and fails if any level cannot be won.
+## Campaign development
+
+Edit `tools/gen_levels.py` and run `python -I tools/gen_levels.py assets/levels` to rebuild the numbered JSON files. The three-digit prefixes set the play order on every platform. Progress is keyed by level name, so keep existing names stable when moving a puzzle. Run `cargo test --release -p sim --test levels` to replay solutions and check timing, quotas and difficulty.
+
+The eight JPEG backgrounds, plant atlas and painted gate in `assets/worlds` are embedded by the game crate. Rebuild after changing them. Only the active world's background is decoded and uploaded.
 
 ## Credits
 

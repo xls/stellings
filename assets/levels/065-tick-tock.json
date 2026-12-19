@@ -1,0 +1,306 @@
+{
+  "name": "Tick Tock",
+  "hint": "Start the bridge then hold the next arrival back.",
+  "group": "Clockwork City",
+  "width": 730,
+  "height": 274,
+  "spawn": [
+    45,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 680,
+    "y": 180,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 17,
+  "quota": 16,
+  "spawn_interval": 31,
+  "jobs": {
+    "ramp": 1,
+    "stop": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 714,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 714,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 50,
+      "cy": 252,
+      "rx": 34,
+      "ry": 31,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 16,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 93,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 135,
+      "cy": 252,
+      "rx": 34,
+      "ry": 32,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 101,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 178,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 220,
+      "cy": 252,
+      "rx": 34,
+      "ry": 26,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 186,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 263,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 305,
+      "cy": 252,
+      "rx": 34,
+      "ry": 27,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 271,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 348,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 390,
+      "cy": 252,
+      "rx": 34,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 356,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 433,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 475,
+      "cy": 252,
+      "rx": 34,
+      "ry": 31,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 441,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 518,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 560,
+      "cy": 252,
+      "rx": 34,
+      "ry": 32,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 526,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 603,
+      "y": 218,
+      "w": 85,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 645,
+      "cy": 252,
+      "rx": 34,
+      "ry": 26,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 611,
+      "y": 252,
+      "w": 69,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 688,
+      "y": 218,
+      "w": 34,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 705,
+      "cy": 252,
+      "rx": 9,
+      "ry": 27,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 696,
+      "y": 252,
+      "w": 19,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 460,
+      "y": 194,
+      "w": 8,
+      "h": 70,
+      "material": "air"
+    }
+  ],
+  "water": [
+    {
+      "x": 460,
+      "y": 199,
+      "w": 8,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 452,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "stop",
+      "x": 430,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "release": true,
+      "x": 430,
+      "y": 193,
+      "tol": 8,
+      "after": 1020
+    }
+  ]
+}

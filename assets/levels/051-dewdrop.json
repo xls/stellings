@@ -1,0 +1,201 @@
+{
+  "name": "Dewdrop",
+  "hint": "Glide out in front to build a dry path.",
+  "group": "Glowcap Grove",
+  "width": 755,
+  "height": 331,
+  "spawn": [
+    709,
+    158
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 253,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 16,
+  "quota": 14,
+  "spawn_interval": 24,
+  "jobs": {
+    "glide": 1,
+    "ramp": 1,
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 735,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 739,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 739,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 551,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 258,
+      "w": 535,
+      "h": 16,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 543,
+      "y": 258,
+      "w": 192,
+      "h": 16,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 717,
+      "y": 258,
+      "w": 18,
+      "h": 56,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 361,
+      "y": 306,
+      "w": 374,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 537,
+      "y": 248,
+      "w": 6,
+      "h": 38,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 357,
+      "y": 258,
+      "w": 82,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          452,
+          306
+        ],
+        [
+          356,
+          258
+        ],
+        [
+          356,
+          312
+        ],
+        [
+          452,
+          312
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 735,
+      "y": 214,
+      "w": 12,
+      "h": 108,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 319,
+      "y": 258,
+      "w": 8,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 258,
+      "w": 277,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 139,
+      "y": 235,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 144,
+      "cy": 235,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 319,
+      "y": 263,
+      "w": 8,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 611,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "ramp",
+      "x": 334,
+      "y": 257,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 171,
+      "y": 266,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

@@ -1,0 +1,418 @@
+{
+  "name": "Chime Shaft",
+  "hint": "Jump the tooth before going down to the glass.",
+  "group": "Caverns",
+  "width": 578,
+  "height": 274,
+  "spawn": [
+    532,
+    76
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 528,
+    "y": 170,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 13,
+  "quota": 11,
+  "spawn_interval": 50,
+  "jobs": {
+    "spring": 1,
+    "dig": 1,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 558,
+      "y": 73,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 112,
+      "w": 562,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 118,
+      "w": 562,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          569,
+          127
+        ],
+        [
+          525,
+          133
+        ],
+        [
+          481,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          481,
+          127
+        ],
+        [
+          448,
+          136
+        ],
+        [
+          393,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          393,
+          127
+        ],
+        [
+          371,
+          132
+        ],
+        [
+          305,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          305,
+          127
+        ],
+        [
+          257,
+          137
+        ],
+        [
+          217,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          217,
+          127
+        ],
+        [
+          180,
+          133
+        ],
+        [
+          129,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          129,
+          127
+        ],
+        [
+          103,
+          136
+        ],
+        [
+          41,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          41,
+          127
+        ],
+        [
+          20,
+          134
+        ],
+        [
+          7,
+          127
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 82,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 299,
+      "y": 80,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 304,
+      "cy": 80,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 112,
+      "w": 48,
+      "h": 54,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 112,
+      "w": 48,
+      "h": 13,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 145,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 184,
+      "w": 562,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 190,
+      "w": 562,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          8,
+          207
+        ],
+        [
+          65,
+          230
+        ],
+        [
+          96,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          96,
+          207
+        ],
+        [
+          142,
+          219
+        ],
+        [
+          184,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          184,
+          207
+        ],
+        [
+          219,
+          232
+        ],
+        [
+          272,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          272,
+          207
+        ],
+        [
+          296,
+          221
+        ],
+        [
+          360,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          360,
+          207
+        ],
+        [
+          410,
+          223
+        ],
+        [
+          448,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          448,
+          207
+        ],
+        [
+          487,
+          236
+        ],
+        [
+          536,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          536,
+          207
+        ],
+        [
+          550,
+          225
+        ],
+        [
+          570,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 274,
+      "y": 150,
+      "w": 31,
+      "h": 34,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          274,
+          150
+        ],
+        [
+          284,
+          135
+        ],
+        [
+          305,
+          150
+        ]
+      ],
+      "material": "crystal"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 331,
+      "y": 111,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "dig",
+      "x": 55,
+      "y": 111,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 266,
+      "y": 183,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

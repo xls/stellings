@@ -1,0 +1,407 @@
+{
+  "name": "Tempered Glass",
+  "hint": "There are two glass walls and only one step.",
+  "group": "Emberforge",
+  "width": 633,
+  "height": 274,
+  "spawn": [
+    587,
+    76
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 583,
+    "y": 165,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 19,
+  "quota": 16,
+  "spawn_interval": 53,
+  "jobs": {
+    "tunnel": 2,
+    "dig": 1,
+    "ramp": 1,
+    "freeze": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 613,
+      "y": 73,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 112,
+      "w": 617,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 118,
+      "w": 617,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 579,
+      "cy": 128,
+      "rx": 46,
+      "ry": 9,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 477,
+      "cy": 128,
+      "rx": 46,
+      "ry": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 375,
+      "cy": 128,
+      "rx": 46,
+      "ry": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 273,
+      "cy": 128,
+      "rx": 46,
+      "ry": 7,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 171,
+      "cy": 128,
+      "rx": 46,
+      "ry": 11,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 69,
+      "cy": 128,
+      "rx": 46,
+      "ry": 8,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 82,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 482,
+      "y": 80,
+      "w": 30,
+      "h": 32,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          511,
+          80
+        ],
+        [
+          501,
+          65
+        ],
+        [
+          481,
+          80
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 127,
+      "y": 73,
+      "w": 35,
+      "h": 39,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          161,
+          73
+        ],
+        [
+          150,
+          58
+        ],
+        [
+          126,
+          73
+        ]
+      ],
+      "material": "crystal"
+    },
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 112,
+      "w": 48,
+      "h": 54,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 32,
+      "y": 112,
+      "w": 48,
+      "h": 13,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 145,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 184,
+      "w": 617,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 190,
+      "w": 617,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          8,
+          207
+        ],
+        [
+          44,
+          235
+        ],
+        [
+          89,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          89,
+          207
+        ],
+        [
+          138,
+          224
+        ],
+        [
+          170,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          170,
+          207
+        ],
+        [
+          195,
+          224
+        ],
+        [
+          251,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          251,
+          207
+        ],
+        [
+          289,
+          237
+        ],
+        [
+          332,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          332,
+          207
+        ],
+        [
+          383,
+          226
+        ],
+        [
+          413,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          413,
+          207
+        ],
+        [
+          440,
+          226
+        ],
+        [
+          494,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          494,
+          207
+        ],
+        [
+          534,
+          239
+        ],
+        [
+          575,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          575,
+          207
+        ],
+        [
+          595,
+          228
+        ],
+        [
+          625,
+          207
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 121,
+      "y": 179,
+      "w": 504,
+      "h": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 477,
+      "y": 183,
+      "w": 22,
+      "h": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 483,
+      "y": 179,
+      "w": 10,
+      "h": 12,
+      "material": "air"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "tunnel",
+      "x": 519,
+      "y": 111,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 169,
+      "y": 111,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "dig",
+      "x": 55,
+      "y": 111,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "ramp",
+      "x": 104,
+      "y": 183,
+      "tol": 1,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 488,
+      "y": 190,
+      "tol": 3,
+      "dir": 1
+    }
+  ]
+}

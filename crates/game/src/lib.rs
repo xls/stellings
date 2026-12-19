@@ -14,6 +14,7 @@ mod input;
 mod juice;
 pub mod save;
 mod screens;
+mod scenery;
 pub mod sound;
 pub mod ambient;
 pub mod sprites;
@@ -94,7 +95,6 @@ struct Grab {
     id: u64,
     item: Option<Ui>,
     start: (f32, f32),
-    last: (f32, f32),
     moved: bool,
 }
 
@@ -188,8 +188,14 @@ pub struct Game {
     screen: Screen,
     overlay: Option<Overlay>,
     grab: Option<Grab>,
-    /// Level select scroll offset in physical pixels.
-    levels_scroll: f32,
+    /// Index of the first level on the current world map.
+    map_first: usize,
+    scenery: Option<usize>,
+    flora_page: render::Page,
+    gate_page: render::Page,
+    /// Elapsed display time for the portals, independent of the simulation rate.
+    portal_time: f64,
+    plants: Vec<(i32, i32, f32)>,
     /// Touch held on a job card: touch id, job index, start time.
     long_press: Option<(u64, usize, f64)>,
     /// The level waits for a tap before the portal opens.
@@ -252,7 +258,11 @@ impl Game {
         width: u32,
         height: u32,
     ) -> Result<Self, String> {
-        let renderer = Renderer::new(instance, surface, width, height).await?;
+        let mut renderer = Renderer::new(instance, surface, width, height).await?;
+        let (flora, w, h) = sprites::decode_png(include_bytes!("../../../assets/worlds/flora.png"))?;
+        let flora_page = renderer.add_atlas_page(&flora, w, h, render::Filter::Linear)?;
+        let (gate, w, h) = sprites::decode_png(include_bytes!("../../../assets/worlds/star-gate.png"))?;
+        let gate_page = renderer.add_atlas_page(&gate, w, h, render::Filter::Linear)?;
         let level = Level::first_slice();
         let ambient = ambient::Ambient::new(&World::new(level.clone()));
         let mut game = Self {
@@ -311,7 +321,12 @@ impl Game {
             screen: Screen::Title,
             overlay: None,
             grab: None,
-            levels_scroll: 0.0,
+            map_first: 0,
+            scenery: None,
+            flora_page,
+            gate_page,
+            portal_time: 0.0,
+            plants: Vec::new(),
             long_press: None,
             ready: true,
             hint_open: false,
@@ -421,6 +436,7 @@ impl Game {
             return Err("no levels".into());
         }
         self.levels = levels;
+        self.map_first = 0;
         self.migrate_records();
         self.select_level(0);
         Ok(self.levels.len())
@@ -473,11 +489,7 @@ impl Game {
     pub fn select_level(&mut self, index: usize) {
         self.level_index = index.min(self.levels.len() - 1);
         self.level = self.levels[self.level_index].clone();
-        self.renderer.set_theme(match self.level.group.trim() {
-            "Caverns" => render::THEME_CAVERNS,
-            "Stardust" => render::THEME_STARDUST,
-            _ => render::THEME_MEADOW,
-        });
+        self.map_first = group_runs(&self.levels).into_iter().find(|&(_, end)| self.level_index <= end).unwrap().0;
         self.star_target = star_target(&self.level);
         // an earlier best that already meets the star target earns the star now
         let target = self.star_target;
@@ -489,9 +501,7 @@ impl Game {
             r.all = true;
             self.save_progress();
         }
-        // every level starts at normal speed, unpaused
         self.fast = false;
-        self.paused = false;
         self.restart();
     }
 
@@ -556,8 +566,11 @@ impl Game {
     }
 
     pub fn restart(&mut self) {
+        // The ready screen already waits for a tap. Never require a second resume.
+        self.paused = false;
         self.world = World::new(self.level.clone());
         self.ambient = ambient::Ambient::new(&self.world);
+        self.plant_scenery();
         self.terrain_full_upload = true;
         self.pits_dirty = true;
         self.release_ask = None;
@@ -896,6 +909,9 @@ impl Game {
             Arrow::Up => 2,
             Arrow::Down => 3,
         };
+        if down && !self.arrows[k] && self.screen == Screen::Levels && self.overlay.is_none() {
+            self.turn_map(if k == 0 || k == 2 { -1 } else { 1 });
+        }
         self.arrows[k] = down;
     }
 
@@ -903,6 +919,9 @@ impl Game {
     pub fn frame(&mut self, dt: f64) {
         let dt = dt.clamp(0.0, 0.25);
         self.time += dt;
+        if !self.settings.reduce_motion && self.overlay.is_none() && (self.screen == Screen::Title || !self.paused) {
+            self.portal_time += dt;
+        }
         self.update_motion();
         self.update_marks();
         self.update_coach();
@@ -937,6 +956,7 @@ impl Game {
             self.pits_dirty = false;
             self.pits_at = self.time;
         }
+        self.update_scenery();
         let mut cam = self.camera();
         if self.screen == Screen::Playing {
             let (dx, dy) = self.shake_offset();

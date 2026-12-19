@@ -7,8 +7,10 @@ struct Camera {
     time: f32,
     screen: vec2<f32>,
     world: vec2<f32>,
-    // backdrop theme: 0 meadow, 1 caverns, 2 stardust
+    // Index in the landscape table, plus the exit light in world units.
     theme: u32,
+    menu: u32,
+    gate: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> cam: Camera;
@@ -96,9 +98,9 @@ const TEX_GAIN = array<f32, 4>(0.92, 0.95, 1.02, 0.9);
 const TEX_SAT = array<f32, 4>(0.85, 0.9, 0.95, 0.8);
 // Grass strip: tile width and cap depth in world pixels. The cap is about a fifth of a walker.
 const GRASS_W = 29.0;
-const GRASS_H = 2.5;
+const GRASS_H = 3.8;
 // Part of the strip height used: the top rows, without the hanging drips.
-const GRASS_V = 0.69;
+const GRASS_V = 0.92;
 // Grass fades out between these surface slopes, as the cosine of the angle from flat (37 and 55 degrees).
 const GRASS_FULL = 0.80;
 const GRASS_NONE = 0.57;
@@ -123,7 +125,12 @@ fn mat_sample(layer: i32, w: vec2<f32>) -> vec4<f32> {
     var gains = TEX_GAIN;
     var sats = TEX_SAT;
     let tile = tiles[layer];
-    let s = textureSampleLevel(mat_tex, tex_repeat, w / tile, layer, tex_lod(size / tile));
+    // Warp only natural materials, so the pattern does not repeat along a straight shelf.
+    var p = w;
+    if (layer < 2) {
+        p += vec2(9.0, 14.0) * (vnoise(w * vec2(0.018, 0.023)) - 0.5);
+    }
+    let s = textureSampleLevel(mat_tex, tex_repeat, p / tile, layer, tex_lod(size / tile));
     let grey = dot(s.rgb, vec3(0.299, 0.587, 0.114));
     let rgb = mix(vec3(grey), s.rgb, sats[layer]) * gains[layer];
     return vec4(rgb, s.a);
@@ -138,7 +145,14 @@ fn grass_over(c: vec3<f32>, x: f32, du: f32) -> vec3<f32> {
     }
     let g = textureSampleLevel(grass_tex, tex_strip, vec2(x / GRASS_W, max(v, 0.5 / dims.y)), tex_lod(dims.x / GRASS_W));
     // the scalloped lower edge of the strip ends the cap; the drips below GRASS_V are never drawn
-    return g.rgb + c * (1.0 - g.a);
+    var colors = array<vec3<f32>, 8>(
+        vec3(0.66, 0.85, 0.19), vec3(0.23, 0.75, 0.57),
+        vec3(1.0, 0.65, 0.19), vec3(0.68, 0.82, 0.27),
+        vec3(0.86, 0.55, 0.23), vec3(0.78, 0.92, 1.0),
+        vec3(1.0, 0.36, 0.12), vec3(1.0, 0.81, 0.36));
+    let tint = colors[min(cam.theme, 7u)];
+    let blade = tint * (g.g * 1.15 + g.a * (0.80 - v * 0.85));
+    return mix(g.rgb, blade, 0.87) + c * (1.0 - g.a);
 }
 
 // One star layer. p in screen pixels, cell size in pixels.
@@ -311,6 +325,28 @@ fn stardust(s: vec2<f32>, t: f32) -> vec3<f32> {
 }
 
 fn space(s: vec2<f32>, t: f32) -> vec3<f32> {
+    let dims = vec2<f32>(textureDimensions(atlas));
+    if (dims.x > 1.0) {
+        // Cover the viewport without stretching, with room for a slow camera drift.
+        let fit = cam.screen / dims;
+        let scale = fit / max(fit.x, fit.y);
+        let center = (cam.origin + cam.screen * 0.5 / max(cam.zoom, 0.01)) / cam.world;
+        let pan = clamp(center - 0.5, vec2(-0.5), vec2(0.5));
+        let uv = (s / cam.screen - 0.5) * scale;
+        let pos = select(uv * 0.91 + pan * 0.09, uv, cam.menu != 0u) + 0.5;
+        var col = textureSampleLevel(atlas, atlas_sampler, pos, 0.0).rgb;
+        let vignette = dot(uv, uv);
+        col *= 1.0 - 0.64 * vignette;
+        let drift = select(-4.0, 12.0, cam.theme == 5u);
+        let flecks = star_layer(s + vec2(t * 2.0, -drift * t) + pan * 180.0, 61.0, t, 1.5, 0.22);
+        col += vec3(1.0, 0.84, 0.62) * flecks * 0.48;
+        if (cam.menu == 0u) {
+            col *= 0.87 - 0.24 * smoothstep(0.27, 0.9, s.y / cam.screen.y);
+            let d = length((cam.origin + s / cam.zoom - cam.gate + vec2(0.0, 9.0)) * vec2(0.86, 1.0));
+            col += vec3(1.0, 0.63, 0.18) * (1.0 - smoothstep(1.0, 36.0, d)) * (0.34 + 0.04 * sin(3.0*t));
+        }
+        return col;
+    }
     if (cam.theme == 0u) {
         return meadow(s, t);
     }
@@ -417,8 +453,8 @@ fn framed_space(sp: vec2<f32>, t: f32) -> vec3<f32> {
     let r1 = (cam.world - cam.origin) * z;
     let q = abs(sp - (r0 + r1) * 0.5) - (r1 - r0) * 0.5;
     let bd = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
-    bg *= 1.0 - 0.6 * smoothstep(-8.0, 40.0, bd);
-    bg += vec3(0.42, 0.36, 0.70) * 0.12 * (1.0 - smoothstep(0.0, 1.5, abs(bd)));
+    bg *= 1.0 - 0.21 * smoothstep(-8.0, 60.0, bd);
+
     return bg;
 }
 
@@ -604,6 +640,9 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let sp = i.pos.xy;
     let w = cam.origin + sp / z;
 
+    if (cam.menu != 0u) {
+        return vec4(space(sp, t), 1.0);
+    }
     if (any(w < vec2(0.0)) || any(w >= cam.world)) {
         return vec4(framed_space(sp, t), 1.0); // opaque, so premultiplied equals straight
     }
@@ -645,7 +684,7 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     if (cover < 1.0) {
         bg = framed_space(sp, t);
         // soft contact shadow on the background just around solid terrain
-        bg *= 1.0 - 0.3 * (1.0 - smoothstep(-1.5, 0.0, e.sd));
+        bg *= 1.0 - 0.37 * soft_at(w - vec2(0.7, 3.0)).g;
         if (cover <= 0.0) {
             return vec4(bg, 1.0);
         }
@@ -732,6 +771,14 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
         c = mix(c, thin_plank(w, e, up), select(e.thin, 1.0, e.band > -1.0));
     }
 
+    if (m == 1u || m == 2u) {
+        let bed = vnoise(w * vec2(0.025, 0.086));
+        c *= (0.80 + 0.32 * bed) * (1.0 - 0.25 * smoothstep(1.0, 8.0, dist));
+        c = mix(c, vec3(0.11, 0.065, 0.19), 0.28 * smoothstep(2.0, 8.0, du));
+        let glow = 1.0 - smoothstep(0.0, 27.0, length((w - cam.gate) * vec2(0.8, 1.5)));
+        c += vec3(0.48, 0.24, 0.02) * glow;
+    }
+
     // Grass cap on soil, laid along the surface normal: strip v is the depth along the normal,
     // u the x of the surface point. Full on flat and gentle slopes, gone on steep ones and overhangs.
     if (m == 1u && textured() && grass_loaded() && mat_sample(0, w).a > 0.5) {
@@ -779,6 +826,7 @@ struct QuadIn {
     @location(3) color: vec4<f32>,
     @location(4) space: f32,
     @location(5) radius: f32,
+    @location(6) kind: f32,
 };
 
 struct QuadOut {
@@ -789,7 +837,7 @@ struct QuadOut {
     @location(2) local: vec2<f32>,
     @location(3) @interpolate(flat) half_size: vec2<f32>,
     @location(4) @interpolate(flat) shape: vec2<f32>,
-    // 0 plain or sprite, 1 water (uv then holds the world position)
+    // 0 plain or sprite, 1 water, 2 vortex, 3 gate, 4+ screen symbol
     @location(5) @interpolate(flat) kind: f32,
 };
 
@@ -797,8 +845,7 @@ struct QuadOut {
 fn vs_quad(@builtin(vertex_index) vi: u32, q: QuadIn) -> QuadOut {
     let c = corner(vi);
     var p = q.pos + c * q.size;
-    // space: 0 world, 1 screen, 2 world water
-    let world = abs(q.space - 1.0) > 0.5;
+    let world = q.space < 0.5;
     if (world) {
         p = world_to_screen(p);
     }
@@ -813,15 +860,25 @@ fn vs_quad(@builtin(vertex_index) vi: u32, q: QuadIn) -> QuadOut {
         px = cam.zoom;
     }
     o.shape = vec2(q.radius, px);
-    o.kind = select(0.0, 1.0, q.space > 1.5);
+    o.kind = q.kind;
     return o;
 }
 
 @fragment
 fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
     // atlas texels are premultiplied; tint is straight alpha
-    let t = textureSample(atlas, atlas_sampler, i.uv);
-    if (i.kind > 0.5) {
+    let uv = select(i.uv, i.local / i.half_size * 0.5 + 0.5, i.kind == 3.0);
+    let t = textureSample(atlas, atlas_sampler, uv);
+    if (i.kind >= 4.0) {
+        return symbol(i);
+    }
+    if (i.kind == 3.0) {
+        return star_gate(i, t);
+    }
+    if (i.kind == 2.0) {
+        return vortex(i);
+    }
+    if (i.kind == 1.0) {
         return water(i.uv, i.local.y + i.half_size.y, i.half_size.y * 2.0, i.shape.y);
     }
     var a = i.color.a;
@@ -832,6 +889,126 @@ fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
         a *= clamp(0.5 - d * i.shape.y, 0.0, 1.0);
     }
     return t * vec4(i.color.rgb * a, a);
+}
+
+// Signed distance to a triangle pointing right. Fold its bottom edge over the
+// top, then measure the nearest point on the sloping edge or the vertical back.
+fn triangle_distance(p: vec2<f32>, back: f32, tip: f32, half_height: f32) -> f32 {
+    let v = vec2(p.x - back, abs(p.y) - half_height);
+    let edge = vec2(tip - back, -half_height);
+    let diag = length(v - edge * clamp(dot(v, edge) / dot(edge, edge), 0.0, 1.0));
+    let base = length(vec2(v.x, max(v.y, 0.0)));
+    let inside = v.x >= 0.0 && v.x * half_height + v.y * edge.x <= 0.0;
+    return select(1.0, -1.0, inside) * min(diag, base);
+}
+
+// Work in a 30-unit icon box. The antialias ramp spans a physical pixel at
+// every display scale, including while a button is animating.
+fn symbol(i: QuadOut) -> vec4<f32> {
+    let px = i.half_size.x / 15.0;
+    let p = i.local / px;
+    var d: f32;
+    if (i.kind == 4.0) {
+        d = triangle_distance(p, -7.0, 10.0, 9.6) - 1.9;
+    } else if (i.kind == 5.0) {
+        // Three-quarter circle with a round tail and a tangent arrowhead.
+        let v = p - vec2(1.0, 0.0);
+        var arc = abs(length(v) - 9.2);
+        if (v.x < 0.0 && v.y < 0.0) {
+            arc = min(length(v + vec2(0.0, 9.2)), length(v + vec2(9.2, 0.0)));
+        }
+        let head = triangle_distance(vec2(-v.y, v.x + 9.2), -1.0, 5.5, 4.8) - 0.95;
+        d = min(arc - 2.0, head);
+    } else {
+        if (i.kind == 8.0) {
+            let shaft = max(abs(p.x) - 3.5, abs(p.y + 5.0) - 5.2);
+            d = min(shaft, triangle_distance(p.yx, -1.7, 10.0, 10.0)) - 0.75;
+        } else {
+            let u = select(p.x, -p.x, i.kind == 6.0);
+            d = triangle_distance(vec2(u, p.y), -9.4, 9.4, 9.5) - 0.95;
+        }
+        let ink = 1.0 - smoothstep(-0.65, 0.65, d * px);
+        let a = i.color.a * (1.0 - smoothstep(-0.65, 0.65, (d - 2.3) * px));
+        return vec4(mix(vec3(0.035, 0.04, 0.10), i.color.rgb, ink) * a, a);
+    }
+    let a = i.color.a * (1.0 - smoothstep(-0.65, 0.65, d * px));
+    return vec4(i.color.rgb * a, a);
+}
+
+fn glint(p: vec2<f32>, size: f32, aa: f32) -> f32 {
+    let v = abs(p);
+    let d = max(v.x, v.y) + 3.6 * min(v.x, v.y);
+    return 1.0 - smoothstep(size * 0.25, size + aa, d);
+}
+
+// Three arms curl into a dark centre. Changes in radius, angle and light
+// are continuous, even between simulation ticks. Only shaded over the portal.
+fn vortex(i: QuadOut) -> vec4<f32> {
+    let t = i.uv.x;
+    let pulse = i.uv.y;
+    let radius = i.half_size.x * (0.70 + pulse * 0.036);
+    let p = i.local / radius;
+    let aa = 0.65 / max(radius * i.shape.y, 1.0);
+    let r = length(p);
+    let a = atan2(p.y, p.x + 0.00001);
+    let phase = a - 1.55 * t + 3.65 * r + 0.12 * sin(5.0 * r - t);
+    let ribbon = 0.5 + 0.5 * cos(phase * 3.0);
+    let wake = 0.5 + 0.5 * cos(phase * 6.0 + 2.0 * r + 0.8 * sin(t));
+    let edge = abs(r - 0.94 - 0.023 * sin(4.0 * a - 2.2 * t));
+    let ring = 1.0 - smoothstep(0.008, 0.053 + aa, edge);
+    let fade = smoothstep(0.02, 0.36, r);
+    var col = mix(vec3(0.055, 0.035, 0.22), vec3(0.34, 0.14, 0.75), smoothstep(0.08, 1.0, r));
+    col += vec3(0.33, 0.25, 0.56) * ribbon * ribbon * fade;
+    let cyan = smoothstep(0.62, 0.99, ribbon) * smoothstep(0.35, 0.97, r);
+    col = mix(col, vec3(0.24, 0.96, 1.0), cyan);
+    col += vec3(0.21, 0.29, 0.37) * smoothstep(0.89, 1.0, wake) * fade;
+    col += vec3(0.15, 0.42, 0.37) * (1.0 - smoothstep(0.0, 0.22, edge));
+    col = mix(col, vec3(0.76, 1.0, 1.0), ring);
+    col += vec3(0.27, 0.56, 0.78) * pulse * (1.0 - smoothstep(0.0, 0.88, r));
+    let disc = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
+    let halo = 0.64 * (1.0 - smoothstep(0.88, 1.32, r));
+    var alpha = mix(halo, 1.0, disc);
+    col = mix(vec3(0.26, 0.57, 1.0), col, disc);
+    var shine = 0.0;
+    for (var j = 0; j < 6; j++) {
+        let k = f32(j);
+        let angle = k * 2.40 + t * (0.35 + k * 0.06);
+        let pos = vec2(cos(angle), sin(angle)) * (0.96 - 0.33 * f32(j % 2));
+        shine += glint(p - pos, 0.128 + 0.057 * sin(t * 3.4 + k), aa);
+    }
+    col = mix(col, vec3(1.0, 0.99, 0.79), min(1.0, shine));
+    alpha = max(alpha, min(1.0, shine)) * i.color.a;
+    return vec4(col * alpha, alpha);
+}
+
+// Fill the open arch behind the painted, premultiplied frame. Rays stream
+// upwards and the door brightens when a Stellar is rescued.
+fn star_gate(i: QuadOut, frame: vec4<f32>) -> vec4<f32> {
+    let t = i.uv.x;
+    let pulse = i.uv.y;
+    let p = i.local / i.half_size * 0.5 + 0.5;
+    let uv = p - vec2(0.5, 0.61);
+    let inside = length(vec2(uv.x, min(uv.y, 0.0))) < 0.345;
+    let wave = sin(uv.x * 34.0 + sin(t * 1.7 + p.y * 4.0)) + 0.6 * sin(uv.x * 79.0 - t);
+    let glow = smoothstep(0.0, 1.1, p.y - abs(uv.x) + 0.064 * wave);
+    var light = mix(vec3(0.97, 0.42, 0.075), vec3(1.0, 1.0, 0.83), glow);
+    light += vec3(0.04, 0.22, 0.35) * pulse;
+    let aa = 0.4 / max(i.half_size.x * i.shape.y, 1.0);
+    for (var j = 0; j < 6; j++) {
+        let k = f32(j);
+        let age = fract(t * (0.24 + 0.023 * k) + k * 0.38);
+        let x = 0.5 + 0.18 * sin(k * 2.35 + age * 0.9);
+        let spark = glint(p - vec2(x, 1.0 - 0.67 * age), 0.046, aa);
+        light = mix(light, vec3(1.0, 1.0, 0.94), spark * sin(age * 3.14159));
+    }
+    let door = select(0.0, 1.0, inside);
+    let alpha = frame.a + (1.0 - frame.a) * door;
+    var col = frame.rgb + (1.0 - frame.a) * light * door;
+    let crown = p - vec2(0.5, 0.142);
+    let gleam = 0.5 + 0.5 * sin(t * 2.8);
+    col += vec3(1.0, 0.92, 0.65) * frame.a * (0.08 * gleam + 0.46 * pulse) * (1.0 - smoothstep(0.04, 0.24, length(crown)));
+    col += vec3(0.6, 0.84, 1.0) * glint(crown + vec2(0.046, 0.05), 0.053, aa) * gleam * frame.a;
+    return vec4(col, alpha) * i.color.a;
 }
 
 // Water body: depth gradient, moving wave band with a light rim, caustic shimmer, rising bubbles.

@@ -1,0 +1,233 @@
+{
+  "name": "Slag Heap",
+  "hint": "Send the crowd away from the open furnace.",
+  "group": "Emberforge",
+  "width": 705,
+  "height": 274,
+  "spawn": [
+    341,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 33,
+    "y": 180,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 18,
+  "quota": 15,
+  "spawn_interval": 39,
+  "jobs": {
+    "stop": 1,
+    "tunnel": 1,
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 665,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 665,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          672,
+          217
+        ],
+        [
+          615,
+          240
+        ],
+        [
+          581,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          581,
+          217
+        ],
+        [
+          540,
+          248
+        ],
+        [
+          490,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          490,
+          217
+        ],
+        [
+          465,
+          232
+        ],
+        [
+          399,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          399,
+          217
+        ],
+        [
+          353,
+          229
+        ],
+        [
+          308,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          308,
+          217
+        ],
+        [
+          278,
+          237
+        ],
+        [
+          217,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          217,
+          217
+        ],
+        [
+          166,
+          234
+        ],
+        [
+          126,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          126,
+          217
+        ],
+        [
+          91,
+          242
+        ],
+        [
+          35,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 297,
+      "y": 166,
+      "w": 40,
+      "h": 28,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 316,
+      "cy": 166,
+      "rx": 20,
+      "ry": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 139,
+      "y": 162,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 144,
+      "cy": 162,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 673,
+      "y": 198,
+      "w": 32,
+      "h": 28
+    }
+  ],
+  "solution": [
+    {
+      "job": "stop",
+      "x": 653,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 344,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 171,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

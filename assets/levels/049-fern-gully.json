@@ -1,0 +1,169 @@
+{
+  "name": "Fern Gully",
+  "hint": "One sentry must stay behind to guard the pool.",
+  "group": "Glowcap Grove",
+  "width": 678,
+  "height": 274,
+  "spawn": [
+    314,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 33,
+    "y": 189,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 17,
+  "quota": 13,
+  "spawn_interval": 41,
+  "jobs": {
+    "freeze": 1,
+    "spring": 1,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 638,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 638,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 598,
+      "cy": 218,
+      "rx": 47,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 503,
+      "cy": 218,
+      "rx": 47,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 408,
+      "cy": 218,
+      "rx": 47,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 313,
+      "cy": 218,
+      "rx": 47,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 218,
+      "cy": 218,
+      "rx": 47,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 123,
+      "cy": 218,
+      "rx": 47,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 41,
+      "cy": 218,
+      "rx": 34,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 278,
+      "y": 194,
+      "w": 32,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 236,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 109,
+      "y": 176,
+      "w": 41,
+      "h": 27,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 129,
+      "cy": 176,
+      "rx": 20,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [
+    {
+      "x": 646,
+      "y": 198,
+      "w": 32,
+      "h": 28
+    },
+    {
+      "x": 278,
+      "y": 199,
+      "w": 32,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "freeze",
+      "x": 626,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "spring",
+      "x": 321,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 157,
+      "y": 202,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

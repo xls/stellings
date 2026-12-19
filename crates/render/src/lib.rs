@@ -27,7 +27,8 @@ pub struct Camera {
 struct GpuCamera {
     camera: Camera,
     theme: u32,
-    _pad: [u32; 3],
+    menu: u32,
+    gate: [f32; 2],
 }
 
 /// Backdrop theme for `Renderer::set_theme`: night sky with a moon and hills.
@@ -71,6 +72,18 @@ impl Uv {
     }
 }
 
+/// Screen-space symbols with coverage computed at the final pixel size.
+/// Values correspond to the symbol branches in shaders.wgsl.
+#[repr(u8)]
+#[derive(Clone, Copy)]
+pub enum Symbol {
+    Play = 4,
+    Restart,
+    Left,
+    Right,
+    Down,
+}
+
 /// One instanced rectangle. Size is in the units of its space, so source frame size never matters.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug)]
@@ -83,6 +96,8 @@ pub struct Quad {
     space: f32,
     /// Corner radius in the units of its space. 0 for sharp corners.
     radius: f32,
+    // 0 sprite, 1 water, 2 vortex, 3 gate, 4+ screen symbol.
+    kind: f32,
     page: u32,
 }
 
@@ -95,12 +110,37 @@ impl Quad {
     #[allow(clippy::too_many_arguments)]
     pub fn sprite(space: Space, x: f32, y: f32, w: f32, h: f32, page: Page, uv: Uv, tint: [f32; 4]) -> Self {
         let space = if space == Space::World { 0.0 } else { 1.0 };
-        Self { pos: [x, y], size: [w, h], uv: [uv.u0, uv.v0, uv.u1, uv.v1], color: tint, space, radius: 0.0, page: page.0 }
+        Self { pos: [x, y], size: [w, h], uv: [uv.u0, uv.v0, uv.u1, uv.v1], color: tint, space, radius: 0.0, kind: 0.0, page: page.0 }
     }
 
     /// Water body in world space, drawn with an animated water material (waves, caustics, bubbles).
     pub fn water(x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { pos: [x, y], size: [w, h], uv: [x, y, x + w, y + h], color: [1.0; 4], space: 2.0, radius: 0.0, page: 0 }
+        Self { pos: [x, y], size: [w, h], uv: [x, y, x + w, y + h], color: [1.0; 4], space: 0.0, radius: 0.0, kind: 1.0, page: 0 }
+    }
+
+    /// Portal effects carry continuous time and light intensity in place of sprite UVs.
+    pub fn vortex(space: Space, center: [f32; 2], size: f32, time: f32, pulse: f32) -> Self {
+        let [x, y] = center;
+        let mut q = Self::new(space, x - size * 0.5, y - size * 0.5, size, size, [1.0; 4]);
+        q.kind = 2.0;
+        q.uv = [time, pulse, time, pulse];
+        q
+    }
+
+    /// A painted frame over an animated doorway. The anchor is at ground level.
+    pub fn gate(space: Space, page: Page, feet: [f32; 2], size: f32, time: f32, pulse: f32) -> Self {
+        let [x, y] = feet;
+        let mut q = Self::new(space, x - size * 0.5, y - size, size, size, [1.0; 4]);
+        q.kind = 3.0;
+        q.page = page.0;
+        q.uv = [time, pulse, time, pulse];
+        q
+    }
+
+    pub fn symbol(icon: Symbol, x: f32, y: f32, size: f32, tint: [f32; 4]) -> Self {
+        let mut q = Self::new(Space::Screen, x - size * 0.5, y - size * 0.5, size, size, tint);
+        q.kind = icon as u8 as f32;
+        q
     }
 
     /// Plain colored rectangle with rounded corners, anti-aliased.
@@ -155,6 +195,9 @@ pub struct Renderer {
     sampler_nearest: wgpu::Sampler,
     sampler_linear: wgpu::Sampler,
     pages: Vec<wgpu::BindGroup>,
+    scenery: Option<wgpu::BindGroup>,
+    menu: bool,
+    gate: [f32; 2],
     /// Animation time set by the game. None: derived from the frame count at 60 fps.
     time: Option<f32>,
     frames: u64,
@@ -340,7 +383,7 @@ impl Renderer {
         };
 
         let terrain_pipe = make_pipe("terrain", "vs_terrain", "fs_terrain", &[]);
-        let quad_attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4, 4 => Float32, 5 => Float32];
+        let quad_attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4, 4 => Float32, 5 => Float32, 6 => Float32];
         let quad_pipe = make_pipe(
             "quads",
             "vs_quad",
@@ -425,6 +468,9 @@ impl Renderer {
             sampler_nearest,
             sampler_linear,
             pages: Vec::new(),
+            scenery: None,
+            menu: false,
+            gate: [0.0; 2],
             time: None,
             theme: THEME_STARDUST,
             frames: 0,
@@ -681,9 +727,22 @@ impl Renderer {
         self.time = Some(seconds);
     }
 
-    /// Sets the backdrop theme drawn behind the terrain (`THEME_MEADOW`, `THEME_CAVERNS`, `THEME_STARDUST`).
+    /// Only the current landscape lives on the GPU. It shares the atlas layout
+    /// but stays independent of the reloadable sprite page indices.
+    pub fn set_scenery(&mut self, rgba: &[u8], width: u32, height: u32) -> Result<(), String> {
+        self.add_atlas_page(rgba, width, height, Filter::Linear)?;
+        self.scenery = self.pages.pop();
+        Ok(())
+    }
+
+    pub fn set_view(&mut self, menu: bool, gate: [f32; 2]) {
+        self.menu = menu;
+        self.gate = gate;
+    }
+
+    /// Sets the landscape palette and procedural fallback.
     pub fn set_theme(&mut self, theme: u32) {
-        self.theme = theme.min(THEME_STARDUST);
+        self.theme = theme;
     }
 
     pub fn size(&self) -> (u32, u32) {
@@ -754,7 +813,7 @@ impl Renderer {
         // Wrap to keep f32 precision for the shader's sin() calls.
         let t = self.time.unwrap_or(self.frames as f32 / 60.0);
         camera._pad = t % 3600.0;
-        let gpu = GpuCamera { camera, theme: self.theme, _pad: [0; 3] };
+        let gpu = GpuCamera { camera, theme: self.theme, menu: self.menu as u32, gate: self.gate };
         self.queue.write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&gpu));
         if quads.len() > self.quad_cap {
             self.quad_cap = quads.len().next_power_of_two();
@@ -780,7 +839,7 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.bind_group, &[]);
-            pass.set_bind_group(1, &self.pages[0], &[]);
+            pass.set_bind_group(1, self.scenery.as_ref().unwrap_or(&self.pages[0]), &[]);
             pass.set_pipeline(&self.terrain_pipe);
             pass.draw(0..3, 0..1);
             if !quads.is_empty() {
@@ -801,4 +860,15 @@ impl Renderer {
         self.queue.submit([enc.finish()]);
         self.queue.present(frame);
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn game_shader_is_valid() {
+    use wgpu::naga::{front::wgsl, valid};
+    let source = include_str!("shaders.wgsl");
+    let module = wgsl::parse_str(source).unwrap_or_else(|e| panic!("{}", e.emit_to_string(source)));
+    valid::Validator::new(valid::ValidationFlags::all(), valid::Capabilities::empty())
+        .validate(&module)
+        .unwrap_or_else(|e| panic!("{}", e.emit_to_string(source)));
 }

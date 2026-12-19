@@ -1,0 +1,186 @@
+{
+  "name": "Toadstool Tops",
+  "hint": "Three leaps lead to the tallest cap.",
+  "group": "Glowcap Grove",
+  "width": 624,
+  "height": 274,
+  "spawn": [
+    578,
+    158
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 120,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 16,
+  "quota": 14,
+  "spawn_interval": 44,
+  "jobs": {
+    "spring": 4
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 604,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 608,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 608,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 579,
+      "cy": 218,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 507,
+      "cy": 218,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 435,
+      "cy": 218,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 363,
+      "cy": 218,
+      "rx": 36,
+      "ry": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 291,
+      "cy": 218,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 219,
+      "cy": 218,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 147,
+      "cy": 218,
+      "rx": 36,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 75,
+      "cy": 218,
+      "rx": 36,
+      "ry": 16,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 164,
+      "w": 495,
+      "h": 30,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 495,
+      "y": 164,
+      "w": 8,
+      "h": 30,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 316,
+      "y": 132,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 321,
+      "cy": 132,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 134,
+      "w": 142,
+      "h": 30,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 142,
+      "y": 134,
+      "w": 8,
+      "h": 30,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 521,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 348,
+      "y": 163,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 168,
+      "y": 163,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

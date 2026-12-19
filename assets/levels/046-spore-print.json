@@ -1,0 +1,148 @@
+{
+  "name": "Spore Print",
+  "hint": "Make the hollow safe before the big bounce.",
+  "group": "Glowcap Grove",
+  "width": 510,
+  "height": 274,
+  "spawn": [
+    45,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 460,
+    "y": 150,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 14,
+  "quota": 11,
+  "spawn_interval": 48,
+  "jobs": {
+    "freeze": 1,
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 494,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 494,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 49,
+      "cy": 218,
+      "rx": 41,
+      "ry": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 131,
+      "cy": 218,
+      "rx": 41,
+      "ry": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 213,
+      "cy": 218,
+      "rx": 41,
+      "ry": 13,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 295,
+      "cy": 218,
+      "rx": 41,
+      "ry": 12,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 377,
+      "cy": 218,
+      "rx": 41,
+      "ry": 11,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 459,
+      "cy": 218,
+      "rx": 41,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 115,
+      "y": 198,
+      "w": 22,
+      "h": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 121,
+      "y": 194,
+      "w": 10,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 360,
+      "y": 164,
+      "w": 142,
+      "h": 30,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 360,
+      "y": 164,
+      "w": 8,
+      "h": 30,
+      "material": "rock"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "freeze",
+      "x": 126,
+      "y": 205,
+      "tol": 3,
+      "dir": 1
+    },
+    {
+      "job": "spring",
+      "x": 341,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

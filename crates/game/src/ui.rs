@@ -8,9 +8,9 @@ use crate::hud::{Hud, Scr, hud_layout, stocked_jobs};
 // Interface metrics in logical pixels, multiplied by the interface scale. Bar metrics live in `hud`.
 pub(crate) const GAP: f32 = 8.0;
 pub(crate) const MARGIN: f32 = 10.0;
-pub(crate) const PANEL: [f32; 4] = [0.08, 0.09, 0.15, 0.94];
-pub(crate) const CARD: [f32; 4] = [0.16, 0.18, 0.27, 1.0];
-pub(crate) const CARD_HOVER: [f32; 4] = [0.22, 0.25, 0.37, 1.0];
+pub(crate) const PANEL: [f32; 4] = [0.045, 0.078, 0.20, 0.95];
+pub(crate) const CARD: [f32; 4] = [0.075, 0.13, 0.31, 1.0];
+pub(crate) const CARD_HOVER: [f32; 4] = [0.14, 0.24, 0.49, 1.0];
 pub(crate) const ACCENT: [f32; 4] = [1.0, 0.80, 0.30, 1.0];
 pub(crate) const TEXT: [f32; 4] = [0.95, 0.96, 1.0, 1.0];
 pub(crate) const MUTED: [f32; 4] = [0.60, 0.64, 0.76, 1.0];
@@ -71,6 +71,7 @@ pub(crate) enum Ui {
     Settings,
     Back,
     Card(usize),
+    World(usize),
     Music,
     Effects,
     Mute,
@@ -96,13 +97,13 @@ impl Ui {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Ui::Play => "Play",
-            Ui::Levels => "Levels",
+            Ui::Levels => "World map",
             Ui::Settings => "Settings",
             Ui::Back => "Back",
             Ui::Done => "Done",
             Ui::Resume => "Resume",
             Ui::Restart => "Restart",
-            Ui::LevelSelect => "Level select",
+            Ui::LevelSelect => "World map",
             Ui::Title => "Title screen",
             Ui::Next => "Next level",
             Ui::Retry => "Retry",
@@ -111,7 +112,7 @@ impl Ui {
             Ui::Music => "Music",
             Ui::Nuke => "Nuke all",
             Ui::Effects => "Effects",
-            Ui::Card(_) | Ui::Menu | Ui::Hint | Ui::Dismiss | Ui::Fit => "",
+            Ui::Card(_) | Ui::World(_) | Ui::Menu | Ui::Hint | Ui::Dismiss | Ui::Fit => "",
         }
     }
 
@@ -130,14 +131,68 @@ pub(crate) struct TitleLayout {
 
 pub(crate) struct LevelsLayout {
     pub s: f32,
-    /// Bottom edge of the header band.
-    pub header_bottom: f32,
-    pub back: Rect,
-    /// Card rectangles after scrolling, one per level.
-    pub cards: Vec<Rect>,
-    /// World headers after scrolling: name, first and last level index, header rectangle.
-    pub groups: Vec<(String, usize, usize, Rect)>,
-    pub max_scroll: f32,
+    pub map: usize,
+    pub cards: Vec<(usize, Rect)>,
+    pub nav: Vec<(Ui, Rect)>,
+}
+
+impl LevelsLayout {
+    fn new(a: Rect, groups: &[(usize, usize)], first: usize) -> Self {
+        let map = groups.iter().position(|g| g.0 == first).unwrap_or(0);
+        let (first, last) = groups[map];
+        let s = (a.w / 820.0).min(a.h / 520.0).max(0.2);
+        let cx = a.x + a.w * 0.5;
+        let w = (a.w - 256.0 * s).min(820.0 * s);
+        let h = a.h - 266.0 * s;
+        let mut nav = vec![(Ui::Back, Rect::new(a.x + 20.0 * s, a.y + 18.0 * s, 104.0 * s, 46.0 * s))];
+        let mid = a.y + a.h * 0.5 - 28.0 * s;
+        if map > 0 {
+            nav.push((Ui::World(groups[map - 1].0), Rect::new(a.x + 18.0 * s, mid, 52.0 * s, 56.0 * s)));
+        }
+        if map + 1 < groups.len() {
+            nav.push((Ui::World(groups[map + 1].0), Rect::new(a.x + a.w - 70.0 * s, mid, 52.0 * s, 56.0 * s)));
+        }
+        for (i, &(start, _)) in groups.iter().enumerate() {
+            let x = cx + (i as f32 - groups.len() as f32 * 0.5) * 44.0 * s;
+            nav.push((Ui::World(start), Rect::new(x, a.y + a.h - 51.0 * s, 44.0 * s, 44.0 * s)));
+        }
+        let mut cards = Vec::new();
+        let rows = (last + 1 - first).div_ceil(5);
+        for (j, index) in (first..=last).enumerate() {
+            let row = j / 5;
+            let col = if row % 2 == 0 { j % 5 } else { 4 - j % 5 };
+            let wave = (j as f32 * 1.64 + map as f32 * 2.1).sin();
+            let x = cx + w * (col as f32 / 4.0 - 0.5) + wave * 12.0 * s;
+            let y = a.y + 124.0 * s + h * (1.0 - row as f32 / (rows - 1).max(1) as f32) + 15.0 * s * wave;
+            cards.push((index, Rect::new(x - 31.0 * s, y - 31.0 * s, 62.0 * s, 62.0 * s)));
+        }
+        Self { s, map, cards, nav }
+    }
+}
+
+#[test]
+fn world_maps_cover_the_campaign_without_overlapping_targets() {
+    let groups: Vec<_> = (0..8).map(|i| (i * 15, i * 15 + 14)).collect();
+    for (w, h) in [(568.0, 320.0), (750.0, 369.0), (1152.0, 700.0), (1920.0, 1080.0)] {
+        let safe = Rect::new(47.0, 14.0, w, h);
+        let mut visited = Vec::new();
+        for (map, &(first, _)) in groups.iter().enumerate() {
+            let layout = LevelsLayout::new(safe, &groups, first);
+            assert_eq!(layout.map, map);
+            assert_eq!(layout.cards.len(), 15);
+            visited.extend(layout.cards.iter().map(|c| c.0));
+            let targets: Vec<_> = layout.cards.iter().map(|c| c.1).chain(layout.nav.iter().map(|n| n.1)).collect();
+            for (i, a) in targets.iter().enumerate() {
+                assert!(safe.contains(a.x, a.y) && safe.contains(a.x + a.w, a.y + a.h));
+                for b in &targets[..i] {
+                    let dx = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+                    let dy = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+                    assert!(dx < 0.01 || dy < 0.01, "map {map} at {w}x{h}: {a:?} overlaps {b:?}");
+                }
+            }
+        }
+        assert_eq!(visited, (0..120).collect::<Vec<_>>());
+    }
 }
 
 pub(crate) struct PanelLayout {
@@ -169,6 +224,9 @@ impl Rect {
     }
     pub(crate) fn contains(&self, px: f32, py: f32) -> bool {
         px >= self.x && py >= self.y && px < self.x + self.w && py < self.y + self.h
+    }
+    pub(crate) fn fit_zoom(&self, ww: f32, wh: f32) -> f32 {
+        (self.w / ww.max(1.0)).min(self.h / wh.max(1.0)).max(0.01)
     }
     pub(crate) fn grow(&self, d: f32) -> Rect {
         Rect::new(self.x - d, self.y - d, self.w + 2.0 * d, self.h + 2.0 * d)
@@ -253,45 +311,7 @@ impl Game {
     }
 
     pub(crate) fn levels_layout(&self) -> LevelsLayout {
-        let a = self.safe_rect();
-        let s = self.menu_scale();
-        let pad = 16.0 * s;
-        let head_h = 72.0 * s;
-        let gap = 14.0 * s;
-        let group_h = 40.0 * s;
-        let cw = (176.0 * s).min(a.w - 2.0 * pad);
-        let ch = 104.0 * s;
-        let cols = ((a.w - 2.0 * pad + gap) / (cw + gap)).floor().max(1.0) as usize;
-        let n = self.levels.len();
-        let grid_w = cols as f32 * cw + (cols - 1) as f32 * gap;
-        let x0 = a.x + (a.w - grid_w) * 0.5;
-        let header_bottom = a.y + head_h;
-        let view_h = a.y + a.h - header_bottom;
-        let place = |scroll: f32| {
-            let mut y = header_bottom + pad - scroll;
-            let mut cards = Vec::with_capacity(n);
-            let mut groups = Vec::new();
-            for (first, last) in group_runs(&self.levels) {
-                let name = self.levels[first].group.trim();
-                if !name.is_empty() {
-                    groups.push((name.to_string(), first, last, Rect::new(x0, y, grid_w, group_h)));
-                    y += group_h + 6.0 * s;
-                }
-                for k in 0..=last - first {
-                    let (c, r) = ((k % cols) as f32, (k / cols) as f32);
-                    cards.push(Rect::new(x0 + c * (cw + gap), y + r * (ch + gap), cw, ch));
-                }
-                let rows = (last - first + 1).div_ceil(cols);
-                y += rows as f32 * (ch + gap) - gap + 26.0 * s;
-            }
-            (cards, groups, y - 26.0 * s + pad + scroll - header_bottom)
-        };
-        let (_, _, content_h) = place(0.0);
-        let max_scroll = (content_h - view_h).max(0.0);
-        let scroll = self.levels_scroll.clamp(0.0, max_scroll);
-        let (cards, groups, _) = place(scroll);
-        let back = Rect::new(a.x + pad, a.y + (head_h - 50.0 * s) * 0.5, 116.0 * s, 50.0 * s);
-        LevelsLayout { s, header_bottom, back, cards, groups, max_scroll }
+        LevelsLayout::new(self.safe_rect(), &group_runs(&self.levels), self.map_first)
     }
 
     /// Menu scale, reduced further so a panel of logical size (w, h) fits the safe area.
@@ -407,6 +427,7 @@ impl Game {
         let last = self.level_index + 1 >= self.levels.len();
         match self.shown_outcome() {
             Outcome::Won if last => ("You did it!", ACCENT),
+            Outcome::Won if self.levels[self.level_index+1].group != self.level.group => ("World complete", ACCENT),
             Outcome::Won => ("Level complete", GOOD),
             _ if self.world.saved + 2 >= self.level.quota => ("So close!", ACCENT),
             _ => ("Try again", BAD),
@@ -477,10 +498,8 @@ impl Game {
                 Screen::Title => self.title_layout().buttons,
                 Screen::Levels => {
                     let l = self.levels_layout();
-                    let mut out = vec![(Ui::Back, l.back)];
-                    out.extend(
-                        l.cards.iter().enumerate().filter(|(_, r)| r.y + r.h > l.header_bottom).map(|(i, r)| (Ui::Card(i), *r)),
-                    );
+                    let mut out = l.nav;
+                    out.extend(l.cards.into_iter().map(|(i, r)| (Ui::Card(i), r)));
                     out
                 }
                 Screen::Playing => {
@@ -495,13 +514,6 @@ impl Game {
     }
 
     pub(crate) fn hit_ui(&self, x: f32, y: f32) -> Option<(Ui, Rect)> {
-        if self.screen == Screen::Levels && self.overlay.is_none() {
-            let l = self.levels_layout();
-            if y >= l.header_bottom {
-                return self.ui_items().into_iter().find(|(u, r)| matches!(u, Ui::Card(_)) && r.contains(x, y));
-            }
-            return l.back.contains(x, y).then_some((Ui::Back, l.back));
-        }
         self.ui_items().into_iter().find(|(_, r)| r.contains(x, y))
     }
 }

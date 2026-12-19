@@ -12,7 +12,7 @@ use crate::anim::{self, CARD_IN_SECS, DIM_SECS, FADE_IN_SECS, FADE_OUT_SECS, PAN
 
 const BACKDROP: [f32; 4] = [0.05, 0.06, 0.11, 1.0];
 const TRACK: [f32; 4] = [0.25, 0.27, 0.38, 1.0];
-const LOCKED_CARD: [f32; 4] = [0.11, 0.12, 0.18, 1.0];
+const LOCKED_CARD: [f32; 4] = [0.07, 0.11, 0.24, 0.94];
 const RIM: [f32; 4] = [0.30, 0.33, 0.50, 0.9];
 
 /// Splits `text` into lines no wider than `max_w`. A single long word stays on its own line.
@@ -150,6 +150,9 @@ impl Game {
         let k = q.len();
         let radius = (r.h * 0.3).min(16.0 * s);
         let lip = 3.0 * s;
+        let border = r.grow(1.5*s);
+        q.push(Quad::rounded(Space::Screen, border.x,border.y,border.w,border.h+lip,radius+1.5*s,
+            if primary { [1.0,0.94,0.65,1.0] } else { [0.86,0.66,0.33,1.0] }));
         if held {
             q.push(Quad::rounded(Space::Screen, r.x, r.y + lip, r.w, r.h, radius, fill));
         } else {
@@ -211,14 +214,6 @@ impl Game {
         true
     }
 
-    /// Visible bounds (left, top, right, bottom) over every frame of animation `id`, in world units
-    /// relative to its anchor.
-    fn anim_bounds(&self, id: &str) -> Option<[f32; 4]> {
-        let a = self.sprites.as_ref()?.anim(id)?;
-        let b = a.frames.iter().map(|f| f.hit).reduce(|u, h| [u[0].min(h[0]), u[1].min(h[1]), u[2].max(h[2]), u[3].max(h[3])])?;
-        Some(b.map(|v| v * a.scale))
-    }
-
     // ---- title ----
 
     pub(crate) fn draw_title(&self, q: &mut Vec<Quad>) {
@@ -229,39 +224,8 @@ impl Game {
         let t = self.time as f32;
         let gy = l.ground_y;
 
-        // night sky in bands, darker at the top
-        let bands = 16;
-        for k in 0..bands {
-            let f = k as f32 / (bands - 1) as f32;
-            let c = [0.03 + 0.10 * f, 0.04 + 0.06 * f, 0.10 + 0.15 * f, 1.0];
-            let y = gy * k as f32 / bands as f32;
-            q.push(Quad::new(Space::Screen, 0.0, y, full.w, gy / bands as f32 + 1.0, c));
-        }
-        for i in 0..140 {
-            let x = hash(i, 1) * full.w;
-            let y = hash(i, 2) * gy * 0.85;
-            let tw = 0.5 + 0.5 * (t * (0.6 + hash(i, 3) * 1.6) + hash(i, 4) * 6.3).sin();
-            let d = (1.5 + hash(i, 5) * 2.5) * s.min(1.6);
-            circle(q, x, y, d, [1.0, 0.97, 0.85, 0.2 + 0.6 * tw]);
-        }
-        // moon with a few craters
-        let md = (a.h * 0.11).min(a.w * 0.09);
-        let (mx, my) = (a.x + a.w * 0.82, a.y + a.h * 0.11);
-        circle(q, mx, my, md, [0.98, 0.93, 0.76, 1.0]);
-        for (dx, dy, dd) in [(-0.18, -0.12, 0.22), (0.20, 0.10, 0.16), (-0.05, 0.24, 0.12), (0.12, -0.24, 0.09)] {
-            circle(q, mx + dx * md, my + dy * md, dd * md, [0.88, 0.82, 0.64, 1.0]);
-        }
-
-        // two layers of rolling hills behind the ground
-        for (layer, col, hmul, count) in [(0u32, [0.10, 0.09, 0.21, 1.0], 0.36, 5), (1, [0.14, 0.11, 0.26, 1.0], 0.22, 7)] {
-            for i in 0..count {
-                let f = (i as f32 + 0.3 * hash(i, 11 + layer)) / (count as f32 - 1.0);
-                let w = full.w * (0.30 + 0.18 * hash(i, 13 + layer)) * if layer == 0 { 1.2 } else { 0.8 };
-                let h = a.h * hmul * (0.7 + 0.5 * hash(i, 17 + layer));
-                let x = f * full.w - w * 0.5;
-                q.push(Quad::rounded(Space::Screen, x, gy - h, w, h * 2.0, h.min(w * 0.5), col));
-            }
-        }
+        // The world pass supplies the painted observatory and drifting lights.
+        self.fill_screen(q, [0.025, 0.035, 0.14, 0.18]);
 
         // ground with a terrain look: grass edge, soil with pebbles, a stone layer at the bottom
         let soil = [0.43, 0.27, 0.17, 1.0];
@@ -299,6 +263,11 @@ impl Game {
             q.push(Quad::rounded(Space::Screen, x + 4.0 * s, gy - h * 0.6, 3.0 * s, h * 0.6 + 2.0 * s, 1.5 * s, [0.36, 0.70, 0.36, 1.0]));
         }
 
+        for i in 0..8 {
+            let x = full.w * ((i as f32 + 0.23 + hash(i, 45)*0.5) / 8.0);
+            crate::scenery::flora(q, self.flora_page, 0, Space::Screen, x, gy+2.0*s, (24.0+hash(i,46)*31.0)*s);
+        }
+
         // portal, gate and a crowd strolling from one to the other
         let buttons_bottom = l.buttons.first().map_or(a.y, |(_, r)| r.y + r.h);
         let wpx = ((gy - buttons_bottom) / 2.6).clamp(28.0 * s.min(1.5), 90.0 * s);
@@ -311,8 +280,8 @@ impl Game {
         let (bx0, bx1) = (l.buttons.first().map_or(a.x, |(_, r)| r.x), l.buttons.last().map_or(a.x, |(_, r)| r.x + r.w));
         let clear_y = buttons_bottom + 40.0 * s;
         let gap = 10.0 * s;
-        let [_, pt, pr, _] = self.anim_bounds("entry_portal").unwrap_or([-12.0, -12.0, 12.0, 12.0]);
-        let [gl, gt, _, _] = self.anim_bounds("exit_gate").unwrap_or([-10.0, -26.0, 10.0, 0.0]);
+        let (pt, pr) = (-15.0_f32, 15.0_f32);
+        let (gl, gt) = (-15.0_f32, -30.0_f32);
         let half_h = walker::HEIGHT as f32 * 0.5;
         let beside_p = (bx0 - gap - portal_x) / pr.max(0.1);
         let below_p = (spawn_y - clear_y) / (half_h - pt).max(0.1);
@@ -321,12 +290,9 @@ impl Game {
         let below_g = (gy - clear_y) / (-gt).max(0.1);
         let big_g = (k * 1.35).min(beside_g.max(below_g)).max(k * 0.5);
         let ticks = |secs: f32| (secs.max(0.0) * sim::TICK_RATE as f32) as u32;
-        if !self.anim_screen(q, "entry_portal", ticks(t), portal_x, spawn_y - half_h * big_p, big_p, false) {
-            circle(q, portal_x, spawn_y - wpx * 0.75, wpx * 1.8, [0.5, 0.5, 0.9, 0.8]);
-        }
-        if !self.anim_screen(q, "exit_gate", ticks(t), gate_x, gy, big_g, false) {
-            q.push(Quad::rounded(Space::Screen, gate_x - wpx * 0.9, gy - wpx * 2.4, wpx * 1.8, wpx * 2.4, wpx * 0.75, [0.95, 0.85, 0.3, 0.7]));
-        }
+        let time = self.portal_time as f32;
+        q.push(Quad::vortex(Space::Screen, [portal_x, spawn_y - half_h * big_p], 38.0 * big_p, time, 0.0));
+        q.push(Quad::gate(Space::Screen, self.gate_page, [gate_x, gy], 30.0 * big_g, time, 0.0));
         let (fall_t, exit_t, speed) = (0.7, 1.2, 0.95 * wpx);
         let walk_t = (gate_x - portal_x) / speed;
         let period = fall_t + walk_t + exit_t + 0.6;
@@ -361,7 +327,7 @@ impl Game {
         }
         if let Some(f) = self.font.as_ref() {
             let sub = "Get the Stellars home";
-            centered(f, q, sub, a.x + a.w * 0.5, l.title_y + l.title_size * 1.12, 24.0 * s, MUTED);
+            centered(f, q, sub, a.x + a.w * 0.5, l.title_y + l.title_size * 1.12, 24.0 * s, TEXT);
         }
         for &(u, r) in &l.buttons {
             self.button(q, u, r, u.label(), s, u == Ui::Play);
@@ -380,116 +346,146 @@ impl Game {
     pub(crate) fn draw_levels(&self, q: &mut Vec<Quad>) {
         let l = self.levels_layout();
         let s = l.s;
-        let full = self.screen_rect();
         let a = self.safe_rect();
-        self.fill_screen(q, BACKDROP);
-        let font = self.font.as_ref();
-        let bold = self.bold_font();
+        let cx = a.x + a.w * 0.5;
+        let bottom = a.y + a.h;
+        let first = self.map_first;
+        let total = l.cards.len();
+        let cleared = l.cards.iter().filter(|(i, _)| self.cleared(*i)).count();
+        let stars = l.cards.iter().filter(|(i, _)| self.record(*i).is_some_and(|r| r.all)).count();
+        let current = l.cards.iter().find(|(i, _)| !self.cleared(*i)).map_or(first, |c| c.0);
+        let mut focus = current;
+        let Some(f) = self.bold_font() else { return };
+        self.fill_screen(q, [0.02, 0.025, 0.13, 0.24]);
+        let label = |q: &mut Vec<Quad>, text: &str, x: f32, y: f32, size: f32, col| {
+            let size = size * s;
+            f.draw_shadowed(q, text, x - f.measure(text, size) * 0.5, y - f.line_height(size) * 0.5, size, col);
+        };
+        let world = &self.levels[first].group;
+        label(q, &format!("WORLD  {:02}", l.map + 1), cx, a.y + 17.0 * s, 15.0, ACCENT);
+        label(q, world, cx, a.y + 48.0 * s, 37.0, TEXT);
+        let right = a.x + a.w - 72.0 * s;
+        let r = Rect::new(right - 54.0 * s, a.y + 18.0 * s, 106.0 * s, 46.0 * s);
+        q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, r.h / 2.0, PANEL));
+        star(q, right - 31.0 * s, a.y + 41.0 * s, 19.0 * s, ACCENT);
+        label(q, &format!("{stars} / {total}"), right + 12.0 * s, a.y + 41.0 * s, 18.0, TEXT);
 
-        let mut shown = 0;
-        for (i, &r) in l.cards.iter().enumerate() {
-            if r.y > full.h || r.y + r.h < l.header_bottom {
-                continue;
+        // A dotted trail bows out around each hairpin. Painted behind the buttons
+        // so even a locked destination remains distinct from the trail.
+        let center = |r: Rect| (r.x + r.w * 0.5, r.y + r.h * 0.5);
+        for pair in l.cards.windows(2) {
+            let (i, r) = pair[0];
+            let (x0, y0) = center(r);
+            let (x1, y1) = center(pair[1].1);
+            let bend = if (x1 - x0).abs() < 50.0 * s { (x0 - cx).signum() * 30.0 * s } else { 0.0 };
+            let n = (((x1 - x0).hypot(y1 - y0) + bend.abs()) / (11.0 * s)).round() as usize;
+            let lit = self.cleared(i);
+            for k in 1..n {
+                let u = k as f32 / n as f32;
+                let arc = 4.0 * u * (1.0 - u);
+                let x = x0 + u * (x1 - x0) + bend * arc;
+                let y = y0 + u * (y1 - y0) + 7.0 * s * arc;
+                circle(q, x, y + s, 6.0 * s, [0.02, 0.03, 0.1, 0.56]);
+                circle(q, x, y, 4.0 * s, if lit { ACCENT } else { [0.88, 0.91, 1.0, 0.78] });
             }
-            let k0 = q.len();
-            let delay = self.levels_since + STAGGER_SECS * shown as f64;
-            shown += 1;
+        }
+        for &(i, r) in &l.cards {
+            let (x, y) = center(r);
+            let hover = self.hovered(r) || self.held(Ui::Card(i));
             let open = self.unlocked(i);
-            let cleared = self.cleared(i);
-            let lv = &self.levels[i];
-            if i == self.level_index {
-                let g = r.grow(3.0 * s);
-                q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, 17.0 * s, [ACCENT[0], ACCENT[1], ACCENT[2], 0.8]));
+            if hover {
+                focus = i;
             }
-            let held = self.held(Ui::Card(i));
-            let r = if held { r.grow(-2.0 * s) } else { r };
-            let fill = if !open { LOCKED_CARD } else if self.hovered(r) { CARD_HOVER } else { CARD };
-            q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, 14.0 * s, fill));
-            let (tc, mc) = if open { (TEXT, MUTED) } else { (MUTED, [0.42, 0.45, 0.55, 1.0]) };
-            if let Some(b) = bold {
-                b.draw(q, &(i + 1).to_string(), r.x + 14.0 * s, r.y + 8.0 * s, 34.0 * s, if open { ACCENT } else { mc });
+            let next = current == i && open && !self.cleared(i);
+            let begin = q.len();
+            let d = if hover || next { 59.0 * s } else { 51.0 * s };
+            if next {
+                let pulse = if self.settings.reduce_motion { 0.0 } else { (self.time as f32 * 3.5).sin() };
+                circle(q, x, y, d + (15.0 + 4.0 * pulse) * s, [1.0, 0.76, 0.22, 0.28]);
             }
-            if let Some(f) = font {
-                let name = ellipsize(f, &lv.name, 18.0 * s, r.w - 28.0 * s);
-                f.draw(q, &name, r.x + 14.0 * s, r.y + r.h - 52.0 * s, 18.0 * s, tc);
-                let best = self.record(i).map_or(0, |rec| rec.best);
-                let (status, col) = if !open {
-                    ("Locked".to_string(), mc)
-                } else if best > 0 {
-                    (format!("Best {best} / {}", lv.walker_count), if cleared { GOOD } else { MUTED })
+            let rim = if open || hover { ACCENT } else { [0.67, 0.73, 0.9, 0.93] };
+            circle(q, x, y + 2.0 * s, d + 5.0 * s, [0.02, 0.035, 0.12, 0.87]);
+            circle(q, x, y, d, rim);
+            let fill = if next {
+                ACCENT
+            } else if hover {
+                CARD_HOVER
+            } else if open {
+                CARD
+            } else {
+                LOCKED_CARD
+            };
+            circle(q, x, y, d - 4.0 * s, fill);
+            label(
+                q,
+                &(i + 1 - first).to_string(),
+                x,
+                y,
+                24.0,
+                if next {
+                    DARK
+                } else if open {
+                    TEXT
                 } else {
-                    (format!("Save {} of {}", lv.quota, lv.walker_count), MUTED)
-                };
-                f.draw(q, &status, r.x + 14.0 * s, r.y + r.h - 28.0 * s, 15.0 * s, col);
+                    MUTED
+                },
+            );
+            let (bx, by) = (x + d * 0.36, y + d * 0.35);
+            circle(q, bx, by, 22.0 * s, PANEL);
+            if !open {
+                padlock(q, bx, by, 14.0 * s, MUTED, PANEL);
+            } else if self.record(i).is_some_and(|r| r.all) {
+                star(q, bx, by, 15.0 * s, ACCENT);
+            } else if self.cleared(i) {
+                check_mark(q, bx, by, 17.0 * s, GOOD);
+            } else {
+                crate::draw::arrow(q, bx + 5.0 * s, by, 1, 10.0 * s, ACCENT);
             }
-            let (bx, by) = (r.x + r.w - 26.0 * s, r.y + 26.0 * s);
-            if cleared {
-                circle(q, bx, by, 32.0 * s, GOOD);
-                check_mark(q, bx, by + 1.0 * s, 26.0 * s, DARK);
-                // replay goal: the star target, what the reference solution saves
-                let all = self.record(i).is_some_and(|rec| rec.all);
-                if all {
-                    star(q, bx - 36.0 * s, by, 28.0 * s, ACCENT);
-                } else {
-                    star(q, bx - 36.0 * s, by, 26.0 * s, [0.30, 0.32, 0.44, 1.0]);
-                }
-            } else if !open {
-                padlock(q, bx, by, 26.0 * s, mc, fill);
-            }
-            // first open of the list: the cards rise and fade in one after another
-            let p = anim::progress(self.time, delay, CARD_IN_SECS);
-            if p < 1.0 {
-                let e = anim::ease_out_cubic(p);
-                anim::transform(&mut q[k0..], 0.0, 0.0, 1.0, 1.0, 0.0, 12.0 * s * (1.0 - e), e);
-            }
-        }
-
-        // world headers
-        for (name, first, last, r) in &l.groups {
-            if r.y > full.h || r.y + r.h < l.header_bottom {
-                continue;
-            }
-            if let Some(b) = bold {
-                let ts = 24.0 * s;
-                b.draw(q, name, r.x + 4.0 * s, r.y + (r.h - b.line_height(ts)) * 0.5, ts, ACCENT);
-                let nw = b.measure(name, ts);
-                if let Some(f) = font {
-                    let n = (*first..=*last).filter(|&i| self.cleared(i)).count();
-                    let stars = (*first..=*last).filter(|&i| self.record(i).is_some_and(|r| r.all)).count();
-                    let total = last - first + 1;
-                    let t = format!("{n} / {total} cleared   {stars} / {total} stars");
-                    let fs = 16.0 * s;
-                    f.draw(q, &t, r.x + nw + 20.0 * s, r.y + (r.h - f.line_height(fs)) * 0.5, fs, MUTED);
+            if !self.settings.reduce_motion {
+                let p = anim::progress(self.time, self.levels_since + STAGGER_SECS * (i - first) as f64, CARD_IN_SECS);
+                if p < 1.0 {
+                    let k = 0.75 + anim::ease_out_back(p) * 0.25;
+                    anim::transform(&mut q[begin..], x, y, k, k, 0.0, 0.0, p);
                 }
             }
-            q.push(Quad::new(Space::Screen, r.x, r.y + r.h - 2.0 * s, r.w, 1.0 * s, RIM));
         }
-
-        // header drawn over the cards that scroll under it
-        q.push(Quad::new(Space::Screen, 0.0, 0.0, full.w, l.header_bottom, BACKDROP));
-        q.push(Quad::new(Space::Screen, 0.0, l.header_bottom - 1.0 * s, full.w, 1.0 * s, RIM));
-        self.button(q, Ui::Back, l.back, Ui::Back.label(), s, false);
-        if let Some(b) = bold {
-            let t = "Choose a level";
-            let ts = 30.0 * s;
-            centered(b, q, t, a.x + a.w * 0.5, l.back.y + (l.back.h - b.line_height(ts)) * 0.5, ts, TEXT);
-        }
-        if let Some(f) = font {
-            let n = (0..self.levels.len()).filter(|&i| self.cleared(i)).count();
-            let t = format!("{n} / {} cleared", self.levels.len());
-            let ts = 18.0 * s;
-            if a.w > 640.0 * s {
-                f.draw(q, &t, a.x + a.w - 16.0 * s - f.measure(&t, ts), l.back.y + (l.back.h - f.line_height(ts)) * 0.5, ts, MUTED);
+        for &(u, r) in &l.nav {
+            let (x, y) = center(r);
+            if u == Ui::Back {
+                self.button(q, u, r, "Back", s, false);
+            } else if let Ui::World(start) = u {
+                if r.w > 48.0 * s {
+                    let dir = if start < first { -1 } else { 1 };
+                    circle(q, x, y, 49.0 * s, if self.hovered(r) { CARD_HOVER } else { PANEL });
+                    crate::draw::arrow(q, x + dir as f32 * 10.0 * s, y, dir, 18.0 * s, ACCENT);
+                } else {
+                    circle(
+                        q,
+                        x,
+                        y,
+                        if start == first { 17.0 * s } else { 12.0 * s },
+                        if start == first || self.hovered(r) { ACCENT } else { MUTED },
+                    );
+                }
             }
         }
-        // scroll bar
-        if l.max_scroll > 0.0 {
-            let view_h = a.y + a.h - l.header_bottom;
-            let content = view_h + l.max_scroll;
-            let h = (view_h * view_h / content).max(30.0 * s);
-            let y = l.header_bottom + (view_h - h) * (self.levels_scroll.clamp(0.0, l.max_scroll) / l.max_scroll);
-            q.push(Quad::rounded(Space::Screen, a.x + a.w - 8.0 * s, y, 5.0 * s, h, 2.5 * s, [1.0, 1.0, 1.0, 0.25]));
-        }
+        let lv = &self.levels[focus];
+        let status = if !self.unlocked(focus) {
+            if focus == first {
+                format!("Complete {} first", self.levels[first - 1].group)
+            } else {
+                format!("Clear level {} to unlock", focus - first)
+            }
+        } else if let Some(record) = self.record(focus).filter(|r| r.cleared) {
+            format!("Best {} / {}", record.best, lv.walker_count)
+        } else {
+            format!("Save {} of {}", lv.quota, lv.walker_count)
+        };
+        let info = format!("{}    -    {}    -    {cleared}/{total} cleared", lv.name, status);
+        let line = ellipsize(f, &info, 18.0 * s, a.w - 64.0 * s);
+        let w = f.measure(&line, 18.0 * s) + 40.0 * s;
+        q.push(Quad::rounded(Space::Screen, cx - w * 0.5, bottom - 84.0 * s, w, 39.0 * s, 19.0 * s, PANEL));
+        label(q, &line, cx, bottom - 64.5 * s, 18.0, TEXT);
     }
 
     // ---- panels ----
@@ -789,7 +785,9 @@ impl Game {
         if ba > 0.0 {
             for &(u, r) in &l.items {
                 let primary = matches!((u, outcome), (Ui::Next, _) | (Ui::Retry, Outcome::Lost)) || (ending && u == Ui::Levels);
-                let label = if ending && u == Ui::Levels { "Replay for stars" } else { u.label() };
+                let label = if ending && u == Ui::Levels { "Replay for stars" }
+                    else if u == Ui::Next && self.levels[self.level_index+1].group != self.level.group { "Next world" }
+                    else { u.label() };
                 let kb = q.len();
                 self.button(q, u, r, label, s, primary);
                 let pulse = if primary { 1.0 + 0.02 * (1.0 - (now * std::f32::consts::TAU).cos()) } else { 1.0 };
@@ -806,82 +804,33 @@ impl Game {
         }
     }
 
-    /// Ready panel in a band at the bottom of the playfield, so the player can study the level.
+    /// Use the same compact preflight banner on touch and desktop. The overview
+    /// reserves this strip so no entrance, gate or path is hidden behind it.
     pub(crate) fn draw_ready(&self, q: &mut Vec<Quad>) {
         if !self.ready || self.overlay.is_some() {
             return;
         }
         let (Some(f), Some(b)) = (self.font.as_ref(), self.bold_font()) else { return };
         let hud = self.hud();
-        let s = hud.s;
-        let prompt = if self.touch_ui { "Tap to start" } else { "Click or press a key to start" };
-        let goal = format!("Save {} of {} Stellars", self.level.quota, self.level.walker_count);
-        let group = self.level.group.trim();
-        let label = if group.is_empty() { format!("Level {}", self.level_index + 1) } else { format!("{group} - Level {}", self.level_index + 1) };
+        let s = hud.banner_scale();
+        let w = (hud.view.w - 20.0 * s).min(710.0 * s);
+        let p = Rect::new(hud.view.x + (hud.view.w - w) * 0.5, hud.view.y + 3.0 * s, w, 66.0 * s);
         let tip = self.pause_tip_due().then_some("Tip: you can give jobs while the game is paused");
-        if hud.touch {
-            // a slim pill at the top of the playfield, so the whole level stays in view
-            let goal = format!("Save {} of {}", self.level.quota, self.level.walker_count);
-            // the one-time tip wins over the hint: the hint shows again after the start
-            let hint = tip.unwrap_or(self.level.hint.as_str());
-            let (ns, gs, ps, hs) = (16.0 * s, 18.0 * s, 16.0 * s, 13.0 * s);
-            let pad = 14.0 * s;
-            let w = (hud.view.w - 2.0 * MARGIN * s).min(720.0 * s);
-            let max_hint = w - 2.0 * pad;
-            let hint_lines = if hint.is_empty() { Vec::new() } else { wrap(f, hint, hs, max_hint) };
-            let hint_lines: Vec<String> = hint_lines.into_iter().take(2).collect();
-            let h = 34.0 * s + hint_lines.len() as f32 * hs * 1.25 + if hint_lines.is_empty() { 0.0 } else { 6.0 * s };
-            let p = Rect::new(hud.view.x + (hud.view.w - w) * 0.5, hud.view.y + 4.0 * s, w, h);
-            let a = anim::ease_out_cubic(anim::progress(self.time, self.fade_in_at, 0.3));
-            let k0 = q.len();
-            q.push(Quad::rounded(Space::Screen, p.x - 1.5 * s, p.y - 1.5 * s, p.w + 3.0 * s, p.h + 3.0 * s, 18.0 * s, RIM));
-            q.push(Quad::rounded(Space::Screen, p.x, p.y, p.w, p.h, 17.0 * s, [PANEL[0], PANEL[1], PANEL[2], 0.96]));
-            let row = p.y + 8.0 * s;
-            let name = ellipsize(b, &self.level.name, ns, w * 0.36);
-            b.draw(q, &name, p.x + pad, row + 1.0 * s, ns, TEXT);
-            b.draw(q, &goal, p.x + (p.w - b.measure(&goal, gs)) * 0.5, row - 1.0 * s, gs, GOOD);
-            let pulse = 0.75 + 0.25 * (self.time as f32 * 3.0).sin();
-            b.draw(q, prompt, p.x + p.w - pad - b.measure(prompt, ps), row + 1.0 * s, ps, [ACCENT[0], ACCENT[1], ACCENT[2], pulse]);
-            for (k, l) in hint_lines.iter().enumerate() {
-                centered(f, q, l, p.x + p.w * 0.5, row + 26.0 * s + k as f32 * hs * 1.25, hs, MUTED);
-            }
-            anim::transform(&mut q[k0..], 0.0, 0.0, 1.0, 1.0, 0.0, -8.0 * s * (1.0 - a), a);
-            return;
-        }
-        let (ls, ns, gs, ps, tss) = (15.0 * s, 26.0 * s, 18.0 * s, 20.0 * s, 15.0 * s);
-        let pad = 16.0 * s;
-        let left_w = b.measure(&self.level.name, ns).max(f.measure(&label, ls));
-        let right_w = f.measure(&goal, gs).max(b.measure(prompt, ps));
-        let one_row = left_w + right_w + 3.0 * pad + 24.0 * s <= hud.view.w - 2.0 * MARGIN * s;
-        let body_h = if one_row { ls + ns + 10.0 * s } else { ls + ns + gs + ps + 30.0 * s };
-        let h = body_h + 2.0 * pad * 0.8 + if tip.is_some() { tss + 10.0 * s } else { 0.0 };
-        let mut p = hud.ready_rect(h);
-        if !one_row {
-            let w = left_w.max(right_w) + 2.0 * pad;
-            p = Rect::new(p.x + (p.w - w).max(0.0) * 0.5, p.y, w.min(p.w), p.h);
-        }
+        let hint = tip.unwrap_or(self.level.hint.as_str());
+        let goal = format!("Save {} of {}", self.level.quota, self.level.walker_count);
+        let prompt = if self.touch_ui { "Tap to start" } else { "Click to start" };
+        let id = format!("{}. {}", self.level_index + 1 - self.map_first, self.level.name);
+        let name = ellipsize(b, &id, 17.0 * s, w * 0.34);
+        let cx = p.x + p.w * 0.5;
+        let row = p.y + 8.0 * s;
         self.panel(q, p, s);
-        let pulse = 0.75 + 0.25 * (self.time as f32 * 3.0).sin();
-        let top = p.y + pad * 0.8;
-        if one_row {
-            f.draw(q, &label, p.x + pad, top, ls, MUTED);
-            b.draw(q, &self.level.name, p.x + pad, top + ls + 6.0 * s, ns, TEXT);
-            let rx = p.x + p.w - pad;
-            f.draw(q, &goal, rx - f.measure(&goal, gs), top, gs, TEXT);
-            b.draw(q, prompt, rx - b.measure(prompt, ps), top + gs + 10.0 * s, ps, [ACCENT[0], ACCENT[1], ACCENT[2], pulse]);
-        } else {
-            let cx = p.x + p.w * 0.5;
-            let mut y = top;
-            centered(f, q, &label, cx, y, ls, MUTED);
-            y += ls + 6.0 * s;
-            centered(b, q, &self.level.name, cx, y, ns, TEXT);
-            y += ns + 10.0 * s;
-            centered(f, q, &goal, cx, y, gs, TEXT);
-            y += gs + 8.0 * s;
-            centered(b, q, prompt, cx, y, ps, [ACCENT[0], ACCENT[1], ACCENT[2], pulse]);
-        }
-        if let Some(t) = tip {
-            centered(f, q, t, p.x + p.w * 0.5, p.y + p.h - pad * 0.8 - tss * 1.1, tss, GOOD);
+        b.draw(q, &name, p.x + 15.0 * s, row, 17.0 * s, TEXT);
+        centered(b, q, &goal, cx, row, 17.0 * s, GOOD);
+        b.draw(q, prompt, p.x + p.w - 15.0 * s - b.measure(prompt, 17.0 * s), row, 17.0 * s, ACCENT);
+        let lines = wrap(f, hint, 13.0 * s, w - 26.0 * s);
+        let top = p.y + if lines.len() > 1 { 30.0 * s } else { 36.0 * s };
+        for (i, line) in lines.iter().take(2).enumerate() {
+            centered(f, q, line, cx, top + i as f32 * 15.0 * s, 13.0 * s, TEXT);
         }
     }
 }

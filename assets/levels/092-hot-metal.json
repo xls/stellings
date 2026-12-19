@@ -1,0 +1,266 @@
+{
+  "name": "Hot Metal",
+  "hint": "Cross the water and open both furnace doors.",
+  "group": "Emberforge",
+  "width": 680,
+  "height": 274,
+  "spawn": [
+    634,
+    158
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 189,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 18,
+  "quota": 15,
+  "spawn_interval": 53,
+  "jobs": {
+    "ramp": 1,
+    "tunnel": 3
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 660,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 664,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 664,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          671,
+          217
+        ],
+        [
+          634,
+          242
+        ],
+        [
+          574,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          574,
+          217
+        ],
+        [
+          526,
+          229
+        ],
+        [
+          477,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          477,
+          217
+        ],
+        [
+          418,
+          240
+        ],
+        [
+          380,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          380,
+          217
+        ],
+        [
+          347,
+          238
+        ],
+        [
+          283,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          283,
+          217
+        ],
+        [
+          239,
+          249
+        ],
+        [
+          186,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          186,
+          217
+        ],
+        [
+          131,
+          236
+        ],
+        [
+          89,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          89,
+          217
+        ],
+        [
+          64,
+          234
+        ],
+        [
+          7,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 332,
+      "y": 194,
+      "w": 8,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 290,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 203,
+      "y": 174,
+      "w": 42,
+      "h": 29,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 223,
+      "cy": 174,
+      "rx": 21,
+      "ry": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 103,
+      "y": 167,
+      "w": 47,
+      "h": 36,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          149,
+          167
+        ],
+        [
+          134,
+          152
+        ],
+        [
+          102,
+          167
+        ]
+      ],
+      "material": "crystal"
+    }
+  ],
+  "water": [
+    {
+      "x": 332,
+      "y": 199,
+      "w": 8,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 347,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 252,
+      "y": 202,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 157,
+      "y": 202,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

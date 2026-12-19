@@ -2,13 +2,14 @@
 
 Usage: python -I tools/gen_levels.py assets/levels
 
-Old level files in the output folder are removed first. Each level carries a recorded
+Obsolete numbered files are removed after generation. Each level carries a recorded
 solution that the sim tests replay (crates/sim/tests/levels.rs).
 """
 import glob
 import json
 import os
 import sys
+from collections import Counter
 
 OUT = sys.argv[1]
 
@@ -426,18 +427,335 @@ L("Homeward", "The last gate is far away, and every job you have will matter.",
    S("tunnel", 518, 204, 1), S("ramp", 633, 204, 1), REL(440, 139, 1600)],
   water=[W(640, 209, 10, 171)], w=960, h=400, interval=40)
 
-level_count = len(levels)
+# Each route is written from spawn to gate. Spaces separate storeys.
+# D opens a trapdoor, V walks off the end, and the catch wall on the
+# floor below turns the walkers. Geometry and replay use the same local
+# coordinate system, including on right-to-left storeys.
+
+original = levels[:]
+levels.clear()
+
+
+def route(name, plan, hint, width, pace=48, count=14, reverse=False, slack=2):
+    floors = plan.split()
+    actions = []
+    terrain = []
+    pools = []
+    y = 112 if len(floors) > 1 else 194
+    deepest = y
+    for row, codes in enumerate(floors):
+        leftward = reverse ^ bool(row % 2)
+        sign = -1 if leftward else 1
+
+        def x(u):
+            return width - 1 - u if leftward else u
+
+        def box(u, top, length, depth, mat="rock"):
+            terrain.append(R(min(x(u), x(u + length - 1)), top, length, depth, mat))
+
+        def pool(u, top, length, depth):
+            pools.append(W(min(x(u), x(u + length - 1)), top, length, depth))
+
+        def job(what, u, dy=0, direction=1, **kwargs):
+            actions.append(S(what, x(u), y - 1 + dy, sign * direction, **kwargs))
+
+        # Preserve a solid core beneath the walking surface. The lowest
+        # shelf has room for a skyline of arches, crags or hanging roots.
+        last = row == len(floors) - 1
+        end = width - 56
+        turn = codes[0] in "OF"
+        if row == 0:
+            spawn = (x(363 if turn else 45), y - 36)
+            facing = -sign if turn else sign
+        if turn:
+            job("stop" if codes[0] == "O" else "freeze", 51, direction=-1)
+            codes = codes[1:]
+            pool(0, y + 4, 32, 28)
+        else:
+            box(8, y - 39, 12, 45)
+        begin = 32 if turn else 8
+        finish = end if codes.endswith("V") else width - 8
+        scout = codes.startswith(("C", "G"))
+        depth = 24 if last and not scout else 16
+        box(begin, y, finish - begin, 6, "soil")
+        box(begin, y + 6, finish - begin, depth - 6)
+        base = y + depth
+        # When either lane rises, keep the launch corridor clear.
+        if not last and any(c in codes + floors[row + 1] for c in "AP"):
+            for k in range(begin + 45, finish - 45, 102):
+                terrain.append(E(x(k), base, 46, 5 + (k + row) % 7, "rock"))
+        elif not scout:
+            pitch = 68 + width % 31
+            for k in range(begin, finish - 32, pitch):
+                span = min(pitch, finish - k)
+                seed = (k * 23 + row * 13 + width) % 37
+                drop = 11 + seed % 24 if last else 4 + seed % 7
+                mid = k + span // 2
+                if group in ("Clockwork City", "Celestial Citadel"):
+                    if last:
+                        box(k, base, span, 35)
+                        radius = span // 2 - 8
+                        terrain.append(E(x(mid), base + 34, radius, 26 + seed % 7, "air"))
+                        box(mid - radius, base + 34, radius * 2 + 1, 2, "air")
+                    else:
+                        box(k + 4, base, span - 8, 4)
+                        box(mid - 8, base + 4, 16, 6)
+                elif group in ("Frostfall", "Stardust", "Emberforge", "Caverns"):
+                    tip = k + span // 4 + seed % (span // 2)
+                    terrain.append(P([(x(k), base - 1), (x(tip), base + drop),
+                                      (x(k + span), base - 1)], "rock"))
+                    if group == "Frostfall":
+                        terrain.append(P([(x(mid), base - 1), (x(mid + 6), base + 5 + drop),
+                                          (x(mid + 15), base - 1)], "rock"))
+                else:
+                    terrain.append(E(x(mid), base, span // 2, min(drop, depth - 6), "rock"))
+        if codes.endswith("D"):
+            box(width - 20, y - 30, 12, 36)
+        # An alternate low road delays the crowd. One scout goes over
+        # the wall or glides across the shaft to start a bridge in time.
+        lead = 368 if turn else (311 if row == 0 and group == "Meadow" else 121)
+        if not turn and not row and codes.startswith(("X", "B", "K")):
+            lead = 340 if group != "Stardust" else 164
+        if codes.startswith(("C", "G")):
+            climb = codes[0] == "C"
+            job("climb" if climb else "glide", 143)
+            if climb:
+                box(188, y - 46, 62, 46)
+                box(20, y, 20, 46, "air")
+                box(8, y, 12, 60)
+                box(20, y + 46, 356, 16)
+                box(220, y, 90, depth, "air")
+                box(220, y, 90, 14)
+                box(310, y, 70, 38, "air")
+                terrain.append(P([(x(287), y + 46), (x(380), y), (x(380), y + 58),
+                                  (x(287), y + 58)], "rock"))
+            else:
+                box(196, y, finish - 196, depth, "air")
+                box(212, y + 64, finish - 212, depth, "soil")
+                box(20, y + 64, 192, depth)
+                box(20, y + 64, 18, 56, "air")
+                box(20, y + 112, 374, 14)
+                box(212, y + 54, 6, 38)
+                box(316, y + 64, 82, depth, "air")
+                terrain.append(P([(x(302), y + 112), (x(398), y + 64), (x(398), y + 118),
+                                  (x(302), y + 118)], "rock"))
+                box(8, y + 20, 12, 108)
+                y += 64
+            codes = codes[1:]
+            lead = 428
+        ending = codes[-1:] in ("D", "V")
+        pieces = codes[:-1] if ending else codes
+        # Keep space before a drop, and enough landing room after a jump.
+        far = end - (106 if ending else 94)
+        assert far - lead >= 92 * (len(pieces) - 1), (name, far - lead, pieces)
+        for k, piece in enumerate(pieces):
+            u = lead + (far - lead) * k // max(1, len(pieces) - 1)
+            if len(pieces) == 1:
+                u += (far - lead) // 2
+            if row and piece in "JPX":
+                # Recess the ceiling above launch arcs.
+                box(u - 32, y - 57, 94, 24, "air")
+            if piece in "TH":
+                # A waist of clay or crystal, with a cap that cannot be drilled.
+                thick = 24 + (width // 7 + row * 9 + k * 5) % 28
+                high = 26 + (width + k * 7) % 19
+                mat = "soil" if piece == "T" else "crystal"
+                box(u, y - high, thick, high, mat)
+                if piece == "T":
+                    terrain.append(E(x(u + thick // 2), y - high, thick // 2, 12))
+                else:
+                    terrain.append(P([(x(u), y-high), (x(u+thick//3), y-high-15),
+                                      (x(u+thick), y-high)], mat))
+                job("tunnel", u - 8)
+            elif piece == "J":
+                box(u, y - 32, 11, 32)
+                terrain.append(E(x(u+5), y - 32, 5, 4, "rock"))
+                job("spring", u - 22)
+            elif piece == "I":
+                box(u - 6, y + 4, 22, 15)
+                box(u, y, 10, 12, "air")
+                job("freeze", u + 5, 12, tol=3)
+            elif piece == "A":
+                box(u, y - 5, finish - u, 5)
+                job("ramp", u - 17, tol=1)
+                y -= 5
+            elif piece == "P":
+                box(u, y - 30, finish - u, 30, "soil")
+                box(u, y - 30, 8, 30)
+                job("spring", u - 19)
+                y -= 30
+            elif piece in "BXK":
+                gap = 32 if piece == "X" else 8
+                box(u, y, gap, 70, "air")
+                pool(u, y+5, gap, 29)
+                if piece == "X":
+                    job("spring", u - 12)
+                else:
+                    job("ramp", u - 8)
+                    if piece == "K":
+                        job("stop", u - 30)
+                        actions.append(REL(x(u - 30), y - 1, 1020))
+                if k + 1 < len(pieces):
+                    # Drop off the far bank so stragglers cannot turn back into the water.
+                    box(u + gap + 34, y, finish - u - gap - 34, 9, "air")
+                    y += 9
+            else:
+                raise ValueError(piece)
+        deepest = max(deepest, y)
+        if not last:
+            if codes.endswith("D"):
+                box(end - 24, y, 48, 54, "air")
+                box(end - 24, y, 48, 13, "soil")
+                job("dig", end)
+            else:
+                assert codes.endswith("V")
+            y += 72
+        else:
+            gate = exit_at(x(end + 14), y)
+    jobs = Counter(a["job"] for a in actions if "job" in a)
+    if name != "The Last Constellation":
+        jobs[next(j for j in reversed(jobs) if j not in ("climb", "glide"))] += 1
+    L(name, hint, terrain, spawn, gate, count, count-slack, dict(jobs), actions,
+      water=pools, w=width, h=max(y+60, deepest+64, 274), interval=pace, spawn_dir=facing)
+
+
+def chapter(title, entries, old=None):
+    GROUP(title)
+    if old is not None:
+        levels.extend(original[old:old+10])
+    for line in entries.strip().splitlines():
+        title, route_code, params, clue = line.split("|")
+        width, pace, count, slack = map(int, params.split())
+        route(title, route_code.lstrip("<"), clue, width, pace, count, route_code.startswith("<"), slack)
+    assert len(levels) % 15 == 0, title
+
+# Each score gives the width, ticks between spawns, crowd size and allowed losses.
+chapter("Meadow", """
+Hollow Oak|TD T|560 54 11 2|The roots reach right through the upper shelf.
+Orchard Run|<AT|612 54 12 2|Get a little height before cutting through the orchard.
+Back to the Barn|OTD A|640 55 12 3|Turn the flock back before opening a way down.
+Mill Race|<TK|654 36 15 2|Let a single builder through and hold the others back.
+Nightfall|AD TD T|625 60 12 3|Look for a soft patch on both high paths.
+""", 0)
+chapter("Caverns", """
+Chime Shaft|<JD H|578 50 13 2|Jump the tooth before going down to the glass.
+Hidden Choir|ITV J|624 55 15 3|Fill the notch and listen for footsteps below.
+Return Echo|<FHD B|689 57 15 4|A crystal at the brink will turn the choir around.
+Bell Ringer|CBT|733 22 16 2|A climber can get to work while the choir goes underneath.
+Under the Bell|<ID HV TD J|566 54 16 3|The hanging passages curl back under one another.
+""", 10)
+chapter("Stardust", """
+Meteor Shower|XH|536 38 18 3|The first crossing is too wide for timber.
+Far Orbit|<OJD I|682 41 18 4|Turn away from the void and keep the low road level.
+Solar Wind|GBT|732 23 18 2|Send a glider over the lip before the others fall.
+Red Shift|<PK|628 40 18 1|Save a pair of hands to hold the line on the high shelf.
+Afterglow|AJD TV IH|720 55 18 4|Leave the first shelf through the narrow seam.
+""", 20)
+chapter("Glowcap Grove", """
+Spore Print|IP|510 48 14 3|Make the hollow safe before the big bounce.
+Parasol|<PD T|531 47 15 2|Aim for the top of the cap before opening a way down.
+Root Cellar|TV HD I|543 50 15 3|There is a way through the glass and down to the roots.
+Fern Gully|<FXT|678 41 17 4|One sentry must stay behind to guard the pool.
+Night Bloom|JID H|618 50 16 3|The small notch after the jump needs a volunteer.
+Dewdrop|<GBJ|755 24 16 2|Glide out in front to build a dry path.
+Soft Landing|D V IT|554 54 15 3|The lowest hollow needs a solid floor.
+Honeycomb|<HAD T|628 55 16 3|Break the amber seal before taking the step.
+Mycelium|OTHV D P|734 50 17 3|Clear the two thick stems before the long descent.
+Toadstool Tops|<PJP|624 44 16 2|Three leaps lead to the tallest cap.
+Wormwood|ITD IJ|682 58 17 4|Keep the path flat in both hollows.
+Foxfire|<CBH|742 24 18 2|A scout can reach the bridge from above.
+Sap Well|FD JV D H|654 48 17 4|Seal the wrong turn and work down through the grove.
+Fairy Circle|<XTV AD I|674 55 18 4|Loop under the stream and rise again before the last drop.
+Heartwood|OITD JTD H|738 54 18 4|Leave a guard behind while the others search the roots.
+""")
+
+chapter("Clockwork City", """
+Escapement|<TKD H|654 36 16 2|Wait for the last board before releasing the queue.
+Minute Hand|OPH|692 40 16 3|Turn back and use the tall step to reach the glass.
+Brass Works|ATH|595 43 16 2|Spend the planks on the smallest obstruction.
+Winding Key|<JTV I|556 40 16 3|An early leap saves the drill for later.
+Tick Tock|K|730 31 17 1|Start the bridge then hold the next arrival back.
+Counterweight|<CBI|742 23 18 2|Give the builder a head start over the others.
+Clock Face|PTD T|622 49 17 3|A soft patch hides beyond the high wall.
+Cuckoo Nest|<FID J|597 47 18 4|The first volunteer turns the others toward a second hollow.
+Ratchet|AAA|595 55 16 2|Each step needs a separate set of boards.
+Steam Valve|TJV HT|647 46 19 3|Leave the glass until the return trip.
+Two Bells|<GBH|774 23 18 2|A glider can prepare the road to the last bell.
+Pendulum|OATD I|770 52 18 3|Reverse the swing and keep a volunteer for the bottom lane.
+Mainspring|<JPJD T|729 44 20 3|Aim the middle jump onto the raised path.
+Overtime|IHD AV T|625 47 19 4|Repair the notch before you break the seal.
+Midnight Chimes|<TKD IHD T|730 36 20 3|A short delay on the top floor keeps the lower road busy.
+""")
+chapter("Frostfall", """
+First Snow|HI|520 52 15 2|One crystal breaks and another must take its place.
+Crevasse|<IX|599 45 17 3|Fill the narrow crack and fly over the wider one.
+Ice Floes|IIH|620 50 16 3|Make two stepping stones before opening the door.
+Snow Blind|<FJH|681 43 16 3|Build a permanent guard at the wrong end.
+Thin Ice|HD ID T|531 45 17 3|The safe route winds through three layers.
+Blue Hollow|<TIP|629 50 17 3|Do not waste a leap on the short hollow.
+North Wind|GBI|743 24 18 3|Drift across the chute and prepare the bridge.
+Snowdrift|<IAV H|625 54 18 3|Rise above the shelf before going under it.
+Split Glacier|JHID T|755 56 17 3|Keep one volunteer for the pit beyond the glass.
+Still Water|<FBI|695 60 18 4|Make a wall at one end and a floor at the other.
+Cold Storage|THD IT|628 51 17 3|Two barriers guard the upper hatch.
+Polar Night|<HTV ID A|591 56 19 3|Keep your timber dry for the last step.
+Snow Bridge|CBIT|856 23 18 3|The scout must reach the river before the slower party.
+Whiteout|<OIHV TI|784 49 19 4|The narrow cuts need someone to stay behind on each floor.
+Crown of Ice|FIJD HTD I|760 52 20 4|The crown has three missing pieces including a guard.
+""")
+chapter("Emberforge", """
+Bellows|JX|579 42 18 3|Jump the tooth and then the cooling channel.
+Hot Metal|<BTH|680 53 18 3|Cross the water and open both furnace doors.
+Smelter|FTD J|641 50 17 3|A sentry buys time for the work underground.
+Casting Pit|<HIT|632 49 18 3|A filled pit lets the drill reach the far wall.
+The Anvil|PAH|638 51 18 2|The two steps call for different tools.
+Slag Heap|<OTJ|705 39 18 3|Send the crowd away from the open furnace.
+Kiln Run|XID A|620 53 17 4|Land past the channel and plug the small hollow.
+Copper Rail|<CBJ|775 22 19 2|Race across the top and save the jump for the far spire.
+Boiler Room|IJD TH|598 50 18 3|Take the high arc before going underground.
+Tempered Glass|<HHD AI|633 53 19 3|There are two glass walls and only one step.
+Coal Train|OK|732 42 20 2|Two guards are needed but only one must return.
+Spark Gap|<JXT|748 43 19 3|Carry the drill past both launches.
+Pouring Line|TPD IV H|636 50 18 3|The casting floor lies below the high lip.
+Firebrand|<GBAH|866 24 20 3|Glide ahead and keep some boards for the final step.
+Last Crucible|OHTD JID T|784 48 20 4|Turn the workers back and cut down through both seams.
+""")
+chapter("Celestial Citadel", """
+Outer Court|<JTH|630 42 18 2|Keep both drills for the far side of the spire.
+Sun Dial|IBT|627 60 18 4|A stepping stone comes before the bridge.
+Ivory Stair|<PATD H|678 52 19 3|Rise in two stages to reach the buried way.
+Cloudbreak|GBHT|868 23 19 3|The low road gives one scout time to build.
+Palace Guard|<FHTD I|784 48 19 4|The guard at the edge cannot leave the post.
+Twin Spires|JIJ|666 46 19 3|Set a solid floor between the two leaps.
+Vault of Stars|<ITD HD A|676 53 20 3|The way down lies beyond the wall on each tier.
+Astral Arcade|CBHI|857 24 20 3|Start with a climber and end with a volunteer.
+Dawn Patrol|<OJTD D I|728 47 20 4|Turn the party back before the first leap.
+Broken Halo|HXD T|688 48 19 3|Cross the wide break beyond the glass.
+Royal Ascent|<APJH|770 55 20 3|Use the boards before either launch.
+Night Signal|FIHD JV T|741 47 21 4|Two volunteers must stay on the first floor.
+Starfall|<GBIT|912 24 20 4|A scout can leave the slow road safely behind.
+Golden Hour|OTJD IH|758 49 21 4|Save a crystal for the hollow on the lower road.
+The Last Constellation|<OIJTD HA|856 54 22 4|Turn the march back and keep the last boards for the palace steps.
+""")
 
 
 def write():
-    for old in glob.glob(os.path.join(OUT, "*.json")):
-        os.remove(old)
+    os.makedirs(OUT, exist_ok=True)
+    assert len({lv["name"] for lv in levels}) == len(levels)
+    outputs = {}
     for i, lv in enumerate(levels, 1):
         slug = "".join(c if c.isalnum() else "-" for c in lv["name"].lower().replace("'", "")).strip("-")
         text = json.dumps(lv, indent=2) + "\n"
         assert text.isascii(), lv["name"]
-        with open(os.path.join(OUT, f"{i:02d}-{slug}.json"), "w", newline="\n", encoding="ascii") as f:
+        outputs[os.path.join(OUT, f"{i:03d}-{slug}.json")] = text
+    assert len(outputs) == 8 * 15
+    for path, text in outputs.items():
+        with open(path, "w", newline="\n", encoding="ascii") as f:
             f.write(text)
+    for digits in (2, 3):
+        for old in glob.glob(os.path.join(OUT, "[0-9]" * digits + "-*.json")):
+            if old not in outputs:
+                os.remove(old)
     print(len(levels), "levels")
 
 

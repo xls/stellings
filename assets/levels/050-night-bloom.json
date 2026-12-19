@@ -1,0 +1,286 @@
+{
+  "name": "Night Bloom",
+  "hint": "The small notch after the jump needs a volunteer.",
+  "group": "Glowcap Grove",
+  "width": 618,
+  "height": 274,
+  "spawn": [
+    45,
+    76
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 33,
+    "y": 170,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 16,
+  "quota": 13,
+  "spawn_interval": 50,
+  "jobs": {
+    "spring": 1,
+    "freeze": 1,
+    "dig": 1,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 73,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 112,
+      "w": 602,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 118,
+      "w": 602,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 56,
+      "cy": 128,
+      "rx": 48,
+      "ry": 8,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 153,
+      "cy": 128,
+      "rx": 48,
+      "ry": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 250,
+      "cy": 128,
+      "rx": 48,
+      "ry": 7,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 347,
+      "cy": 128,
+      "rx": 48,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 444,
+      "cy": 128,
+      "rx": 48,
+      "ry": 8,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 541,
+      "cy": 128,
+      "rx": 48,
+      "ry": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 598,
+      "y": 82,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 121,
+      "y": 80,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 126,
+      "cy": 80,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 450,
+      "y": 116,
+      "w": 22,
+      "h": 15,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 456,
+      "y": 112,
+      "w": 10,
+      "h": 12,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 538,
+      "y": 112,
+      "w": 48,
+      "h": 54,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 538,
+      "y": 112,
+      "w": 48,
+      "h": 13,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 598,
+      "y": 145,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 184,
+      "w": 602,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 190,
+      "w": 602,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 561,
+      "cy": 208,
+      "rx": 48,
+      "ry": 12,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 464,
+      "cy": 208,
+      "rx": 48,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 367,
+      "cy": 208,
+      "rx": 48,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 270,
+      "cy": 208,
+      "rx": 48,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 173,
+      "cy": 208,
+      "rx": 48,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 76,
+      "cy": 208,
+      "rx": 48,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 287,
+      "y": 148,
+      "w": 37,
+      "h": 36,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          323,
+          148
+        ],
+        [
+          311,
+          133
+        ],
+        [
+          286,
+          148
+        ]
+      ],
+      "material": "crystal"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 99,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "freeze",
+      "x": 461,
+      "y": 123,
+      "tol": 3,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 562,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 331,
+      "y": 183,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

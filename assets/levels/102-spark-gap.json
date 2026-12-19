@@ -1,0 +1,310 @@
+{
+  "name": "Spark Gap",
+  "hint": "Carry the drill past both launches.",
+  "group": "Emberforge",
+  "width": 748,
+  "height": 274,
+  "spawn": [
+    702,
+    158
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 189,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 19,
+  "quota": 16,
+  "spawn_interval": 43,
+  "jobs": {
+    "spring": 2,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 728,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 732,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 732,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          739,
+          217
+        ],
+        [
+          714,
+          236
+        ],
+        [
+          667,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          667,
+          217
+        ],
+        [
+          614,
+          240
+        ],
+        [
+          595,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          595,
+          217
+        ],
+        [
+          551,
+          231
+        ],
+        [
+          523,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          523,
+          217
+        ],
+        [
+          488,
+          246
+        ],
+        [
+          451,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          451,
+          217
+        ],
+        [
+          425,
+          237
+        ],
+        [
+          379,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          379,
+          217
+        ],
+        [
+          361,
+          241
+        ],
+        [
+          307,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          307,
+          217
+        ],
+        [
+          262,
+          232
+        ],
+        [
+          235,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          235,
+          217
+        ],
+        [
+          199,
+          247
+        ],
+        [
+          163,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          163,
+          217
+        ],
+        [
+          136,
+          238
+        ],
+        [
+          91,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          91,
+          217
+        ],
+        [
+          73,
+          229
+        ],
+        [
+          19,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 616,
+      "y": 162,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 621,
+      "cy": 162,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 357,
+      "y": 194,
+      "w": 32,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 315,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 122,
+      "y": 175,
+      "w": 28,
+      "h": 28,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 135,
+      "cy": 175,
+      "rx": 14,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [
+    {
+      "x": 357,
+      "y": 199,
+      "w": 32,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 648,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 400,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 157,
+      "y": 202,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

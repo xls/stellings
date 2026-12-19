@@ -1,0 +1,283 @@
+{
+  "name": "Hollow Oak",
+  "hint": "The roots reach right through the upper shelf.",
+  "group": "Meadow",
+  "width": 560,
+  "height": 274,
+  "spawn": [
+    45,
+    76
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 33,
+    "y": 170,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 11,
+  "quota": 9,
+  "spawn_interval": 54,
+  "jobs": {
+    "tunnel": 2,
+    "dig": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 73,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 112,
+      "w": 544,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 118,
+      "w": 544,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 43,
+      "cy": 128,
+      "rx": 35,
+      "ry": 8,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 113,
+      "cy": 128,
+      "rx": 35,
+      "ry": 6,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 183,
+      "cy": 128,
+      "rx": 35,
+      "ry": 9,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 253,
+      "cy": 128,
+      "rx": 35,
+      "ry": 7,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 323,
+      "cy": 128,
+      "rx": 35,
+      "ry": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 393,
+      "cy": 128,
+      "rx": 35,
+      "ry": 8,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 463,
+      "cy": 128,
+      "rx": 35,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 525,
+      "cy": 128,
+      "rx": 27,
+      "ry": 9,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 540,
+      "y": 82,
+      "w": 12,
+      "h": 36,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 354,
+      "y": 77,
+      "w": 48,
+      "h": 35,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 378,
+      "cy": 77,
+      "rx": 24,
+      "ry": 12,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 480,
+      "y": 112,
+      "w": 48,
+      "h": 54,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 480,
+      "y": 112,
+      "w": 48,
+      "h": 13,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 540,
+      "y": 145,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 184,
+      "w": 544,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 190,
+      "w": 544,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 516,
+      "cy": 208,
+      "rx": 35,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 446,
+      "cy": 208,
+      "rx": 35,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 376,
+      "cy": 208,
+      "rx": 35,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 306,
+      "cy": 208,
+      "rx": 35,
+      "ry": 11,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 236,
+      "cy": 208,
+      "rx": 35,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 166,
+      "cy": 208,
+      "rx": 35,
+      "ry": 12,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 96,
+      "cy": 208,
+      "rx": 35,
+      "ry": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 34,
+      "cy": 208,
+      "rx": 27,
+      "ry": 13,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 266,
+      "y": 149,
+      "w": 29,
+      "h": 35,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 280,
+      "cy": 149,
+      "rx": 14,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "tunnel",
+      "x": 346,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "dig",
+      "x": 504,
+      "y": 111,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 302,
+      "y": 183,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

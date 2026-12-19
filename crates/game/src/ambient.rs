@@ -223,8 +223,8 @@ impl Ambient {
     pub fn new(world: &World) -> Self {
         let lv = &world.level;
         let group = match lv.group.as_str() {
-            "Caverns" => Group::Caverns,
-            "Stardust" => Group::Stardust,
+            "Caverns" | "Emberforge" => Group::Caverns,
+            "Stardust" | "Frostfall" | "Celestial Citadel" => Group::Stardust,
             _ => Group::Meadow,
         };
         let seed = lv.name.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193)) | 1;
@@ -964,17 +964,16 @@ impl Ambient {
             q.push(Quad::rounded(Space::World, x - 0.7, y - 0.45, 1.4, 0.6, 0.3, [0.85, 1.0, 0.9, a]));
         }
         for c in &self.critters {
-            if c.kind == Kind::Worm {
-                // a little hole, so the place is there even when the worm is not
-                q.push(Quad::rounded(Space::World, c.x - 2.2, c.y - 0.7, 4.4, 1.4, 0.7, [0.13, 0.08, 0.05, 0.9]));
-                if c.reveal <= 0.0 {
-                    continue;
-                }
+            if c.kind == Kind::Worm && c.reveal <= 0.0 {
+                continue;
             }
             // a wiggle on its back
             let jx = if c.kind == Kind::Beetle && c.mode == Mode::Flipped { (self.time * 22.0).sin() * 0.3 } else { 0.0 };
             let clip = if c.kind == Kind::Worm { c.reveal } else { 1.0 };
-            put(q, sp, c.kind.anim(), c.frame, c.x + jx, c.y - c.hop, c.kind.scale(), c.dir < 0.0, WHITE, clip);
+            // Fade the final sliver of the worm's outline into the soil.
+            let mut tint = WHITE;
+            tint[3] = (clip * 4.0).min(1.0);
+            put(q, sp, c.kind.anim(), c.frame, c.x + jx, c.y - c.hop, c.kind.scale(), c.dir < 0.0, tint, clip);
         }
         for m in &self.motes {
             let tw = (m.phase * if m.star { 2.3 } else { 3.1 }).sin() * 0.5 + 0.5;
@@ -1105,21 +1104,43 @@ mod tests {
     }
 
     #[test]
+    fn hidden_worm_leaves_the_grass_clear() {
+        let mut meadow = Ambient::new(&World::new(level("001-soft-ground.json")));
+        meadow.critters.retain(|c| c.kind == Kind::Worm);
+        meadow.motes.clear();
+        assert!(!meadow.critters.is_empty());
+        let mut sprites = Sprites { anims: Default::default(), icons: Default::default(), tick_rate: 30.0, body_scale: 1.0 };
+        let frame = crate::sprites::Frame {
+            page: render::Page(0), uv: render::Uv::FULL, off_x: -2.0, off_y: -4.0, w: 4.0, h: 4.0, hit: [-2.0, -4.0, 2.0, 0.0],
+        };
+        sprites.anims.insert("worm".into(), crate::sprites::Anim {
+            frames: vec![frame], fps: 1.0, looping: false, loop_range: None, scale: 1.0,
+        });
+        let mut quads = Vec::new();
+        meadow.draw(&mut quads, &sprites);
+        assert!(quads.is_empty());
+        meadow.critters[0].reveal = 0.1;
+        meadow.draw(&mut quads, &sprites);
+        assert_eq!(quads.len(), 1);
+        assert!(quads[0].color[3] > 0.0 && quads[0].color[3] < 1.0);
+    }
+
+    #[test]
     fn every_group_gets_its_critters() {
-        let m = Ambient::new(&World::new(level("01-soft-ground.json")));
+        let m = Ambient::new(&World::new(level("001-soft-ground.json")));
         assert_eq!(m.group, Group::Meadow);
         assert!(m.critters.iter().any(|c| c.kind == Kind::Worm));
-        let c = Ambient::new(&World::new(level("12-ledge-hopper.json")));
+        let c = Ambient::new(&World::new(level("017-ledge-hopper.json")));
         assert_eq!(c.group, Group::Caverns);
         assert!(c.motes.iter().any(|m| !m.star));
-        let s = Ambient::new(&World::new(level("21-drifting-isles.json")));
+        let s = Ambient::new(&World::new(level("031-drifting-isles.json")));
         assert_eq!(s.group, Group::Stardust);
         assert!(s.motes.iter().any(|m| m.star));
     }
 
     #[test]
     fn critters_watch_a_solution_and_cheer_saves() {
-        for file in ["01-soft-ground.json", "03-hold-the-line.json", "11-spring-loaded.json", "21-drifting-isles.json"] {
+        for file in ["001-soft-ground.json", "003-hold-the-line.json", "016-spring-loaded.json", "031-drifting-isles.json"] {
             let lv = level(file);
             let (_, hearts, world) = play(&lv);
             assert!(world.saved > 0, "{file}");
@@ -1129,7 +1150,7 @@ mod tests {
 
     #[test]
     fn same_level_same_critters() {
-        let lv = level("04-over-the-edge.json");
+        let lv = level("004-over-the-edge.json");
         let (a, _, _) = play(&lv);
         let (b, _, _) = play(&lv);
         let pos = |x: &Ambient| x.critters.iter().map(|c| (c.x, c.y)).collect::<Vec<_>>();

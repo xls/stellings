@@ -1,6 +1,6 @@
 //! Drawing of the world and the in-game interface.
 
-use render::{Camera, Quad, Space};
+use render::{Camera, Quad, Space, Symbol};
 use sim::{Job, Outcome, State, Walker, walker};
 
 use crate::Game;
@@ -19,6 +19,7 @@ impl Game {
         let (ex, ey) = (e.x as f32 + e.w as f32 * 0.5, (e.y + e.h) as f32);
 
         self.draw_pits(q);
+        self.draw_plants(q);
         if let Some(sp) = self.ambient_sprites.as_ref() {
             self.ambient.draw(q, sp);
         }
@@ -31,33 +32,26 @@ impl Game {
             q.push(Quad::rounded(Space::World, x - 6.5, y - 2.2, 13.0, 3.6, 1.8, [1.0, 0.95, 0.70, 0.55]));
         }
 
+        // Keep the arch planted on the floor. Signal arrivals with light,
+        // without scaling the building or covering the walkers with a flash.
+        let t = self.portal_time as f32;
+        let mut birth = 0.0_f32;
+        let mut light = 0.0_f32;
+        if !self.settings.reduce_motion {
+            if self.world.spawned > 0 {
+                let last = (self.world.spawned - 1) as u64 * lv.spawn_interval.max(1) as u64;
+                let age = self.world.tick.saturating_sub(last + 1) as f64 * crate::STEP_SECS + self.acc;
+                birth = portal_pulse(age);
+            }
+            let rescue = self.save_stars.last().map_or(0.0, |s| portal_pulse(self.time - s.0));
+            light = (rescue + 0.55 * self.goal_pulse() + 1.4 * portal_pulse(self.time - self.quota_at)).min(1.6);
+        }
+        q.push(Quad::vortex(Space::World, [sx, sy - walker::HEIGHT as f32 * 0.5], 38.0, t, birth));
+        q.push(Quad::gate(Space::World, self.gate_page, [ex, ey], 30.0, t, light));
+
         match self.sprites.as_ref() {
             None => self.draw_placeholders(q),
             Some(sp) => {
-                // before the start the closed portal glows softly in place of its first frame, a dot
-                let k = q.len();
-                let portal_tick = if self.ready { 12 } else { tick };
-                sp.draw(q, "entry_portal", portal_tick, sx, sy - walker::HEIGHT as f32 * 0.5, false);
-                if self.ready {
-                    let a = 0.55 + 0.15 * (self.time as f32 * std::f32::consts::PI).sin();
-                    crate::anim::transform(&mut q[k..], sx, sy, 1.0, 1.0, 0.0, 0.0, a);
-                }
-                // the gate pulses while the player studies the level and just after the start
-                let k = q.len();
-                sp.draw(q, "exit_gate", tick, ex, ey, false);
-                let g = self.goal_pulse();
-                if g > 0.0 {
-                    crate::anim::transform(&mut q[k..], ex, ey, 1.0 + 0.15 * g, 1.0 + 0.15 * g, 0.0, 0.0, 1.0);
-                }
-                // the gate flashes white when the quota is met: 150 ms full, then fading
-                let ft = (self.time - self.quota_at) as f32;
-                if (0.0..0.5).contains(&ft) {
-                    let a = if ft < 0.15 { 0.75 } else { 0.75 * (1.0 - (ft - 0.15) / 0.35) };
-                    let (gx, gy, gw, gh) = (e.x as f32 - 4.0, e.y as f32 - 4.0, e.w as f32 + 8.0, e.h as f32 + 8.0);
-                    let grow = 10.0 * ft;
-                    q.push(Quad::rounded(Space::World, gx - grow, gy - grow, gw + 2.0 * grow, gh + 2.0 * grow, 6.0 + grow, [GOOD[0], GOOD[1], GOOD[2], a * 0.5]));
-                    q.push(Quad::rounded(Space::World, gx, gy, gw, gh, 6.0, [1.0, 1.0, 1.0, a]));
-                }
                 for s in &self.world.springs {
                     let since = s.last_launch.map(|t| (self.world.tick - t) as u32).unwrap_or(u32::MAX);
                     let done = sp.anim("spring_pad").is_none_or(|a| a.finished_at(since, sp.tick_rate));
@@ -126,11 +120,6 @@ impl Game {
     }
 
     pub(crate) fn draw_placeholders(&self, q: &mut Vec<Quad>) {
-        let lv = &self.world.level;
-        let (sx, sy) = lv.spawn;
-        let e = lv.exit;
-        q.push(Quad::new(Space::World, sx as f32 - 8.0, sy as f32 - 14.0, 16.0, 4.0, [0.5, 0.5, 0.9, 1.0]));
-        q.push(Quad::new(Space::World, e.x as f32, e.y as f32, e.w as f32, e.h as f32, [0.95, 0.85, 0.3, 0.6]));
         for (i, _) in self.world.walkers.iter().enumerate().filter(|(_, w)| w.is_active() || matches!(w.state, State::Exiting { .. })) {
             let h = walker::HEIGHT as f32;
             let (x, y) = self.draw_pos(i);
@@ -249,9 +238,9 @@ impl Game {
                 ("Lost", lost.to_string(), lost_col),
                 ("To come", to_come.to_string(), TEXT),
             ];
-            // touch screens show the most important chips first, the level number last
+            // Keep the rescue counter visible even on the narrowest windows.
             let chips: Vec<(&str, String, [f32; 4])> =
-                if hud.touch { rest.into_iter().chain([level]).collect() } else { [level].into_iter().chain(rest).collect() };
+                rest.into_iter().chain([level]).collect();
             let widths: Vec<f32> = chips.iter().map(|(n, v, _)| f.measure(n, size * 0.8) + f.measure(v, size) + 30.0 * s).collect();
             let rects = if hud.touch { Vec::new() } else { hud.place_chips(&widths) };
             // Saved chip pop: 1 at the moment the count goes up, easing to 0
@@ -269,6 +258,9 @@ impl Game {
                     let g = r.grow(5.0 * s * p);
                     q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, 10.0 * s + 5.0 * s * p, [GOOD[0], GOOD[1], GOOD[2], 0.55 * p]));
                 }
+                if *name == "Saved" {
+                    enamel(q, *r, 10.0*s, s);
+                }
                 q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, 10.0 * s, PANEL));
                 let ty = r.y + (r.h - size * 1.2) * 0.5;
                 f.draw(q, name, r.x + 10.0 * s, ty + size * 0.12, size * 0.8, MUTED);
@@ -285,10 +277,10 @@ impl Game {
             let right = hud.chip_row.x + hud.chip_row.w;
             if !hud.touch && chips_right + nw + 2.0 * MARGIN * s < right {
                 let y = hud.chip_row.y + (hud.chip_row.h - size * 1.2) * 0.5;
-                bold.unwrap_or(f).draw_shadowed(q, name, right - nw - MARGIN * s, y, size, MUTED);
+                bold.unwrap_or(f).draw_shadowed(q, name, right - nw - MARGIN * s, y, size, TEXT);
             }
             // the hint until the first job is given, translucent at the top of the playfield
-            if self.hint_open && !self.level.hint.is_empty() && !(hud.touch && self.ready) && !matches!(self.coach_step(), Some(crate::coach::CoachStep::Card | crate::coach::CoachStep::Spot)) {
+            if self.hint_open && !self.level.hint.is_empty() && !self.ready && !matches!(self.coach_step(), Some(crate::coach::CoachStep::Card | crate::coach::CoachStep::Spot)) {
                 let hs = (if hud.touch { 14.0 } else { 17.0 }) * s;
                 let lines = wrap(f, &self.level.hint, hs, hud.hint_max_w());
                 let lh = hs * 1.3;
@@ -349,8 +341,6 @@ impl Game {
             let g = bar.grow(1.0 * s);
             q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, 17.0 * s, [0.30, 0.33, 0.50, 0.9]));
             q.push(Quad::rounded(Space::Screen, bar.x, bar.y, bar.w, bar.h, 16.0 * s, PANEL));
-        } else {
-            q.push(Quad::rounded(Space::Screen, bar.x, bar.y, bar.w, bar.h, RADIUS * 1.4 * s, PANEL));
         }
         self.draw_coach_under(q, &hud);
         let mut tooltip = None;
@@ -400,7 +390,7 @@ impl Game {
         if self.goal_shown() && running {
             let e = self.world.level.exit;
             let (gx, gy) = Self::to_screen(cam, e.x as f32 + e.w as f32 * 0.5, e.y as f32 - 8.0);
-            let bob = (self.time as f32 * 2.0 * std::f32::consts::TAU).sin().abs() * 6.0 * s;
+            let bob = if self.settings.reduce_motion { 0.0 } else { (self.portal_time as f32 * 4.0).sin() * 3.0 * s + 3.0 * s };
             arrow_down(q, gx, gy - 8.0 * s - bob, 22.0 * s, ACCENT);
         }
 
@@ -533,6 +523,7 @@ impl Game {
         let stock = self.world.job_stock[i];
         let card = if hover { CARD_HOVER } else { CARD };
         let radius = if touch { 10.0 * s } else { RADIUS * s };
+        enamel(q, r, radius, s);
         if job == self.selected {
             let g = r.grow(3.0 * s);
             q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, radius + 3.0 * s, ACCENT));
@@ -599,6 +590,7 @@ impl Game {
             _ => false,
         };
         let radius = if touch { r.w * 0.5 } else { RADIUS * s };
+        enamel(q, r, radius, s);
         if active {
             let g = r.grow(3.0 * s);
             let ring = if c == Ctrl::Nuke { BAD } else { ACCENT };
@@ -606,7 +598,7 @@ impl Game {
         }
         q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, radius, card));
         if touch {
-            let label = self.draw_ctrl_icon(q, c, r.x + r.w * 0.5, r.y + r.h * 0.5, s * 0.82, card, armed);
+            let label = self.draw_ctrl_icon(q, c, r.x + r.w * 0.5, r.y + r.h * 0.5, s * 0.82, armed);
             // the armed nuke asks for the second press under its button
             if let (true, Some(f)) = (c == Ctrl::Nuke && armed, self.bold_font()) {
                 let ts = 14.0 * s;
@@ -618,7 +610,7 @@ impl Game {
             return;
         }
         let (cx, cy) = (r.x + r.w * 0.5, r.y + (r.h - 18.0 * s) * 0.45);
-        let label = self.draw_ctrl_icon(q, c, cx, cy, s, card, armed);
+        let label = self.draw_ctrl_icon(q, c, cx, cy, s, armed);
         if let Some(f) = self.font.as_ref() {
             let ts = 13.0 * s;
             f.draw(q, label, cx - f.measure(label, ts) * 0.5, r.y + r.h - 20.0 * s, ts, if active { TEXT } else { MUTED });
@@ -626,18 +618,11 @@ impl Game {
     }
 
     /// Draws a control's icon centered at (cx, cy) and returns its label.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn draw_ctrl_icon(&self, q: &mut Vec<Quad>, c: Ctrl, cx: f32, cy: f32, s: f32, card: [f32; 4], armed: bool) -> &'static str {
+    fn draw_ctrl_icon(&self, q: &mut Vec<Quad>, c: Ctrl, cx: f32, cy: f32, s: f32, armed: bool) -> &'static str {
         let font = self.bold_font();
         match c {
             Ctrl::Pause if self.paused => {
-                // a plain play triangle, from thin bars that shrink to the tip
-                let (w, h, n) = (20.0 * s, 24.0 * s, 16);
-                let bw = w / n as f32;
-                for k in 0..n {
-                    let hgt = h * (1.0 - k as f32 / n as f32);
-                    q.push(Quad::new(Space::Screen, cx - w * 0.4 + k as f32 * bw, cy - hgt * 0.5, bw + 0.5, hgt, TEXT));
-                }
+                q.push(Quad::symbol(Symbol::Play, cx, cy, 30.0 * s, TEXT));
                 "Resume"
             }
             Ctrl::Pause => {
@@ -684,46 +669,37 @@ impl Game {
                 q.push(Quad::rounded(Space::Screen, sx - 2.0 * s, sy - 2.0 * s, 4.0 * s, 4.0 * s, 2.0 * s, [1.0, 1.0, 0.9, 1.0]));
                 if armed { "Again!" } else { "Nuke" }
             }
-            _ => {
-                let (o, i) = (24.0 * s, 14.0 * s);
-                q.push(Quad::rounded(Space::Screen, cx - o * 0.5, cy - o * 0.5, o, o, o * 0.5, TEXT));
-                q.push(Quad::rounded(Space::Screen, cx - i * 0.5, cy - i * 0.5, i, i, i * 0.5, card));
-                q.push(Quad::new(Space::Screen, cx, cy - o * 0.5 - 1.0, o * 0.5 + 1.0, o * 0.5, card));
-                q.push(Quad::rounded(Space::Screen, cx - 1.0 * s, cy - o * 0.5 - 3.0 * s, 8.0 * s, 8.0 * s, 1.5 * s, TEXT));
+            Ctrl::Job(_) => unreachable!("job cards are drawn separately"),
+            Ctrl::Restart => {
+                q.push(Quad::symbol(Symbol::Restart, cx, cy, 30.0 * s, TEXT));
                 "Restart"
             }
         }
     }
 }
 
-/// Small arrow pointing in direction `dir` (1 right, -1 left), its tip at (x, y), built from bars.
-pub(crate) fn arrow(q: &mut Vec<Quad>, x: f32, y: f32, dir: i32, size: f32, color: [f32; 4]) {
-    let d = dir.signum() as f32;
-    let n = 5;
-    let bw = size / n as f32;
-    // dark outline first, then the colored head
-    for (grow, col) in [(bw * 0.6, [0.03, 0.03, 0.06, 0.85]), (0.0, color)] {
-        for k in 0..n {
-            let h = size * (k as f32 + 1.0) / n as f32 + grow;
-            let bx = if d > 0.0 { x - (k as f32 + 1.0) * bw } else { x + k as f32 * bw };
-            q.push(Quad::new(Space::Screen, bx - grow * 0.25, y - h * 0.5, bw + grow * 0.5, h, col));
-        }
-    }
+/// Short attack and a soft decay, sampled at display cadence.
+fn portal_pulse(age: f64) -> f32 {
+    let u = (age / 0.42).clamp(0.0, 1.0) as f32;
+    (u * 8.0).min(1.0) * (1.0 - u).powi(2)
 }
 
-/// Arrow pointing down with its tip at (x, y), built from bars, with a dark outline.
+/// Raised navy buttons with a fine brass edge, above the scenery.
+fn enamel(q: &mut Vec<Quad>, r: Rect, radius: f32, s: f32) {
+    let base = r.grow(2.5*s);
+    q.push(Quad::rounded(Space::Screen, base.x, base.y+s, base.w, base.h+2.0*s, radius+2.5*s, [0.02,0.03,0.12,0.88]));
+    let rim = r.grow(1.3*s);
+    q.push(Quad::rounded(Space::Screen, rim.x, rim.y, rim.w, rim.h, radius+1.3*s, [0.94,0.70,0.32,1.0]));
+}
+
+/// Small pointer with its tip at (x, y).
+pub(crate) fn arrow(q: &mut Vec<Quad>, x: f32, y: f32, dir: i32, size: f32, color: [f32; 4]) {
+    let symbol = if dir > 0 { Symbol::Right } else { Symbol::Left };
+    q.push(Quad::symbol(symbol, x - dir.signum() as f32 * size * 0.5, y, size * 1.4, color));
+}
+
 pub(crate) fn arrow_down(q: &mut Vec<Quad>, x: f32, y: f32, size: f32, color: [f32; 4]) {
-    let n = 6;
-    let bh = size * 0.6 / n as f32;
-    for (grow, col) in [(bh * 0.7, [0.03, 0.03, 0.06, 0.85]), (0.0, color)] {
-        for k in 0..n {
-            let w = size * (k as f32 + 1.0) / n as f32 + grow;
-            q.push(Quad::new(Space::Screen, x - w * 0.5, y - (k as f32 + 1.0) * bh - grow * 0.25, w, bh + grow * 0.5, col));
-        }
-        // the shaft
-        let sw = size * 0.36 + grow;
-        q.push(Quad::new(Space::Screen, x - sw * 0.5, y - size - grow * 0.5, sw, size * 0.42 + grow, col));
-    }
+    q.push(Quad::symbol(Symbol::Down, x, y - size * 0.5, size * 1.4, color));
 }
 
 pub(crate) fn job_icon(job: Job) -> &'static str {

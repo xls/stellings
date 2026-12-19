@@ -31,8 +31,19 @@ impl Game {
                 }
             }
             Screen::Levels => {
-                if k == Key::Menu {
-                    self.activate(Ui::Back);
+                match k {
+                    Key::Menu => self.activate(Ui::Back),
+                    Key::Job(n) => {
+                        if let Some(&(first, _)) = group_runs(&self.levels).get(n) {
+                            self.activate(Ui::World(first));
+                        }
+                    }
+                    Key::NextLevel => {
+                        let cards = self.levels_layout().cards;
+                        let target = cards.iter().find(|(i, _)| self.unlocked(*i) && !self.cleared(*i));
+                        self.activate(Ui::Card(target.map_or(self.map_first, |c| c.0)));
+                    }
+                    _ => {}
                 }
             }
             Screen::Playing => self.play_key(k),
@@ -196,7 +207,11 @@ impl Game {
                 let from_game = self.screen == Screen::Playing;
                 self.screen = Screen::Levels;
                 self.overlay = None;
-                self.scroll_to_level(self.level_index);
+                let index = if from_game { self.level_index } else {
+                    (0..self.levels.len()).find(|&i| !self.cleared(i)).unwrap_or(self.level_index)
+                };
+                self.map_first = group_runs(&self.levels).into_iter().find(|&(_, last)| index <= last).unwrap().0;
+                self.levels_since = self.time;
                 if from_game {
                     self.play_music(Tune::Title);
                 }
@@ -207,6 +222,13 @@ impl Game {
                 self.emit(Feedback::Sound(Cue::Click));
             }
             Ui::Back | Ui::Done => self.back(),
+            Ui::World(first) => {
+                if first != self.map_first {
+                    self.map_first = first;
+                    self.levels_since = self.time;
+                    self.emit(Feedback::Sound(Cue::Click));
+                }
+            }
             Ui::Card(i) => {
                 if self.unlocked(i) {
                     self.play_level(i);
@@ -282,16 +304,11 @@ impl Game {
         }
     }
 
-    /// Scrolls the level grid so card `index` is in view.
-    fn scroll_to_level(&mut self, index: usize) {
-        self.levels_scroll = 0.0;
-        let l = self.levels_layout();
-        if let Some(r) = l.cards.get(index) {
-            let a = self.safe_rect();
-            let bottom = a.y + a.h - 16.0 * l.s;
-            if r.y + r.h > bottom {
-                self.levels_scroll = (r.y + r.h - bottom).min(l.max_scroll);
-            }
+    pub(crate) fn turn_map(&mut self, delta: isize) {
+        let groups = group_runs(&self.levels);
+        let i = groups.iter().position(|g| g.0 == self.map_first).unwrap_or(0);
+        if let Some(&(first, _)) = groups.get(i.wrapping_add_signed(delta)) {
+            self.activate(Ui::World(first));
         }
     }
 
@@ -309,7 +326,7 @@ impl Game {
         if hit.is_none() && !self.modal() {
             return false;
         }
-        self.grab = Some(Grab { id, item: hit, start: (x, y), last: (x, y), moved: false });
+        self.grab = Some(Grab { id, item: hit, start: (x, y), moved: false });
         if let Some(u) = hit.filter(|u| u.is_slider()) {
             self.set_slider(u, x);
         }
@@ -319,24 +336,23 @@ impl Game {
     fn drag_ui(&mut self, x: f32, y: f32) {
         let slop = TAP_SLOP * self.menu_scale();
         let Some(g) = self.grab.as_mut() else { return };
-        let dy = y - g.last.1;
-        g.last = (x, y);
         if !g.moved && ((x - g.start.0).powi(2) + (y - g.start.1).powi(2)).sqrt() > slop {
             g.moved = true;
         }
-        let (item, moved) = (g.item, g.moved);
-        match item {
-            Some(u) if u.is_slider() => self.set_slider(u, x),
-            _ if moved && self.screen == Screen::Levels && self.overlay.is_none() => {
-                let max = self.levels_layout().max_scroll;
-                self.levels_scroll = (self.levels_scroll - dy).clamp(0.0, max);
-            }
-            _ => {}
+        if let Some(u) = g.item.filter(|u| u.is_slider()) {
+            self.set_slider(u, x);
         }
     }
 
     fn release_ui(&mut self, x: f32, y: f32, ok: bool) {
         let Some(g) = self.grab.take() else { return };
+        if ok && g.moved && self.screen == Screen::Levels && self.overlay.is_none() {
+            let dx = x - g.start.0;
+            if dx.abs() > 48.0 * self.menu_scale() && dx.abs() > (y - g.start.1).abs() {
+                self.turn_map(if dx > 0.0 { -1 } else { 1 });
+            }
+            return;
+        }
         if let Some(u) = g.item {
             self.released = Some((u, self.time));
         }
@@ -423,8 +439,9 @@ impl Game {
         match self.screen {
             Screen::Title => {}
             Screen::Levels => {
-                let l = self.levels_layout();
-                self.levels_scroll = (self.levels_scroll - steps * 60.0 * l.s).clamp(0.0, l.max_scroll);
+                if steps.abs() > 0.01 && self.time - self.levels_since > 0.24 {
+                    self.turn_map(if steps > 0.0 { -1 } else { 1 });
+                }
             }
             Screen::Playing => self.zoom_at(1.15f32.powf(steps), x, y),
         }

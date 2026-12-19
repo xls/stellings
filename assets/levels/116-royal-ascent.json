@@ -1,0 +1,341 @@
+{
+  "name": "Royal Ascent",
+  "hint": "Use the boards before either launch.",
+  "group": "Celestial Citadel",
+  "width": 770,
+  "height": 274,
+  "spawn": [
+    724,
+    158
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 145,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 20,
+  "quota": 17,
+  "spawn_interval": 55,
+  "jobs": {
+    "ramp": 1,
+    "spring": 2,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 750,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 754,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 754,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 668,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 714,
+      "cy": 252,
+      "rx": 39,
+      "ry": 27,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 675,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 574,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 620,
+      "cy": 252,
+      "rx": 39,
+      "ry": 27,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 581,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 480,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 526,
+      "cy": 252,
+      "rx": 39,
+      "ry": 29,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 487,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 386,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 432,
+      "cy": 252,
+      "rx": 39,
+      "ry": 29,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 393,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 292,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 338,
+      "cy": 252,
+      "rx": 39,
+      "ry": 31,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 299,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 198,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 244,
+      "cy": 252,
+      "rx": 39,
+      "ry": 26,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 205,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 104,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 150,
+      "cy": 252,
+      "rx": 39,
+      "ry": 26,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 111,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 10,
+      "y": 218,
+      "w": 94,
+      "h": 35,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 56,
+      "cy": 252,
+      "rx": 39,
+      "ry": 28,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 17,
+      "y": 252,
+      "w": 79,
+      "h": 2,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 189,
+      "w": 641,
+      "h": 5,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 159,
+      "w": 475,
+      "h": 30,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 475,
+      "y": 159,
+      "w": 8,
+      "h": 30,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 306,
+      "y": 127,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 311,
+      "cy": 127,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 113,
+      "y": 121,
+      "w": 37,
+      "h": 38,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          149,
+          121
+        ],
+        [
+          137,
+          106
+        ],
+        [
+          112,
+          121
+        ]
+      ],
+      "material": "crystal"
+    }
+  ],
+  "water": [],
+  "solution": [
+    {
+      "job": "ramp",
+      "x": 665,
+      "y": 193,
+      "tol": 1,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 501,
+      "y": 188,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 338,
+      "y": 158,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "tunnel",
+      "x": 157,
+      "y": 158,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "name": "Solar Wind",
+  "hint": "Send a glider over the lip before the others fall.",
+  "group": "Stardust",
+  "width": 732,
+  "height": 331,
+  "spawn": [
+    45,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 682,
+    "y": 253,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 18,
+  "quota": 16,
+  "spawn_interval": 23,
+  "jobs": {
+    "glide": 1,
+    "ramp": 1,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 716,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 716,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 196,
+      "y": 194,
+      "w": 528,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 212,
+      "y": 258,
+      "w": 512,
+      "h": 16,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 258,
+      "w": 192,
+      "h": 16,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 258,
+      "w": 18,
+      "h": 56,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 20,
+      "y": 306,
+      "w": 374,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 212,
+      "y": 248,
+      "w": 6,
+      "h": 38,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 316,
+      "y": 258,
+      "w": 82,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          302,
+          306
+        ],
+        [
+          398,
+          258
+        ],
+        [
+          398,
+          312
+        ],
+        [
+          302,
+          312
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 214,
+      "w": 12,
+      "h": 108,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 428,
+      "y": 258,
+      "w": 8,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 470,
+      "y": 258,
+      "w": 254,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 582,
+      "y": 224,
+      "w": 49,
+      "h": 43,
+      "material": "soil"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 606,
+      "cy": 224,
+      "rx": 24,
+      "ry": 12,
+      "material": "soil"
+    }
+  ],
+  "water": [
+    {
+      "x": 428,
+      "y": 263,
+      "w": 8,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "glide",
+      "x": 143,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "ramp",
+      "x": 420,
+      "y": 257,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 574,
+      "y": 266,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

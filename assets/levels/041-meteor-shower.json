@@ -1,0 +1,243 @@
+{
+  "name": "Meteor Shower",
+  "hint": "The first crossing is too wide for timber.",
+  "group": "Stardust",
+  "width": 536,
+  "height": 274,
+  "spawn": [
+    45,
+    158
+  ],
+  "spawn_dir": 1,
+  "exit": {
+    "x": 486,
+    "y": 189,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 18,
+  "quota": 15,
+  "spawn_interval": 38,
+  "jobs": {
+    "spring": 1,
+    "tunnel": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 520,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 520,
+      "h": 18,
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          8,
+          217
+        ],
+        [
+          44,
+          246
+        ],
+        [
+          85,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          85,
+          217
+        ],
+        [
+          116,
+          241
+        ],
+        [
+          162,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          162,
+          217
+        ],
+        [
+          188,
+          236
+        ],
+        [
+          239,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          239,
+          217
+        ],
+        [
+          260,
+          231
+        ],
+        [
+          316,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          316,
+          217
+        ],
+        [
+          369,
+          239
+        ],
+        [
+          393,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          393,
+          217
+        ],
+        [
+          441,
+          234
+        ],
+        [
+          470,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          470,
+          217
+        ],
+        [
+          508,
+          229
+        ],
+        [
+          528,
+          217
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 164,
+      "y": 194,
+      "w": 32,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 230,
+      "y": 194,
+      "w": 298,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 386,
+      "y": 166,
+      "w": 49,
+      "h": 37,
+      "material": "crystal"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          386,
+          166
+        ],
+        [
+          402,
+          151
+        ],
+        [
+          435,
+          166
+        ]
+      ],
+      "material": "crystal"
+    }
+  ],
+  "water": [
+    {
+      "x": 164,
+      "y": 199,
+      "w": 32,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "spring",
+      "x": 152,
+      "y": 193,
+      "tol": 2,
+      "dir": 1
+    },
+    {
+      "job": "tunnel",
+      "x": 378,
+      "y": 202,
+      "tol": 2,
+      "dir": 1
+    }
+  ]
+}

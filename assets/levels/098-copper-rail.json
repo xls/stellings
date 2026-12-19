@@ -1,0 +1,193 @@
+{
+  "name": "Copper Rail",
+  "hint": "Race across the top and save the jump for the far spire.",
+  "group": "Emberforge",
+  "width": 775,
+  "height": 274,
+  "spawn": [
+    729,
+    158
+  ],
+  "spawn_dir": -1,
+  "exit": {
+    "x": 33,
+    "y": 189,
+    "w": 16,
+    "h": 14
+  },
+  "walker_count": 19,
+  "quota": 17,
+  "spawn_interval": 22,
+  "jobs": {
+    "climb": 1,
+    "ramp": 1,
+    "spring": 2
+  },
+  "shapes": [
+    {
+      "kind": "rect",
+      "x": 755,
+      "y": 155,
+      "w": 12,
+      "h": 45,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 759,
+      "h": 6,
+      "material": "soil"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 200,
+      "w": 759,
+      "h": 10,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 525,
+      "y": 148,
+      "w": 62,
+      "h": 46,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 735,
+      "y": 194,
+      "w": 20,
+      "h": 46,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 755,
+      "y": 194,
+      "w": 12,
+      "h": 60,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 399,
+      "y": 240,
+      "w": 356,
+      "h": 16,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 465,
+      "y": 194,
+      "w": 90,
+      "h": 16,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 465,
+      "y": 194,
+      "w": 90,
+      "h": 14,
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 395,
+      "y": 194,
+      "w": 70,
+      "h": 38,
+      "material": "air"
+    },
+    {
+      "kind": "poly",
+      "points": [
+        [
+          487,
+          240
+        ],
+        [
+          394,
+          194
+        ],
+        [
+          394,
+          252
+        ],
+        [
+          487,
+          252
+        ]
+      ],
+      "material": "rock"
+    },
+    {
+      "kind": "rect",
+      "x": 339,
+      "y": 194,
+      "w": 8,
+      "h": 70,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 8,
+      "y": 194,
+      "w": 297,
+      "h": 9,
+      "material": "air"
+    },
+    {
+      "kind": "rect",
+      "x": 139,
+      "y": 171,
+      "w": 11,
+      "h": 32,
+      "material": "rock"
+    },
+    {
+      "kind": "ellipse",
+      "cx": 144,
+      "cy": 171,
+      "rx": 5,
+      "ry": 4,
+      "material": "rock"
+    }
+  ],
+  "water": [
+    {
+      "x": 339,
+      "y": 199,
+      "w": 8,
+      "h": 29
+    }
+  ],
+  "solution": [
+    {
+      "job": "climb",
+      "x": 631,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "ramp",
+      "x": 354,
+      "y": 193,
+      "tol": 2,
+      "dir": -1
+    },
+    {
+      "job": "spring",
+      "x": 171,
+      "y": 202,
+      "tol": 2,
+      "dir": -1
+    }
+  ]
+}

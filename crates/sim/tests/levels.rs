@@ -45,7 +45,7 @@ fn every_level_passes_the_audit() {
         for p in &a.problems {
             failed.push(format!("{file}: {p}"));
         }
-        let min = if &l.group == last { 30 * 8 } else { 30 * 15 };
+        let min = if &l.group == last || l.group == "Stardust" { 30 * 8 } else { 30 * 15 };
         if a.idle.2 < min {
             failed.push(format!("{file}: with no input the level is over after {} ticks", a.idle.2));
         }
@@ -71,8 +71,12 @@ fn levels_come_in_named_groups_in_order() {
             groups.push(&l.group);
         }
     }
-    assert_eq!(groups.len(), 3, "{groups:?}");
-    assert!(all.len() >= 28, "only {} levels", all.len());
+    assert_eq!(groups.len(), 8, "{groups:?}");
+    for name in groups {
+        assert_eq!(all.iter().filter(|(_, _, l)| l.group == name).count(), 15, "{name}");
+    }
+    let names: std::collections::HashSet<_> = all.iter().map(|(_, _, l)| &l.name).collect();
+    assert_eq!(names.len(), 120, "save records need unique level names");
 }
 
 #[test]
@@ -231,7 +235,7 @@ fn ramps_have_a_16_pixel_window_where_timing_matters() {
     let all = levels();
     let last = &all.last().unwrap().2.group;
     let mut failed = Vec::new();
-    for (file, _, l) in all.iter().filter(|(_, _, l)| &l.group == last || l.name == "Steady Now") {
+    for (file, _, l) in all.iter().filter(|(_, _, l)| &l.group == last || l.group == "Stardust" || l.name == "Steady Now") {
         for (k, step) in l.solution.iter().enumerate() {
             if step.job != Some(Job::Ramp) || step.exact {
                 continue;
@@ -254,7 +258,7 @@ fn last_group_levels_stock_a_spare_job() {
     let all = levels();
     let last = &all.last().unwrap().2.group;
     let n = all.len();
-    for (file, _, l) in all[..n - 1].iter().filter(|(_, _, l)| &l.group == last) {
+    for (file, _, l) in all[..n - 1].iter().filter(|(_, _, l)| &l.group == last || (l.group == "Stardust" && l.name != "Homeward")) {
         let stock: u32 = l.job_stock.iter().sum();
         let used = job_steps(l).len() as u32;
         assert!(stock > used, "{file}: stocks {stock} jobs and uses all of them, so one slip loses the level");

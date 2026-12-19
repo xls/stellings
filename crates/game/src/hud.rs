@@ -114,17 +114,18 @@ impl Hud {
         Rect::new(self.view.x + (self.view.w - w) * 0.5, self.band_top - h - 10.0 * s, w, h)
     }
 
-    /// Ready panel of height `h` at the bottom of the playfield, so the level stays in view.
-    pub(crate) fn ready_rect(&self, h: f32) -> Rect {
-        let s = self.s;
-        let w = (self.view.w - 2.0 * MARGIN * s).min(780.0 * s);
-        Rect::new(self.view.x + (self.view.w - w) * 0.5, self.band_top - h - 8.0 * s, w, h)
+    pub(crate) fn banner_scale(&self) -> f32 {
+        self.s.min(self.view.w / 520.0).min(self.view.h / 240.0)
     }
 
-    /// Furthest zoom out: the level fills the playfield width. A level taller than the
-    /// playfield in proportion scrolls up and down instead of showing bars at the sides.
-    pub(crate) fn fit_zoom(&self, ww: f32, _wh: f32) -> f32 {
-        (self.world.w / ww.max(1.0)).max(0.01)
+    pub(crate) fn overview(&self, intro: f32) -> Rect {
+        let dy = 74.0 * self.banner_scale() * (1.0 - intro);
+        Rect::new(self.world.x, self.world.y+dy, self.world.w, self.world.h-dy)
+    }
+
+    /// Keep the complete route between the two HUD bands, including on ultrawide screens.
+    pub(crate) fn fit_zoom(&self, ww: f32, wh: f32) -> f32 {
+        self.world.fit_zoom(ww, wh)
     }
 
     /// Zoom at the start of a level: the whole level, or closer when walkers would be too small to tap.
@@ -286,6 +287,24 @@ mod tests {
             Case { name: "1920x1080 at 1.5", scr: Scr { scale: 1.5, ..desk(1920.0, 1080.0) } },
             Case { name: "1280x720 touch", scr: Scr { touch: true, ..desk(1280.0, 720.0) } },
         ]
+    }
+
+    #[test]
+    fn overview_keeps_both_ends_and_the_lowest_floor_visible() {
+        for case in cases() {
+            let hud = hud_layout(&case.scr, &[2, 4, 5, 6], true);
+            for blend in [0.0, 0.5, 1.0] {
+                let view = hud.overview(blend);
+                assert!(inside(&view, &hud.world), "{}", case.name);
+                if blend == 0.0 {
+                    assert!(view.y >= hud.view.y + 69.0 * hud.banner_scale(), "{}", case.name);
+                }
+                for (w, h) in LEVEL_SIZES {
+                    let z = view.fit_zoom(w, h);
+                    assert!(w * z <= view.w + 0.01 && h * z <= view.h + 0.01, "{}", case.name);
+                }
+            }
+        }
     }
 
     fn stock_sets() -> Vec<Vec<usize>> {

@@ -20,13 +20,13 @@ impl Game {
     }
 
     fn view_rect(&self) -> Rect {
-        self.hud().world
+        self.hud().overview(self.intro_blend())
     }
 
     /// Zoom that shows the whole level in the playfield. Fractional: terrain is shaded and sprites filtered.
     pub(crate) fn fit_zoom(&self) -> f32 {
         let (ww, wh) = self.world_size();
-        self.hud().fit_zoom(ww, wh)
+        self.view_rect().fit_zoom(ww, wh)
     }
 
     /// View zoom (a multiple of the fit zoom) at the start of a level.
@@ -150,10 +150,7 @@ impl Game {
             let step = KEY_PAN_SPEED * self.play_scale() * dt;
             match self.screen {
                 crate::ui::Screen::Playing => self.pan(-ax * step, -ay * step),
-                crate::ui::Screen::Levels => {
-                    let max = self.levels_layout().max_scroll;
-                    self.levels_scroll = (self.levels_scroll + ay * step).clamp(0.0, max);
-                }
+                crate::ui::Screen::Levels => {}
                 crate::ui::Screen::Title => {}
             }
         }
