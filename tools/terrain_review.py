@@ -1,8 +1,10 @@
-"""Capture controlled job replays directly from the desktop renderer."""
+"""Capture job replays and test terrain pixels from the desktop renderer. Requires Pillow."""
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = Path(os.getenv("CARGO_TARGET_DIR", ROOT / "target")).resolve()
@@ -34,15 +36,61 @@ CHECKS = {
     "Shelf": (11, "534:122:6"),
     "Drill face": (11, "380:99:5:417"),
     "Stair landing": (12, "305:196:6:448"),
+    "Nightfall upper": (15, "313:132:6"),
+    "Nightfall lower": (15, "321:204:6"),
     "Cave": (23, "160:258:5"),
 }
+
+
+# Six successive wheel positions from the zoom limit plus intermediate scales.
+ZOOMS = [round(6 / 1.15**i, 6) for i in range(6)] + [5.5, 5, 4.5, 4, 3.5, 3]
+
+
+def check_shelf(path, zoom):
+    """A row of exposed blue rock must never sever the hanging earth and vine."""
+    # At this fixed camera (313, 124) projects to (480, 254). Inspect the
+    # same nine world columns at every zoom, above the bottom scallops.
+    scale = zoom * 1.28
+    columns = range(round(480 - scale * 4), round(480 + scale * 5))
+    with Image.open(path) as image:
+        pixels = image.convert("RGB").load()
+        for y in range(round(254 - scale * 4), round(254 - scale * 1.5)):
+            row = (pixels[x, y] for x in columns)
+            rock = sum(b > r + 12 and b > g + 6 for r, g, b in row)
+            if rock > len(columns) * 0.75:
+                raise AssertionError(f"{path.name}: rock cuts through the hanging shelf at y={y}")
+
+
+def check_arch(path, slopes):
+    """Trace the cool rock to warm soil boundary on both sides of the arch."""
+    with Image.open(path) as image:
+        pixels = image.convert("RGB").load()
+    # Fixed 960x540 camera. Stay clear of the hanging vine at the apex
+    # and the sky at the feet. An old grid step jumps 7-8 px in one column.
+    for (left, right), direction in zip(slopes, (-1, 1)):
+        heights = []
+        for x in range(left, right):
+            for y in range(194, 269):
+                r, g, b = pixels[x, y]
+                if r > b + 9 and r > g + 10:
+                    heights.append(y)
+                    break
+            else:
+                raise AssertionError(f"{path.name}: missing soil at x={x}")
+        if direction * (heights[-1] - heights[0]) < 20:
+            raise AssertionError(f"{path.name}: missing arch slope at x={left}..{right}")
+        step, x = max((abs(a - b), left + i) for i, (a, b) in enumerate(zip(heights, heights[1:])))
+        if step > 3:
+            raise AssertionError(f"{path.name}: {step}px staircase at x={x}")
+        print(f"{path.name} x={left}..{right} largest step {step}px")
 
 
 def capture(item):
     name, args, view = item
     command = [str(BINARY), *args, "--size", "960x540", "--screen", "terrain:" + view,
                "--screenshot", str(OUT / (name + ".png"))]
-    subprocess.run(command, cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(command, cwd=ROOT, check=True, stdout=subprocess.DEVNULL,
+                   env=dict(os.environ, STELLINGS_SCALE="1.25", STELLINGS_INSETS="0,0,0,0"))
 
 
 def main():
@@ -57,8 +105,15 @@ def main():
             shots.append((f"{name}-{tick}", ["--scenario", str(OUT / (name + ".json"))], f"{camera}:{tick}"))
     for label, (level, camera) in CHECKS.items():
         shots.append((label.replace(" ", "-"), ["--level", str(level)], camera))
+    for i, zoom in enumerate(ZOOMS):
+        shots.append((f"Shelf-zoom-{i}", ["--level", "15"], f"313:124:{zoom}"))
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(capture, shots))
+    check_arch(OUT / "Nightfall-upper.png", ((360, 425), (551, 610)))
+    check_arch(OUT / "Nightfall-lower.png", ((346, 460), (524, 624)))
+    for i, zoom in enumerate(ZOOMS):
+        check_shelf(OUT / f"Shelf-zoom-{i}.png", zoom)
+    print(f"Shelf intact at {len(ZOOMS)} zoom settings")
     # A local contact sheet. Open an individual frame at its native scale.
     html = """<!doctype html><meta charset="utf-8"><title>Stellings terrain review</title>
 <style>

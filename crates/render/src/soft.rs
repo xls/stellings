@@ -8,6 +8,7 @@
 //! 0.5 + d / 4. Each texel fits a straight band to the thin plank texels around it, so a
 //! stepped ramp draws as one straight board. The band covers every texel square it fits.
 //! A: 1 on thin plank texels.
+//! A separate RG8 map holds soil and rock coverage at internal boundaries.
 
 /// Narrow blur: box radius 2 then 1. Wide blur: box radius 4 twice.
 const NARROW: [usize; 2] = [2, 1];
@@ -22,8 +23,15 @@ const THIN_RANGE: f32 = 2.0;
 /// Material id of planks.
 const PLANK: u8 = 3;
 
-/// Coverage for `rect` (x, y, w, h) grown by the blur reach. Returns RGBA8 rows and their rect.
-pub fn coverage(cells: &[u8], width: u32, height: u32, rect: (u32, u32, u32, u32)) -> (Vec<u8>, (u32, u32, u32, u32)) {
+/// The solid silhouette and internal material contacts share one dirty region.
+pub struct Coverage {
+    pub rect: (u32, u32, u32, u32),
+    pub solid: Vec<u8>,
+    pub contact: Vec<u8>,
+}
+
+/// Coverage for `rect` (x, y, w, h) grown by the blur reach.
+pub fn coverage(cells: &[u8], width: u32, height: u32, rect: (u32, u32, u32, u32)) -> Coverage {
     let grow = |r: (u32, u32, u32, u32), by: u32| {
         let x0 = r.0.saturating_sub(by);
         let y0 = r.1.saturating_sub(by);
@@ -41,23 +49,33 @@ pub fn coverage(cells: &[u8], width: u32, height: u32, rect: (u32, u32, u32, u32
             mask[y * sw + x] = if cells[row + x] != 0 { 1.0 } else { 0.0 };
         }
     }
-    let blur = |radii: &[usize]| {
-        let mut v = mask.clone();
+    let blur = |mut v: Vec<f32>, radii: &[usize]| {
         for &r in radii {
             v = box_pass(&v, sw, sh, r, true);
             v = box_pass(&v, sw, sh, r, false);
         }
         v
     };
-    let narrow = blur(&NARROW);
-    let wide = blur(&WIDE);
+    let narrow = blur(mask.clone(), &NARROW);
+    let wide = blur(mask, &WIDE);
+    // Separate weights keep holes, ice and bridges neutral at a soil/rock join.
+    let mut soil = vec![0f32; sw * sh];
+    let mut rock = vec![0f32; sw * sh];
     let mut plank = vec![0f32; sw * sh];
     for y in 0..sh {
         let row = (src.1 as usize + y) * width as usize + src.0 as usize;
         for x in 0..sw {
-            plank[y * sw + x] = if cells[row + x] == PLANK { 1.0 } else { 0.0 };
+            let i = y * sw + x;
+            match cells[row + x] {
+                1 => soil[i] = 1.0,
+                2 => rock[i] = 1.0,
+                PLANK => plank[i] = 1.0,
+                _ => {}
+            }
         }
     }
+    let soil = blur(soil, &[1, 1]);
+    let rock = blur(rock, &[1, 1]);
     let mut thin = vec![false; sw * sh];
     for y in 0..sh {
         for x in 0..sw {
@@ -68,6 +86,7 @@ pub fn coverage(cells: &[u8], width: u32, height: u32, rect: (u32, u32, u32, u32
     let near: Vec<f32> = thin.iter().map(|&t| if t { 1.0 } else { 0.0 }).collect();
     let near = box_pass(&box_pass(&near, sw, sh, FIT as usize, true), sw, sh, FIT as usize, false);
     let (ox, oy) = ((out.0 - src.0) as usize, (out.1 - src.1) as usize);
+    let mut contact = Vec::with_capacity((out.2 * out.3 * 2) as usize);
     let mut rgba = Vec::with_capacity((out.2 * out.3 * 4) as usize);
     for y in 0..out.3 as usize {
         for x in 0..out.2 as usize {
@@ -75,10 +94,20 @@ pub fn coverage(cells: &[u8], width: u32, height: u32, rect: (u32, u32, u32, u32
             let d = if near[i] > 0.0 { band_dist(&thin, sw, sh, x + ox, y + oy) } else { -THIN_RANGE };
             let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
             let b = q(0.5 + d / (2.0 * THIN_RANGE));
+            // Keep the centre of a thin vein on the correct side of the
+            // contour, even when the surrounding material dominates the blur.
+            let total = soil[i] + rock[i];
+            let cell = cells[((out.1 as usize + y) * width as usize) + out.0 as usize + x];
+            let earth = match cell {
+                1 => soil[i].max(total * 0.55),
+                2 => soil[i].min(total * 0.45),
+                _ => soil[i],
+            };
+            contact.extend_from_slice(&[q(earth), q(total - earth)]);
             rgba.extend_from_slice(&[q(narrow[i]), q(wide[i]), b, if thin[i] { 255 } else { 0 }]);
         }
     }
-    (rgba, out)
+    Coverage { rect: out, solid: rgba, contact }
 }
 
 /// Signed distance from texel (x, y) to a straight band fitted to the thin texels within FIT,
@@ -197,7 +226,7 @@ mod tests {
         // left half solid
         let (w, h) = (32u32, 8u32);
         let cells: Vec<u8> = (0..w * h).map(|i| u8::from(i % w < 16)).collect();
-        let (rgba, r) = coverage(&cells, w, h, (0, 0, w, h));
+        let Coverage { solid: rgba, rect: r, .. } = coverage(&cells, w, h, (0, 0, w, h));
         assert_eq!(r, (0, 0, w, h));
         let at = |x: usize| rgba[(4 * w as usize + x) * 4] as f32 / 255.0;
         // texel 15 is the last solid one: coverage crosses 0.5 between texels 15 and 16
@@ -206,15 +235,41 @@ mod tests {
     }
 
     #[test]
+    fn soil_rock_contact_survives_a_cut_and_a_thin_vein() {
+        let (w, h) = (56, 42);
+        let mut cells: Vec<u8> = (0..w * h).map(|i| if i % w < 28 { 1 } else { 2 }).collect();
+        let full = |cells: &[u8]| coverage(cells, w, h, (0, 0, w, h)).contact;
+        let original = full(&cells);
+        let i = (20 * w as usize + 27) * 2;
+        assert!(original[i] > original[i + 1] && original[i + 1] > 0);
+        assert_eq!(original[i], original[i + 3]);
+        assert_eq!(original[i + 1], original[i + 2]);
+
+        // Dig up to the last soil column before rock.
+        cells[20 * w as usize + 20..20 * w as usize + 27].fill(0);
+        let after = full(&cells);
+        assert!(after[i] > after[i + 1]);
+        assert_ne!(original[i], after[i]);
+        let patch = coverage(&cells, w, h, (20, 20, 7, 1));
+        let (x, y, width, height) = patch.rect;
+        for row in 0..height {
+            let start = (((y + row) * w + x) * 2) as usize;
+            let offset = (row * width * 2) as usize;
+            let len = (width * 2) as usize;
+            assert_eq!(after[start..start + len], patch.contact[offset..offset + len]);
+        }
+    }
+
+    #[test]
     fn thin_lines_are_flagged() {
         let (w, h) = (16u32, 16u32);
         let cells: Vec<u8> = (0..w * h).map(|i| if i % w == 8 { PLANK } else { 0 }).collect();
-        let (rgba, _) = coverage(&cells, w, h, (0, 0, w, h));
+        let rgba = coverage(&cells, w, h, (0, 0, w, h)).solid;
         assert_eq!(rgba[(8 * w as usize + 8) * 4 + 3], 255);
         assert_eq!(rgba[(8 * w as usize + 7) * 4 + 3], 0);
         // a corner of a big block is not thin
         let cells: Vec<u8> = (0..w * h).map(|i| if i % w < 8 && i / w < 8 { PLANK } else { 0 }).collect();
-        let (rgba, _) = coverage(&cells, w, h, (0, 0, w, h));
+        let rgba = coverage(&cells, w, h, (0, 0, w, h)).solid;
         assert_eq!(rgba[(7 * w as usize + 7) * 4 + 3], 0);
     }
 
@@ -234,7 +289,7 @@ mod tests {
                 cells[(y * w + x) as usize] = 3;
             }
         }
-        let (rgba, _) = coverage(&cells, w, h, (0, 0, w, h));
+        let rgba = coverage(&cells, w, h, (0, 0, w, h)).solid;
         let d = |x: u32, y: u32| (rgba[((y * w + x) * 4 + 2) as usize] as f32 / 255.0 - 0.5) * 4.0;
         // never erode: every plank texel centre is well inside the band
         for (i, c) in cells.iter().enumerate() {

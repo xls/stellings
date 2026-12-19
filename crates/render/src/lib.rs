@@ -241,6 +241,7 @@ pub struct Renderer {
     terrain_tex: wgpu::Texture,
     /// Blurred solid coverage of the material map, for smooth anti-aliased edges (see `soft`).
     soft_tex: wgpu::Texture,
+    contact_tex: wgpu::Texture,
     sampler_clamp: wgpu::Sampler,
     terrain_size: (u32, u32),
     /// Material textures (array, one layer per material) and the grass cap strip.
@@ -310,6 +311,16 @@ impl Renderer {
             mapped_at_creation: false,
         });
 
+        let filtered_texture = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        };
         let bind_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("main"),
             entries: &[
@@ -343,16 +354,7 @@ impl Renderer {
                     },
                     count: None,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
+                filtered_texture(3),
                 wgpu::BindGroupLayoutEntry {
                     binding: 4,
                     visibility: wgpu::ShaderStages::FRAGMENT,
@@ -365,22 +367,14 @@ impl Renderer {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 6,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
+                filtered_texture(6),
                 wgpu::BindGroupLayoutEntry {
                     binding: 7,
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                filtered_texture(8),
             ],
         });
 
@@ -457,7 +451,8 @@ impl Renderer {
         );
 
         let terrain_tex = Self::make_terrain_tex(&device, 1, 1);
-        let soft_tex = Self::make_soft_tex(&device, 1, 1);
+        let soft_tex = Self::make_soft_tex(&device, 1, 1, wgpu::TextureFormat::Rgba8Unorm);
+        let contact_tex = Self::make_soft_tex(&device, 1, 1, wgpu::TextureFormat::Rg8Unorm);
         let sampler_clamp = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("terrain coverage"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -488,7 +483,7 @@ impl Renderer {
             &device,
             &bind_layout,
             &camera_buf,
-            [&terrain_tex, &mat_tex, &grass_tex, &soft_tex],
+            [&terrain_tex, &mat_tex, &grass_tex, &soft_tex, &contact_tex],
             [&sampler_repeat, &sampler_strip, &sampler_clamp],
         );
         let quad_cap = 1024;
@@ -515,6 +510,7 @@ impl Renderer {
             bind_group,
             terrain_tex,
             soft_tex,
+            contact_tex,
             sampler_clamp,
             terrain_size: (1, 1),
             mat_tex,
@@ -620,14 +616,14 @@ impl Renderer {
         })
     }
 
-    fn make_soft_tex(device: &wgpu::Device, w: u32, h: u32) -> wgpu::Texture {
+    fn make_soft_tex(device: &wgpu::Device, w: u32, h: u32, format: wgpu::TextureFormat) -> wgpu::Texture {
         device.create_texture(&wgpu::TextureDescriptor {
             label: Some("terrain coverage"),
             size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
+            format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
             texture_binding_view_dimension: Some(wgpu::TextureViewDimension::D2),
@@ -680,12 +676,12 @@ impl Renderer {
         }
     }
 
-    /// textures: material map, material array, grass strip, coverage. samplers: repeat, strip, clamp.
+    /// textures: material map, material array, grass strip, coverage, contacts. samplers: repeat, strip, clamp.
     fn make_bind_group(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         camera: &wgpu::Buffer,
-        textures: [&wgpu::Texture; 4],
+        textures: [&wgpu::Texture; 5],
         samplers: [&wgpu::Sampler; 3],
     ) -> wgpu::BindGroup {
         let map = textures[0].create_view(&wgpu::TextureViewDescriptor::default());
@@ -695,6 +691,7 @@ impl Renderer {
         });
         let grass = textures[2].create_view(&wgpu::TextureViewDescriptor::default());
         let soft = textures[3].create_view(&wgpu::TextureViewDescriptor::default());
+        let contact = textures[4].create_view(&wgpu::TextureViewDescriptor::default());
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("main"),
             layout,
@@ -707,6 +704,7 @@ impl Renderer {
                 wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(samplers[1]) },
                 wgpu::BindGroupEntry { binding: 6, resource: wgpu::BindingResource::TextureView(&soft) },
                 wgpu::BindGroupEntry { binding: 7, resource: wgpu::BindingResource::Sampler(samplers[2]) },
+                wgpu::BindGroupEntry { binding: 8, resource: wgpu::BindingResource::TextureView(&contact) },
             ],
         })
     }
@@ -716,7 +714,7 @@ impl Renderer {
             &self.device,
             &self.bind_layout,
             &self.camera_buf,
-            [&self.terrain_tex, &self.mat_tex, &self.grass_tex, &self.soft_tex],
+            [&self.terrain_tex, &self.mat_tex, &self.grass_tex, &self.soft_tex, &self.contact_tex],
             [&self.sampler_repeat, &self.sampler_strip, &self.sampler_clamp],
         );
     }
@@ -824,7 +822,8 @@ impl Renderer {
     pub fn upload_terrain(&mut self, cells: &[u8], width: u32, height: u32, rect: (u32, u32, u32, u32)) {
         if self.terrain_size != (width, height) {
             self.terrain_tex = Self::make_terrain_tex(&self.device, width, height);
-            self.soft_tex = Self::make_soft_tex(&self.device, width, height);
+            self.soft_tex = Self::make_soft_tex(&self.device, width, height, wgpu::TextureFormat::Rgba8Unorm);
+            self.contact_tex = Self::make_soft_tex(&self.device, width, height, wgpu::TextureFormat::Rg8Unorm);
             self.rebuild_bind_group();
             self.terrain_size = (width, height);
         }
@@ -843,18 +842,21 @@ impl Renderer {
             wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width), rows_per_image: Some(h) },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
-        let (rgba, (sx, sy, sw, sh)) = soft::coverage(cells, width, height, rect);
-        self.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.soft_tex,
-                mip_level: 0,
-                origin: wgpu::Origin3d { x: sx, y: sy, z: 0 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            &rgba,
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(sw * 4), rows_per_image: Some(sh) },
-            wgpu::Extent3d { width: sw, height: sh, depth_or_array_layers: 1 },
-        );
+        let coverage = soft::coverage(cells, width, height, rect);
+        let (sx, sy, sw, sh) = coverage.rect;
+        for (texture, bytes, stride) in [(&self.soft_tex, &coverage.solid, 4), (&self.contact_tex, &coverage.contact, 2)] {
+            self.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d { x: sx, y: sy, z: 0 },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                bytes,
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(sw * stride), rows_per_image: Some(sh) },
+                wgpu::Extent3d { width: sw, height: sh, depth_or_array_layers: 1 },
+            );
+        }
     }
 
     /// Draws one frame. The terrain pass paints the space background over the whole screen,

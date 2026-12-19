@@ -26,6 +26,7 @@ struct Camera {
 // (0.5 + d / 4), a: 1 on thin solid texels.
 @group(0) @binding(6) var soft_tex: texture_2d<f32>;
 @group(0) @binding(7) var tex_clamp: sampler;
+@group(0) @binding(8) var contact_tex: texture_2d<f32>;
 @group(1) @binding(0) var atlas: texture_2d<f32>;
 @group(1) @binding(1) var atlas_sampler: sampler;
 
@@ -634,6 +635,20 @@ fn ice_growth(w: vec2<f32>, stone: f32) -> f32 {
     return 2.2 * smoothstep(0.1, 0.9, vnoise(w * 0.3 + vec2(23.0, 5.0))) * smoothstep(0.8, 3.0, stone);
 }
 
+fn earth_tint(m: u32, color: vec3<f32>) -> vec3<f32> {
+    if (m == 1u) {
+        let soil = color * vec3(0.82,0.63,0.78) + vec3(0.01,0.0,0.03);
+        if (cam.theme == 2u || cam.theme == 7u) {
+            return mix(soil * vec3(1.25,0.56,0.96), vec3(0.22,0.072,0.35), 0.48);
+        }
+        return soil;
+    }
+    if (cam.theme == 1u) {
+        return mix(color * vec3(0.28,0.45,0.70), vec3(0.03,0.07,0.18), 0.34);
+    }
+    return color;
+}
+
 @fragment
 fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let t = cam.time;
@@ -776,6 +791,19 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let du = dist + (1.0 - up) * 3.0;
     let thick = mix(4.0, 2.2, e.thin);
 
+    // Internal contacts have no air edge. Follow the equal-coverage contour
+    // between soil and rock, with a single screen pixel of antialiasing.
+    var soil = select(0.0, 1.0, m == 1u);
+    var seam = 1.0;
+    if ((m == 1u || m == 2u) && m0 != 4u) {
+        let weights = textureSampleLevel(contact_tex, tex_clamp, w / cam.world, 0.0).rg;
+        if (min(weights.x, weights.y) > 0.0) {
+            let d = 1.5 * (weights.x - weights.y) / (weights.x + weights.y);
+            soil = ink_edge(d);
+            m = select(2u, 1u, d >= 0.0);
+            seam = 0.63 + 0.37 * smoothstep(0.0, 0.75, abs(d));
+        }
+    }
     var c = material_color(m, w, ip, du, dist, t);
     if (m == 3u && e.thin > 0.0) {
         // full strength right at the band, so no textured plank pixel shows at its rim
@@ -783,15 +811,13 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     }
 
     if (m == 1u || m == 2u) {
-        if (m == 1u) {
-            c = c*vec3(0.82,0.63,0.78)+vec3(0.01,0.0,0.03);
+        c = earth_tint(m, c);
+        if (soil > 0.0 && soil < 1.0) {
+            let other = 3u - m;
+            let adjacent = earth_tint(other, material_color(other, w, ip, du, dist, t));
+            c = mix(c, adjacent, select(soil, 1.0 - soil, m == 1u));
         }
-        if (m == 2u && cam.theme == 1u) {
-            c = mix(c * vec3(0.28,0.45,0.70),vec3(0.03,0.07,0.18),0.34);
-        }
-        if (m == 1u && (cam.theme == 2u || cam.theme == 7u)) {
-            c = mix(c*vec3(1.25,0.56,0.96),vec3(0.22,0.072,0.35),0.48);
-        }
+        c *= seam;
         let bed = vnoise(w * vec2(0.025, 0.086));
         c *= (0.80 + 0.32 * bed) * (1.0 - 0.25 * smoothstep(1.0, 8.0, dist));
         c = mix(c, vec3(0.11, 0.065, 0.19), 0.28 * smoothstep(2.0, 8.0, du));
@@ -866,17 +892,6 @@ struct QuadOut {
     @location(6) @interpolate(flat) bounds: vec2<f32>,
 };
 
-// Coverage of one material under a five-pixel brush. Fractional end
-// weights keep the blend continuous when crossing into the next cell.
-fn ground_mix(p:vec2<i32>,f:f32,m:u32)->f32 {
-    var sum=0.0;
-    for (var dx=-3;dx<=3;dx++) {
-        let factor=clamp(3.0-abs(f32(dx)+0.5-f),0.0,1.0);
-        sum+=select(0.0,factor,mat_at(p+vec2(dx,0))==m);
-    }
-    return sum/5.0;
-}
-
 // Coverage at a painted cut. The only partial opacity is antialiasing
 // over one screen pixel, independent of the zoom level.
 fn ink_edge(distance:f32)->f32 {
@@ -906,9 +921,11 @@ fn vs_quad(@builtin(vertex_index) vi: u32, q: QuadIn) -> QuadOut {
         // Vertical slices keep holes aligned with the simulation at any angle.
         let path = mix(q.color.xy,q.color.zw,c.x);
         let dy = (c.y-baseline(q.kind))*q.size.y*length(vec2(1.0,path.y));
-        p.y = q.pos.y + c.x*q.radius + dy;
+        let surface = q.pos.y + c.x*q.radius;
+        p.y = surface + dy;
         o.uv = path;
-        o.local.y = dy;
+        // Carry the world height independently of screen position and zoom.
+        o.local = vec2(surface, dy);
         o.color = q.uv;
     }
     let world = q.space < 0.5;
@@ -970,7 +987,8 @@ fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
     }
     if (painted_band(i.kind)) {
         let w = cam.origin + i.pos.xy / cam.zoom;
-        let top = w.y - i.local.y;
+        let top = i.local.x;
+        let row = i32(round(top));
         // The edge is tied to the complete surface, not to an individual
         // column. Round the ends in the plane of the cut.
         let end = min(w.x-i.bounds.x,i.bounds.y-w.x);
@@ -995,8 +1013,8 @@ fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
             // Retain the painted scallops on deep soil. Only cut the
             // silhouette where a stone foundation or a tunnel intrudes.
             let p=vec2<i32>(floor(w));
-            let bank=vec2<i32>(floor(vec2(w.x,top+18.0)));
-            let ceiling=vec2<i32>(floor(vec2(w.x,top-1.0)));
+            let bank=vec2(p.x,row+18);
+            let ceiling=vec2(p.x,row-1);
             // These worlds have a themed surface in the terrain pass.
             // Keep its snow, brass or embers above the painted soil.
             if (cam.theme>=4u && cam.theme<=6u && grass_loaded() && depth<GRASS_H && mat_at(ceiling)==0u) {
@@ -1015,13 +1033,12 @@ fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
             // Stop at its transparent margin before the next atlas row.
             a*=ink_edge(18.6-i.local.y);
             if (depth>3.0) {
-                let base=vec2<i32>(floor(vec2(w.x,top+9.0)));
-                // A narrow rock post set into a floating shelf ends with
-                // that shelf. Only a continuous rock bed shortens the soil.
-                let foundation = ground_mix(base+vec2(0,4),fract(w.x),2u);
+                // Sample the underlying rock continuously in both axes. A
+                // single grid row can switch material at the tip of a hill.
+                let bed = vec2(w.x,top+13.5) / cam.world;
+                let foundation = textureSampleLevel(contact_tex, tex_clamp, bed, 0.0).g;
                 let lip=6.85+1.65*(vnoise(w*vec2(0.38,0.15))-0.5);
-                let open = max(0.0,1.0-foundation);
-                let limit=lip+14.5*open*open*open;
+                let limit=lip+14.5*(1.0-smoothstep(0.20,0.88,foundation));
                 a*=ink_edge(limit-depth);
                 tint*=0.68+0.32*smoothstep(0.0,1.1,limit-depth);
             }

@@ -4,6 +4,8 @@ use crate::Game;
 use render::{Band, Camera, Filter, Page, Quad, Renderer, Space, Uv};
 use sim::{Job, Level, Material, Terrain, level::Form};
 
+const MIN_LEDGE: i32 = 3;
+
 #[derive(Default)]
 pub(crate) struct Landscape {
     pub(crate) ground: Page,
@@ -72,7 +74,9 @@ impl Landscape {
                 }
                 if u > left && (left > x || u < right) {
                     let near = |p| t.get(p, y) == Material::Soil && !t.solid(p, y - 1);
-                    if near(left - 1) || near(u) {
+                    // A single exposed tip of an ellipse cannot support a
+                    // painted floor. Match the minimum run in soil_surfaces.
+                    if (1..=MIN_LEDGE).all(|d| near(left - d)) || (0..MIN_LEDGE).all(|d| near(u + d)) {
                         // A vertical wall ends at a full-width course of earth.
                         // Rounded hills only reveal the floor once cut open.
                         let wall = [left, u - 1].iter().all(|&x| (1..=5).all(|d| t.solid(x, y - d)));
@@ -509,7 +513,7 @@ fn soil_surfaces(t: &Terrain) -> Vec<Surface> {
                 v = next;
             }
             // Do not dress isolated pixels on the vertical ends of ellipses.
-            if rows.len() >= 3 {
+            if rows.len() >= MIN_LEDGE as usize {
                 trace(&mut spans, x, &rows);
             }
         }
