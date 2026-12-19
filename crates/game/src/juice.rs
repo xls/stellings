@@ -41,7 +41,9 @@ pub(crate) fn find_pits(t: &Terrain) -> Vec<[i32; 4]> {
             while x1 < t.width - 1 && !t.solid(x1 + 1, y) && x1 - x < PIT_MAX_W {
                 x1 += 1;
             }
-            if t.solid(x1 + 1, y) && x1 - x < PIT_MAX_W && !walled(x, x1, y - 1) {
+            // A notch in the underside of an arch also has two walls.
+            // Only mark entrances that a walker can step into from above.
+            if t.solid(x1 + 1, y) && x1 - x < PIT_MAX_W && (x - 1..=x1 + 1).all(|u| !t.solid(u, y - 1)) {
                 let mut depth = 1;
                 while depth < 16 && walled(x, x1, y + depth) {
                     depth += 1;
@@ -309,7 +311,7 @@ impl Game {
                     angle: (UP - 1.1, UP + 1.1),
                     speed: (18.0, 38.0),
                     life: (0.35, 0.6),
-                    size: (1.1, 1.9),
+                    size: (1.2, 2.5),
                     spread: (walker::DIG_REACH as f32, 0.5),
                     grav: 140.0,
                     drag: 1.0,
@@ -495,7 +497,11 @@ impl Game {
             let (x, y) = (p.x - sz * 0.5, p.y - sz * 0.5);
             match p.shape {
                 Shape::Dot => q.push(Quad::rounded(Space::World, x, y, sz, sz, sz * 0.5, c)),
-                Shape::Shard => q.push(Quad::new(Space::World, x, y, sz, sz, c)),
+                Shape::Shard => {
+                    q.push(Quad::rounded(Space::World, x-0.2,y,sz*1.23,sz*1.18,sz*0.4,[0.12,0.055,0.10,a]));
+                    q.push(Quad::rounded(Space::World,x,y,sz,sz*0.93,sz*0.35,c));
+                    q.push(Quad::rounded(Space::World,x+0.12*sz,y+0.1*sz,sz*0.56,sz*0.24,sz*0.12,[1.0,0.87,0.58,a*0.64]));
+                }
                 Shape::Leaf => q.push(Quad::rounded(Space::World, x, p.y - sz * 0.3, sz, sz * 0.6, sz * 0.3, c)),
                 Shape::Star => {
                     let t = (sz * 0.34).max(0.35);
@@ -569,18 +575,16 @@ impl Game {
                         }
                     }
                     // the job icon pops over the head, holds, then fades
-                    let icon = self.sprites.as_ref().and_then(|sp| sp.icons.get(crate::draw::job_icon(job)));
-                    if let (Some(f), Some(_)) = (icon, self.world.walkers.get(walker)) {
+                    if self.world.walkers.get(walker).is_some() {
                         let [l, top, r, _] = self.draw_bounds(walker);
                         let (hx, hy) = Self::to_screen(cam, (l + r) * 0.5, top);
                         let sc = anim::pop(t / 0.2, 1.2, 0.6);
                         let a = 1.0 - ((t - 0.7) / 0.2).clamp(0.0, 1.0);
                         let box_s = 26.0 * s * sc;
-                        let k = box_s / f.w.max(f.h);
-                        let (w, h) = (f.w * k, f.h * k);
-                        let (x, y) = (hx - w * 0.5, hy - 8.0 * s - h);
+                        let (w,h)=(box_s,box_s);
+                        let (x,y)=(hx-w*0.5,hy-8.0*s-h);
                         q.push(Quad::rounded(Space::Screen, hx - box_s * 0.62, y + h * 0.5 - box_s * 0.62, box_s * 1.24, box_s * 1.24, box_s * 0.62, [0.08, 0.09, 0.15, 0.8 * a]));
-                        q.push(Quad::sprite(Space::Screen, x, y, w, h, f.page, f.uv, [1.0, 1.0, 1.0, a]));
+                        q.push(self.landscape.tool(job,x,y,box_s,a));
                     }
                 }
                 MarkKind::Miss => {
@@ -626,6 +630,16 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn underside_of_an_arch_has_no_pit_markers() {
+        let mut t = Terrain::new(72, 52);
+        t.fill(sim::Rect::new(0, 10, 72, 8), Material::Rock);
+        for x in [18, 54] {
+            t.fill_ellipse(x, 18, 18, 15, Material::Rock);
+        }
+        assert!(find_pits(&t).is_empty());
+    }
 
     #[test]
     fn finds_narrow_pits_but_not_dug_holes() {

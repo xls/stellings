@@ -376,7 +376,10 @@ impl Ambient {
         for s in &mut self.slime {
             s.2 += dt;
         }
-        self.slime.retain(|s| s.2 < 25.0);
+        self.slime.retain(|&(x, y, age)| {
+            let (x, y) = (x as i32, y as i32);
+            age < 17.0 && world.terrain.solid(x, y) && !world.terrain.solid(x, y - 1)
+        });
     }
 
     fn events(&mut self, world: &World) -> Vec<Event> {
@@ -722,14 +725,17 @@ impl Ambient {
                 let step = 0.7 * dt;
                 if !self.walk(c, step, world) {
                     c.dir = -c.dir;
+                    return;
                 }
                 c.trail += step;
-                if c.trail > 1.4 {
-                    c.trail = 0.0;
+                if c.trail >= 0.36 {
+                    c.trail -= 0.36;
                     if self.slime.len() >= MAX_SLIME {
                         self.slime.remove(0);
                     }
-                    self.slime.push((c.x - c.dir * 2.2, c.y, 0.0));
+                    // Record the floor actually crossed by the foot. A
+                    // backwards offset can land in air on slopes and turns.
+                    self.slime.push((c.x,c.y,0.0));
                 }
             }
             Mode::Hidden => {
@@ -960,8 +966,10 @@ impl Ambient {
     /// Draws the critters in world space, with `sp` holding the ambient atlas.
     pub fn draw(&self, q: &mut Vec<Quad>, sp: &Sprites) {
         for &(x, y, age) in &self.slime {
-            let a = 0.35 * (1.0 - age / 25.0);
-            q.push(Quad::rounded(Space::World, x - 0.7, y - 0.45, 1.4, 0.6, 0.3, [0.85, 1.0, 0.9, a]));
+            let fade = (1.0 - age / 17.0).max(0.0);
+            let glint = (x * 3.7 + self.time * 1.3).cos().max(0.0).powi(6);
+            let h = (0.26 + 0.15 * glint) * fade.sqrt();
+            q.push(Quad::rounded(Space::World, x-0.25, y+0.06, 0.5, h, h*0.5, [0.63, 1.0, 0.88, fade*(0.32+0.38*glint)]));
         }
         for c in &self.critters {
             if c.kind == Kind::Worm && c.reveal <= 0.0 {
@@ -1101,6 +1109,23 @@ mod tests {
             assert!(amb.critters.iter().filter(|c| c.kind == Kind::Bird).count() <= MAX_BIRDS);
         }
         (amb, hearts, world)
+    }
+
+    #[test]
+    fn snail_trail_stays_on_the_floor_and_disappears_after_a_dig() {
+        let mut world = World::new(level("001-soft-ground.json"));
+        let mut amb = Ambient::new(&world);
+        let mut snail = Critter::new(Kind::Snail, 110.0, 160.0, 1.0);
+        snail.set(Mode::Move);
+        amb.critters = vec![snail];
+        for _ in 0..60 {
+            amb.update(0.1, &world);
+        }
+        assert!(amb.slime.len() > 5);
+        assert!(amb.slime.iter().all(|&(x,y,_)| x >= 110.0 && x <= amb.critters[0].x && y == 160.0));
+        world.terrain.dig_row(110, 116, 160);
+        amb.update(0.1, &world);
+        assert!(amb.slime.is_empty());
     }
 
     #[test]

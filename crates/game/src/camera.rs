@@ -26,14 +26,15 @@ impl Game {
     /// Zoom that shows the whole level in the playfield. Fractional: terrain is shaded and sprites filtered.
     pub(crate) fn fit_zoom(&self) -> f32 {
         let (ww, wh) = self.world_size();
-        self.view_rect().fit_zoom(ww, wh)
+        self.view_rect().fit_zoom(ww, wh - self.landscape.sky)
     }
 
     /// View zoom (a multiple of the fit zoom) at the start of a level.
     pub(crate) fn default_view_zoom(&self) -> f32 {
         let (ww, wh) = self.world_size();
         let h = self.hud();
-        h.default_zoom(ww, wh) / h.fit_zoom(ww, wh)
+        let active = wh - self.landscape.sky;
+        h.default_zoom(ww, active) / h.fit_zoom(ww, active)
     }
 
     pub(crate) fn max_view_zoom(&self) -> f32 {
@@ -68,10 +69,16 @@ impl Game {
         let (cx, cy) = self.view_center.unwrap_or_else(|| {
             let b = self.intro_blend();
             let (fx, fy) = self.follow_center;
-            (crate::anim::lerp(ww * 0.5, fx, b), crate::anim::lerp(wh * 0.5, fy, b))
+            (crate::anim::lerp(ww * 0.5, fx, b), crate::anim::lerp((wh + self.landscape.sky) * 0.5, fy, b))
         });
         let cx = if vw >= ww { ww * 0.5 } else { cx.clamp(vw * 0.5, ww - vw * 0.5) };
-        let cy = if vh >= wh { wh * 0.5 } else { cy.clamp(vh * 0.5, wh - vh * 0.5) };
+        let cy = if vh >= wh - self.landscape.sky {
+            // Keep the route grounded as the view expands above the scenery.
+            let extra = (vh - (wh - self.landscape.sky)).max(0.0);
+            (wh - vh * 0.5 + (extra * 0.6).min(18.0)).max(wh * 0.5)
+        } else {
+            cy.clamp(vh * 0.5, wh - vh * 0.5)
+        };
         let origin = [cx - (v.x + v.w * 0.5) / zoom, cy - (v.y + v.h * 0.5) / zoom];
         Camera { origin, zoom, _pad: 0.0, screen: [sw as f32, sh as f32], world: [ww, wh] }
     }

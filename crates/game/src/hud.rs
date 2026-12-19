@@ -5,12 +5,12 @@ use sim::{Job, walker};
 
 use crate::ui::{Ctrl, GAP, HUD_BTN, MARGIN, Rect, Ui};
 
-// Mouse layout: a tall bar with labelled cards and controls.
-pub(crate) const BAR_H: f32 = 108.0;
-pub(crate) const SLOT_W: f32 = 78.0;
-pub(crate) const SLOT_H: f32 = 88.0;
-pub(crate) const CTRL_W: f32 = 70.0;
-// Touch layout: a bar sized to its job cards, controls in a round cluster at the top right.
+// Mouse layout: square tool cards and smaller playback controls.
+pub(crate) const BAR_H: f32 = 92.0;
+pub(crate) const SLOT_W: f32 = 68.0;
+pub(crate) const SLOT_H: f32 = 68.0;
+pub(crate) const CTRL_W: f32 = 54.0;
+// Touch controls move up when the cards need the full width.
 pub(crate) const T_BAR_H: f32 = 72.0;
 pub(crate) const T_SLOT_W: f32 = 60.0;
 pub(crate) const T_SLOT_H: f32 = 60.0;
@@ -18,8 +18,6 @@ pub(crate) const T_MARGIN: f32 = 6.0;
 pub(crate) const T_GAP: f32 = 6.0;
 /// Smallest touch target, logical pixels.
 pub(crate) const MIN_TOUCH: f32 = 44.0;
-/// Width of the progress bar in the goal pill on touch, logical pixels.
-pub(crate) const GOAL_BAR_W: f32 = 70.0;
 /// Smallest walker height at the default zoom, logical pixels.
 pub(crate) const MIN_WALKER_TOUCH: f32 = 34.0;
 pub(crate) const MIN_WALKER_MOUSE: f32 = 30.0;
@@ -54,7 +52,7 @@ pub(crate) struct Hud {
     pub bar: Rect,
     /// Job cards by job index, only for jobs the level has.
     pub cards: Vec<(usize, Rect)>,
-    /// Pause, speed, nuke and restart. In the bar with a mouse, round at the top right on touch.
+    /// Playback controls for the current layout.
     pub ctrls: Vec<(Ctrl, Rect)>,
     /// Menu button, the hint button when the level has a hint, then the whole-level button.
     pub buttons: Vec<(Ui, Rect)>,
@@ -71,11 +69,6 @@ impl Hud {
     /// Chip height in the top row.
     pub(crate) fn chip_h(&self) -> f32 {
         (if self.touch { 38.0 } else { 34.0 }) * self.s
-    }
-
-    /// Chip font size.
-    pub(crate) fn chip_font(&self) -> f32 {
-        (if self.touch { 15.0 } else { 18.0 }) * self.s
     }
 
     /// Places chips of the given widths left to right in the chip row. Chips that do not fit are left out.
@@ -159,7 +152,7 @@ fn mouse_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
         .into_iter()
         .rev()
         .enumerate()
-        .map(|(k, c)| (c, Rect::new(right - (k as f32 + 1.0) * (CTRL_W + GAP) * s + GAP * s, jobs_y, CTRL_W * s, SLOT_H * s)))
+        .map(|(k, c)| (c, Rect::new(right - (k as f32 + 1.0) * (CTRL_W + GAP) * s + GAP * s, jobs_y+(SLOT_H-CTRL_W)*s*0.5, CTRL_W * s, CTRL_W * s)))
         .rev()
         .collect();
     let b = HUD_BTN * s;
@@ -194,15 +187,22 @@ fn touch_layout(scr: &Scr, stocked: &[usize], has_hint: bool) -> Hud {
     let bar = Rect::new(a.x + m, band_top + 4.0 * s, (g + n * (card_w + g)).min(full), bar_h);
     let cy = bar.y + (bar.h - card_h) * 0.5;
     let cards = stocked.iter().enumerate().map(|(k, &i)| (i, Rect::new(bar.x + g + k as f32 * (card_w + g), cy, card_w, card_h))).collect();
-    // round buttons from the right: menu, pause, speed, hint; restart and nuke live in the menu
+    // Match the desktop corners on wide phones. Move playback above the
+    // route if a full row of job cards needs the bottom edge.
     let b = HUD_BTN * s;
     let top = a.y + m;
     let mut x = a.x + a.w - m - b;
     let buttons_menu = Rect::new(x, top, b, b);
     let mut ctrls = Vec::new();
-    for c in [Ctrl::Pause, Ctrl::Speed] {
-        x -= g + b;
-        ctrls.push((c, Rect::new(x, top, b, b)));
+    if full - bar.w >= 3.0 * (b + g) {
+        for (k, c) in [Ctrl::Restart, Ctrl::Speed, Ctrl::Pause].into_iter().enumerate() {
+            ctrls.push((c, Rect::new(x - k as f32 * (b + g), bar.y + (bar.h - b) * 0.5, b, b)));
+        }
+    } else {
+        for c in [Ctrl::Pause, Ctrl::Speed] {
+            x -= g + b;
+            ctrls.push((c, Rect::new(x, top, b, b)));
+        }
     }
     let mut buttons = vec![(Ui::Menu, buttons_menu)];
     if has_hint {
@@ -323,19 +323,9 @@ mod tests {
         inner.x >= outer.x - e && inner.y >= outer.y - e && inner.x + inner.w <= outer.x + outer.w + e && inner.y + inner.h <= outer.y + outer.h + e
     }
 
-    /// Chips the game shows, with the widths the game gives them.
     fn chips(h: &Hud) -> Vec<Rect> {
-        let size = h.chip_font();
-        let s = h.s;
-        if h.touch {
-            // goal pill (head, "12 / 40", progress bar), then the Out and Lost counters
-            let goal = 12.0 * s + 24.0 * s + 8.0 * s + measure("12 / 40", 20.0 * s) + 10.0 * s + GOAL_BAR_W * s + 14.0 * s;
-            let small = 10.0 * s + 18.0 * s + 6.0 * s + measure("40", 16.0 * s) + 12.0 * s;
-            return h.place_chips(&[goal, small, small]);
-        }
-        let items = [("Saved", "12 / 40"), ("Out", "40"), ("Lost", "12"), ("To come", "40"), ("Level", "30 / 30")];
-        let widths: Vec<f32> = items.iter().map(|(n, v)| measure(n, size * 0.8) + measure(v, size) + 30.0 * s).collect();
-        h.place_chips(&widths)
+        let w=measure("Saved  40 / 40",20.0*h.s)+50.0*h.s;
+        h.place_chips(&[w])
     }
 
     fn hint(h: &Hud) -> Rect {
@@ -365,9 +355,7 @@ mod tests {
                         items.push((format!("{u:?}"), *r));
                     }
                     let chips = chips(&h);
-                    // touch: the goal pill and the Out counter always fit; Lost may drop on the smallest phones
-                    let need = if h.touch { 2 } else { 3 };
-                    assert!(chips.len() >= need, "{}: only {} chips fit", c.name, chips.len());
+                    assert_eq!(chips.len(),1,"{}: rescue goal must fit",c.name);
                     for (k, r) in chips.iter().enumerate() {
                         items.push((format!("chip {k}"), *r));
                     }
@@ -383,7 +371,7 @@ mod tests {
                         }
                     }
                     // nothing above the bar reaches into it
-                    let in_bar = |n: &str| n.starts_with("card") || (!h.touch && ["Pause", "Speed", "Nuke", "Restart"].iter().any(|p| n.starts_with(p)));
+                    let in_bar = |n: &str| n.starts_with("card") || ["Pause", "Speed", "Nuke", "Restart"].iter().any(|p| n.starts_with(p));
                     for (n, r) in items.iter().filter(|(n, _)| !in_bar(n)) {
                         assert!(!overlap(r, &h.bar), "{}: {n} {r:?} overlaps the bar", c.name);
                     }
@@ -427,8 +415,8 @@ mod tests {
             let h = hud_layout(&c.scr, &(0..Job::COUNT).collect::<Vec<_>>(), true);
             assert_eq!(h.cards.len(), Job::COUNT);
             assert_eq!(h.ctrls.len(), 4);
-            let y = h.cards[0].1.y;
-            assert!(h.cards.iter().chain(h.ctrls.iter().map(|(_, r)| (0, *r)).collect::<Vec<_>>().iter()).all(|(_, r)| (r.y - y).abs() < 0.01));
+            let y = h.cards[0].1.y+h.cards[0].1.h*0.5;
+            assert!(h.cards.iter().chain(h.ctrls.iter().map(|(_, r)| (0, *r)).collect::<Vec<_>>().iter()).all(|(_, r)| (r.y+r.h*0.5 - y).abs() < 0.01));
         }
     }
 

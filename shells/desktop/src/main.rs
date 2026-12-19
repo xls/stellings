@@ -32,7 +32,8 @@ impl ApplicationHandler for App {
         }
         // hidden: --size WxH sets the window size in physical pixels, for screenshots
         let size = arg("--size").and_then(|s| s.split_once('x').and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?))));
-        let attrs = Window::default_attributes().with_title("Stellings");
+        let screenshot = arg("--screenshot").map(PathBuf::from);
+        let attrs = Window::default_attributes().with_title("Stellings").with_visible(screenshot.is_none());
         let attrs = match size {
             Some((w, h)) => attrs.with_inner_size(winit::dpi::PhysicalSize::new(w, h)),
             None => attrs.with_inner_size(winit::dpi::LogicalSize::new(1280.0, 760.0)),
@@ -60,17 +61,24 @@ impl ApplicationHandler for App {
                     Err(e) => eprintln!("font not loaded: {e}"),
                 }
                 reload_sprites(&mut g);
-                match load_levels(&mut g) {
-                    Ok(n) => println!("loaded {n} levels"),
-                    Err(e) => eprintln!("levels not loaded, using the built-in level: {e}"),
+                if let Some(path) = arg("--scenario").filter(|_| screenshot.is_some()) {
+                    let json = std::fs::read_to_string(path).expect("read screenshot scenario");
+                    g.load_levels(&[&json]).expect("load screenshot scenario");
+                    g.play_level(0);
+                } else {
+                    match load_levels(&mut g) {
+                        Ok(n) => println!("loaded {n} levels"),
+                        Err(e) => eprintln!("levels not loaded, using the built-in level: {e}"),
+                    }
                 }
                 // hidden: --data-dir PATH keeps saves somewhere else, for tests
-                match arg("--data-dir").map(PathBuf::from).or_else(platform::data_dir) {
-                    Some(dir) => {
+                if screenshot.is_none() {
+                    if let Some(dir) = arg("--data-dir").map(PathBuf::from).or_else(platform::data_dir) {
                         println!("saves in {}", dir.display());
                         g.set_storage(Box::new(FileStorage::new(dir)));
+                    } else {
+                        eprintln!("no data folder, progress is not saved");
                     }
-                    None => eprintln!("no data folder, progress is not saved"),
                 }
                 if let Some(i) = arg("--level").and_then(|n| n.parse::<usize>().ok()) {
                     g.play_level(i.saturating_sub(1));
@@ -82,6 +90,11 @@ impl ApplicationHandler for App {
                 // hidden: --screen NAME opens a screen directly, for screenshots
                 if let Some(name) = arg("--screen") {
                     g.debug_screen(&name);
+                }
+                if let Some(path) = screenshot {
+                    g.screenshot(&path).expect("write screenshot");
+                    event_loop.exit();
+                    return;
                 }
                 self.game = Some(g);
             }
@@ -310,14 +323,18 @@ fn main() {
     let event_loop = EventLoop::new().expect("event loop");
     event_loop.set_control_flow(ControlFlow::Poll);
     let sound = Arc::new(std::sync::Mutex::new(game::sound::Audio::new(48_000)));
-    let output = match audio::start_output(sound.clone()) {
-        Ok(o) => {
-            println!("audio: {} Hz, {} channels", o.sample_rate(), o.channels());
-            Some(o)
-        }
-        Err(e) => {
-            eprintln!("audio unavailable: {e}");
-            None
+    let output = if arg("--screenshot").is_some() {
+        None
+    } else {
+        match audio::start_output(sound.clone()) {
+            Ok(o) => {
+                println!("audio: {} Hz, {} channels", o.sample_rate(), o.channels());
+                Some(o)
+            }
+            Err(e) => {
+                eprintln!("audio unavailable: {e}");
+                None
+            }
         }
     };
     let mut app = App { window: None, game: None, last: None, audio: sound, mixer: None, _output: output };

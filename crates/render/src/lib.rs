@@ -82,6 +82,16 @@ pub enum Symbol {
     Left,
     Right,
     Down,
+    Star,
+}
+
+/// Painted terrain layers. The values match vs_quad and fs_quad.
+#[repr(u8)]
+#[derive(Clone, Copy)]
+pub enum Band {
+    Grass = 13,
+    Earth,
+    Gold = 16,
 }
 
 /// One instanced rectangle. Size is in the units of its space, so source frame size never matters.
@@ -96,8 +106,10 @@ pub struct Quad {
     space: f32,
     /// Corner radius in the units of its space. 0 for sharp corners.
     radius: f32,
-    // 0 sprite, 1 water, 2 vortex, 3 gate, 4+ screen symbol.
+    // 0 sprite, 1 water, 2 vortex, 3 gate, 4-9 symbol, 10 button, 11 painted soil, 12 soft foreground, 13-16 bands, 17 shaft.
     kind: f32,
+    // Horizontal bounds of a complete continuous turf path.
+    bounds: [f32; 2],
     page: u32,
 }
 
@@ -110,12 +122,12 @@ impl Quad {
     #[allow(clippy::too_many_arguments)]
     pub fn sprite(space: Space, x: f32, y: f32, w: f32, h: f32, page: Page, uv: Uv, tint: [f32; 4]) -> Self {
         let space = if space == Space::World { 0.0 } else { 1.0 };
-        Self { pos: [x, y], size: [w, h], uv: [uv.u0, uv.v0, uv.u1, uv.v1], color: tint, space, radius: 0.0, kind: 0.0, page: page.0 }
+        Self { pos: [x, y], size: [w, h], uv: [uv.u0, uv.v0, uv.u1, uv.v1], color: tint, space, radius: 0.0, kind: 0.0, bounds: [0.0; 2], page: page.0 }
     }
 
     /// Water body in world space, drawn with an animated water material (waves, caustics, bubbles).
     pub fn water(x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { pos: [x, y], size: [w, h], uv: [x, y, x + w, y + h], color: [1.0; 4], space: 0.0, radius: 0.0, kind: 1.0, page: 0 }
+        Self { pos: [x, y], size: [w, h], uv: [x, y, x + w, y + h], color: [1.0; 4], space: 0.0, radius: 0.0, kind: 1.0, bounds: [0.0; 2], page: 0 }
     }
 
     /// Portal effects carry continuous time and light intensity in place of sprite UVs.
@@ -140,6 +152,55 @@ impl Quad {
     pub fn symbol(icon: Symbol, x: f32, y: f32, size: f32, tint: [f32; 4]) -> Self {
         let mut q = Self::new(Space::Screen, x - size * 0.5, y - size * 0.5, size, size, tint);
         q.kind = icon as u8 as f32;
+        q
+    }
+
+    /// Distance along the surface and the local tangent are shared across
+    /// adjoining columns. Reuse the tint slots for this per-edge data.
+    #[allow(clippy::too_many_arguments)]
+    pub fn surface(
+        band: Band,
+        page: Page,
+        uv: Uv,
+        pos: [f32; 2],
+        delta: [f32; 2],
+        height: f32,
+        arc: [f32; 2],
+        slope: [f32; 2],
+        bounds: [f32; 2],
+    ) -> Self {
+        let profile = [arc[0], slope[0], arc[1], slope[1]];
+        let q = Self::sprite(Space::World, pos[0], pos[1], delta[0], height, page, uv, profile);
+        Self { kind: band as u8 as f32, radius: delta[1], bounds, ..q }
+    }
+
+    pub fn end_cap(self, join: f32) -> Self {
+        Self { kind: 15.0, radius: join, ..self }
+    }
+
+    pub fn shaft(x: f32, y: f32, width: f32, depth: f32, cut: f32) -> Self {
+        let q = Self::new(Space::World, x - 2.0, y, width + 4.0, depth, [1.0; 4]);
+        Self { kind: 17.0, radius: cut, ..q }
+    }
+
+    /// Bias mip selection only for the soft near plane.
+    pub fn defocused(self) -> Self {
+        Self { kind: 12.0, ..self }
+    }
+
+    /// Clip the painting to the current soil pixels on the GPU.
+    pub fn on_soil(self) -> Self {
+        Self { kind: 11.0, ..self }
+    }
+
+    /// The padded sprite includes a soft shadow and an outer gleam.
+    pub fn enamel(x: f32, y: f32, w: f32, h: f32, radius: f32, scale: f32, face: [f32; 4], selected: bool) -> Self {
+        let pad = 7.0 * scale;
+        let mut q = Self::new(Space::Screen, x - pad, y - pad, w + 2.0 * pad, h + 2.0 * pad, face);
+        let light = if selected { 1.0 } else { 0.0 };
+        q.uv = [scale, light, scale, light];
+        q.kind = 10.0;
+        q.radius = radius;
         q
     }
 
@@ -383,7 +444,7 @@ impl Renderer {
         };
 
         let terrain_pipe = make_pipe("terrain", "vs_terrain", "fs_terrain", &[]);
-        let quad_attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4, 4 => Float32, 5 => Float32, 6 => Float32];
+        let quad_attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4, 4 => Float32, 5 => Float32, 6 => Float32, 7 => Float32x2];
         let quad_pipe = make_pipe(
             "quads",
             "vs_quad",
@@ -798,7 +859,7 @@ impl Renderer {
 
     /// Draws one frame. The terrain pass paints the space background over the whole screen,
     /// so `clear` only shows if that pass fails.
-    pub fn render(&mut self, mut camera: Camera, quads: &[Quad], clear: [f64; 4]) {
+    pub fn render(&mut self, camera: Camera, quads: &[Quad], clear: [f64; 4]) {
         let frame = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
@@ -809,6 +870,72 @@ impl Renderer {
         };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
+        let enc = self.encode_frame(&view, camera, quads, clear);
+        self.queue.submit([enc.finish()]);
+        self.queue.present(frame);
+    }
+
+    /// Render into an offscreen target with the same pipeline as the window.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn capture(&mut self, camera: Camera, quads: &[Quad], clear: [f64; 4]) -> Result<Vec<u8>, String> {
+        use wgpu::TextureFormat::{Bgra8Unorm, Rgba8Unorm};
+        let format = self.config.format;
+        if !matches!(format, Bgra8Unorm | Rgba8Unorm) {
+            return Err(format!("unsupported screenshot format {format:?}"));
+        }
+        let (width, height) = self.size();
+        let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+        let target = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("screenshot"),
+            texture_binding_view_dimension: None,
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let stride = (width * 4).div_ceil(align) * align;
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("screenshot readback"),
+            size: u64::from(stride) * u64::from(height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let view = target.create_view(&Default::default());
+        let mut enc = self.encode_frame(&view, camera, quads, clear);
+        enc.copy_texture_to_buffer(
+            target.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(stride), rows_per_image: None },
+            },
+            size,
+        );
+        self.queue.submit([enc.finish()]);
+        let slice = buffer.slice(..);
+        let (send, recv) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            let _ = send.send(result);
+        });
+        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        recv.recv().map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        for row in slice.get_mapped_range().map_err(|e| e.to_string())?.chunks_exact(stride as usize) {
+            rgba.extend_from_slice(&row[..width as usize * 4]);
+        }
+        buffer.unmap();
+        if format == Bgra8Unorm {
+            for pixel in rgba.chunks_exact_mut(4) {
+                pixel.swap(0, 2);
+            }
+        }
+        Ok(rgba)
+    }
+
+    fn encode_frame(&mut self, view: &wgpu::TextureView, mut camera: Camera, quads: &[Quad], clear: [f64; 4]) -> wgpu::CommandEncoder {
         self.frames += 1;
         // Wrap to keep f32 precision for the shader's sin() calls.
         let t = self.time.unwrap_or(self.frames as f32 / 60.0);
@@ -828,7 +955,7 @@ impl Renderer {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
+                    view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -857,8 +984,7 @@ impl Renderer {
                 }
             }
         }
-        self.queue.submit([enc.finish()]);
-        self.queue.present(frame);
+        enc
     }
 }
 

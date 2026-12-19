@@ -105,7 +105,7 @@ G = 230
 L("Soft Ground", "A Digger digs straight down through soil.",
   [R(0, G, 480, 40), hill(330, 480, G, 6), hill(-40, 120, G, 5),
    R(20, 160, 380, 12), E(120, 172, 70, 5), E(300, 172, 60, 4),
-   R(8, 100, 12, 72, "rock"), R(400, 100, 12, 72, "rock")],
+   R(5, 139, 15, 33, "rock"), R(400, 139, 15, 33, "rock")],
   (40, 130), exit_at(450, G - 2), 10, 7, {"dig": 3}, [S("dig", 290, 159, 1)], interval=60, tutorial=True)
 
 # 2 Dig twice, and rock cannot be dug

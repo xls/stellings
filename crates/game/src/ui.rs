@@ -12,12 +12,12 @@ pub(crate) const PANEL: [f32; 4] = [0.045, 0.078, 0.20, 0.95];
 pub(crate) const CARD: [f32; 4] = [0.075, 0.13, 0.31, 1.0];
 pub(crate) const CARD_HOVER: [f32; 4] = [0.14, 0.24, 0.49, 1.0];
 pub(crate) const ACCENT: [f32; 4] = [1.0, 0.80, 0.30, 1.0];
+pub(crate) const IVORY: [f32; 4] = [1.0, 0.95, 0.78, 1.0];
 pub(crate) const TEXT: [f32; 4] = [0.95, 0.96, 1.0, 1.0];
 pub(crate) const MUTED: [f32; 4] = [0.60, 0.64, 0.76, 1.0];
 pub(crate) const DARK: [f32; 4] = [0.07, 0.07, 0.10, 1.0];
 pub(crate) const GOOD: [f32; 4] = [0.40, 0.90, 0.55, 1.0];
 pub(crate) const BAD: [f32; 4] = [0.96, 0.42, 0.42, 1.0];
-pub(crate) const RADIUS: f32 = 12.0;
 /// Extra picking reach around a walker, in logical pixels.
 pub(crate) const PICK_MOUSE: f32 = 6.0;
 pub(crate) const PICK_TOUCH: f32 = 22.0;
@@ -347,11 +347,6 @@ impl Game {
         (r.x + 16.0 * s, r.w - 32.0 * s, r.y + r.h * 0.5)
     }
 
-    /// Extra height above the menu buttons for the level line on touch.
-    pub(crate) fn menu_head(&self) -> f32 {
-        if self.touch_ui && self.screen == Screen::Playing { 22.0 } else { 0.0 }
-    }
-
     pub(crate) fn menu_layout(&self) -> PanelLayout {
         let touch = self.touch_ui && self.screen == Screen::Playing;
         let mut items = vec![Ui::Resume, Ui::Restart, Ui::LevelSelect, Ui::Settings, Ui::Title];
@@ -361,7 +356,7 @@ impl Game {
         // touch: two columns, so a short landscape phone keeps full size buttons
         let cols = if touch { 2 } else { 1 };
         let rows = items.len().div_ceil(cols);
-        let head = self.menu_head();
+        let head = 40.0;
         let (bh, gap) = (50.0, 10.0);
         let w = if cols == 2 { 460.0 } else { 320.0 };
         let h = 22.0 + 38.0 + 14.0 + head + rows as f32 * (bh + gap) - gap + 22.0;

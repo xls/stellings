@@ -18,8 +18,11 @@ impl Game {
         let e = lv.exit;
         let (ex, ey) = (e.x as f32 + e.w as f32 * 0.5, (e.y + e.h) as f32);
 
+        q.extend_from_slice(&self.landscape.ledges);
+        self.draw_shaft_dust(q);
         self.draw_pits(q);
         self.draw_plants(q);
+        self.draw_foreground(q, Some(cam));
         if let Some(sp) = self.ambient_sprites.as_ref() {
             self.ambient.draw(q, sp);
         }
@@ -214,71 +217,9 @@ impl Game {
 
         self.draw_marks(q, cam);
 
-        // top stats; `saved_at` is where flying stars land
         let mut saved_at = None;
-        if let (Some(f), true) = (font, hud.touch) {
-            self.draw_touch_stats(q, &hud, f);
-        }
         if let Some(f) = font {
-            let size = hud.chip_font();
-            let out = juice::out_count(&self.world);
-            let to_come = if self.world.nuked { 0 } else { self.level.walker_count - self.world.spawned };
-            let tint = juice::saved_tint(self.world.saved, self.level.quota, juice::still_possible(&self.world), self.level.walker_count, running);
-            let saved_col = match tint {
-                juice::Tint::Good => GOOD,
-                juice::Tint::Warn => ACCENT,
-                juice::Tint::Normal => TEXT,
-            };
-            let lost = juice::lost_count(&self.world);
-            let lost_col = if lost > 0 { BAD } else { TEXT };
-            let level = ("Level", format!("{} / {}", self.level_index + 1, self.levels.len()), TEXT);
-            let rest = [
-                ("Saved", format!("{} / {}", self.world.saved, self.level.quota), saved_col),
-                ("Out", out.to_string(), TEXT),
-                ("Lost", lost.to_string(), lost_col),
-                ("To come", to_come.to_string(), TEXT),
-            ];
-            // Keep the rescue counter visible even on the narrowest windows.
-            let chips: Vec<(&str, String, [f32; 4])> =
-                rest.into_iter().chain([level]).collect();
-            let widths: Vec<f32> = chips.iter().map(|(n, v, _)| f.measure(n, size * 0.8) + f.measure(v, size) + 30.0 * s).collect();
-            let rects = if hud.touch { Vec::new() } else { hud.place_chips(&widths) };
-            // Saved chip pop: 1 at the moment the count goes up, easing to 0
-            let pop = (1.0 - (self.time - self.saved_pop_at) / juice::POP_SECS).clamp(0.0, 1.0) as f32;
-            let pop = pop * pop;
-            let mut chips_right = hud.chip_row.x;
-            for ((name, value, col), r) in chips.iter().zip(&rects) {
-                if *name == "Saved" {
-                    saved_at = Some((r.x + r.w * 0.6, r.y + r.h * 0.5));
-                }
-                let nw = f.measure(name, size * 0.8);
-                let vw = f.measure(value, size);
-                let p = if *name == "Saved" { pop } else { 0.0 };
-                if p > 0.0 {
-                    let g = r.grow(5.0 * s * p);
-                    q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, 10.0 * s + 5.0 * s * p, [GOOD[0], GOOD[1], GOOD[2], 0.55 * p]));
-                }
-                if *name == "Saved" {
-                    enamel(q, *r, 10.0*s, s);
-                }
-                q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, 10.0 * s, PANEL));
-                let ty = r.y + (r.h - size * 1.2) * 0.5;
-                f.draw(q, name, r.x + 10.0 * s, ty + size * 0.12, size * 0.8, MUTED);
-                // the value grows from its own center, so the chip layout does not move
-                let vs = size * (1.0 + 0.3 * p);
-                let vx = r.x + 20.0 * s + nw - (vs - size) * vw / size * 0.5;
-                let vy = ty - (vs - size) * 0.5;
-                bold.unwrap_or(f).draw(q, value, vx, vy, vs, *col);
-                chips_right = r.x + r.w;
-            }
-            // level name left of the round buttons
-            let name = &self.level.name;
-            let nw = f.measure(name, size);
-            let right = hud.chip_row.x + hud.chip_row.w;
-            if !hud.touch && chips_right + nw + 2.0 * MARGIN * s < right {
-                let y = hud.chip_row.y + (hud.chip_row.h - size * 1.2) * 0.5;
-                bold.unwrap_or(f).draw_shadowed(q, name, right - nw - MARGIN * s, y, size, TEXT);
-            }
+            saved_at = self.draw_score(q,&hud,running);
             // the hint until the first job is given, translucent at the top of the playfield
             if self.hint_open && !self.level.hint.is_empty() && !self.ready && !matches!(self.coach_step(), Some(crate::coach::CoachStep::Card | crate::coach::CoachStep::Spot)) {
                 let hs = (if hud.touch { 14.0 } else { 17.0 }) * s;
@@ -302,9 +243,6 @@ impl Game {
             }
         }
 
-        if hud.touch {
-            saved_at = self.touch_stat_rects(&hud).first().map(|r| (r.x + 24.0 * s, r.y + r.h * 0.5));
-        }
         // stars fly from the gate to the Saved count on an arc, shrinking as they land
         if let Some((tx, ty)) = saved_at {
             for &(t0, wx, wy) in &self.save_stars {
@@ -334,14 +272,6 @@ impl Game {
             f.draw(q, label, bx + 10.0 * s, by + 5.0 * s, size, ACCENT);
         }
 
-        // bottom bar
-        let bar = hud.bar;
-        if hud.touch {
-            // a rounded tray that hugs its cards, with a thin rim
-            let g = bar.grow(1.0 * s);
-            q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, 17.0 * s, [0.30, 0.33, 0.50, 0.9]));
-            q.push(Quad::rounded(Space::Screen, bar.x, bar.y, bar.w, bar.h, 16.0 * s, PANEL));
-        }
         self.draw_coach_under(q, &hud);
         let mut tooltip = None;
         for (c, r) in self.controls() {
@@ -361,13 +291,14 @@ impl Game {
         // job tooltip
         if let (Some((r, job)), Some(f)) = (tooltip, font) {
             let (ts, ds) = (17.0 * s, 14.0 * s);
-            let title = if self.touch_ui { job.name().to_string() } else { format!("{}  [{}]", job.name(), job as usize + 1) };
+            let slot = hud.cards.iter().position(|&(i, _)| i == job as usize).unwrap_or(0) + 1;
+            let title = if self.touch_ui { job.name().to_string() } else { format!("{}  [{slot}]", job.name()) };
             let desc = job_description(job);
             let w = bold.unwrap_or(f).measure(&title, ts).max(f.measure(desc, ds)) + 24.0 * s;
             let h = ts + ds + 26.0 * s;
             let (l, rr) = (hud.view.x + MARGIN * s, hud.view.x + hud.view.w - MARGIN * s);
             let x = (r.x + r.w * 0.5 - w * 0.5).clamp(l, (rr - w).max(l));
-            let y = bar.y - h - 14.0 * s;
+            let y = hud.bar.y - h - 14.0 * s;
             q.push(Quad::rounded(Space::Screen, x, y, w, h, 10.0 * s, PANEL));
             bold.unwrap_or(f).draw(q, &title, x + 12.0 * s, y + 8.0 * s, ts, ACCENT);
             f.draw(q, desc, x + 12.0 * s, y + 14.0 * s + ts, ds, TEXT);
@@ -400,99 +331,44 @@ impl Game {
         self.draw_ready(q);
     }
 
-    /// Goal pill, Out and Lost counters on touch. Lost shows once a Stellar is lost.
-    pub(crate) fn touch_stat_rects(&self, hud: &crate::hud::Hud) -> Vec<Rect> {
-        let Some(f) = self.font.as_ref() else { return Vec::new() };
-        let b = self.bold_font().unwrap_or(f);
+    /// Keep the target in view. Full counts are available in the pause menu.
+    fn draw_score(&self, q: &mut Vec<Quad>, hud: &crate::hud::Hud, running: bool) -> Option<(f32, f32)> {
+        let f = self.bold_font()?;
         let s = hud.s;
-        let value = format!("{} / {}", self.world.saved, self.level.quota);
-        let goal = 12.0 * s + 24.0 * s + 8.0 * s + b.measure(&value, 20.0 * s) + 10.0 * s + crate::hud::GOAL_BAR_W * s + 14.0 * s;
-        let small = |n: u32| 10.0 * s + 18.0 * s + 6.0 * s + b.measure(&n.to_string(), 16.0 * s) + 12.0 * s;
-        let mut widths = vec![goal, small(self.walkers_left())];
-        let lost = juice::lost_count(&self.world);
-        if lost > 0 {
-            widths.push(small(lost));
-        }
-        hud.place_chips(&widths)
-    }
-
-    /// Stellars out on the field plus those still to come.
-    fn walkers_left(&self) -> u32 {
-        let to_come = if self.world.nuked { 0 } else { self.level.walker_count - self.world.spawned };
-        juice::out_count(&self.world) + to_come
-    }
-
-    /// Draws sprite animation `id`, first frame, fitted into a square of `size` centered at (cx, cy).
-    pub(crate) fn draw_icon_frame(&self, q: &mut Vec<Quad>, id: &str, cx: f32, cy: f32, size: f32, tint: [f32; 4]) {
-        let Some(fr) = self.sprites.as_ref().and_then(|sp| sp.anims.get(id)).and_then(|a| a.frames.first()) else {
-            q.push(Quad::rounded(Space::Screen, cx - size * 0.25, cy - size * 0.5, size * 0.5, size, size * 0.25, [0.35, 0.85, 0.95, tint[3]]));
-            return;
-        };
-        let k = size / fr.w.max(fr.h);
-        let (w, h) = (fr.w * k, fr.h * k);
-        q.push(Quad::sprite(Space::Screen, cx - w * 0.5, cy - h * 0.5, w, h, fr.page, fr.uv, tint));
-    }
-
-    /// Touch top stats: one goal pill (head, saved of quota, a bar that turns green at the quota),
-    /// then small counters for the Stellars still in play and the lost ones.
-    fn draw_touch_stats(&self, q: &mut Vec<Quad>, hud: &crate::hud::Hud, f: &crate::text::Font) {
-        let s = hud.s;
-        let b = self.bold_font().unwrap_or(f);
-        let rects = self.touch_stat_rects(hud);
-        let running = self.shown_outcome() == Outcome::Running;
+        let a = self.safe_rect();
+        let b = hud.chip_row;
         let (saved, quota) = (self.world.saved, self.level.quota);
-        let met = saved >= quota;
-        let tint = juice::saved_tint(saved, quota, juice::still_possible(&self.world), self.level.walker_count, running);
-        let col = match tint {
+        let col = match juice::saved_tint(saved, quota, juice::still_possible(&self.world), self.level.walker_count, running) {
             juice::Tint::Good => GOOD,
             juice::Tint::Warn => ACCENT,
-            juice::Tint::Normal => TEXT,
+            juice::Tint::Normal => IVORY,
         };
+        let value = format!("Saved  {saved} / {quota}");
+        let size = (20.0 * s).min((b.w - 51.0 * s).max(1.0) / f.measure(&value, 1.0));
+        let r = hud.place_chips(&[f.measure(&value, size) + 50.0 * s]).first().copied()?;
+        let cy = r.y + r.h * 0.5;
+        let cx = r.x + 20.0 * s;
         let pop = self.saved_pop();
-        for (k, r) in rects.iter().enumerate() {
-            let k0 = q.len();
-            let cy = r.y + r.h * 0.5;
-            if k == 0 && pop > 0.0 {
-                let g = r.grow(5.0 * s * pop);
-                q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, g.h * 0.5, [GOOD[0], GOOD[1], GOOD[2], 0.55 * pop]));
-            }
-            q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, r.h * 0.5, PANEL));
-            if k == 0 && met {
-                // a green rim once the quota is met
-                let g = r.grow(1.5 * s);
-                q.insert(q.len() - 1, Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, g.h * 0.5, GOOD));
-            }
-            match k {
-                0 => {
-                    self.draw_icon_frame(q, "walk", r.x + 12.0 * s + 12.0 * s, cy + 2.0 * s, 44.0 * s, [1.0; 4]);
-                    let value = format!("{saved} / {quota}");
-                    let vs = 20.0 * s;
-                    let x = r.x + 12.0 * s + 24.0 * s + 8.0 * s;
-                    b.draw(q, &value, x, cy - b.line_height(vs) * 0.5, vs, col);
-                    let bx = x + b.measure(&value, vs) + 10.0 * s;
-                    let (bw, bh) = (crate::hud::GOAL_BAR_W * s, 8.0 * s);
-                    q.push(Quad::rounded(Space::Screen, bx, cy - bh * 0.5, bw, bh, bh * 0.5, [0.25, 0.27, 0.38, 1.0]));
-                    let p = (saved as f32 / quota.max(1) as f32).min(1.0);
-                    if p > 0.0 {
-                        let fill = if met { GOOD } else { ACCENT };
-                        q.push(Quad::rounded(Space::Screen, bx, cy - bh * 0.5, (bw * p).max(bh), bh, bh * 0.5, fill));
-                    }
+        q.push(Quad::enamel(r.x, r.y, r.w, r.h, r.h * 0.5, s, CARD, pop > 0.4));
+        q.push(Quad::symbol(Symbol::Star, cx, cy, (27.0 + 7.0 * pop) * s, IVORY));
+        f.draw_shadowed(q, &value, r.x + 38.0 * s, cy - f.line_height(size) * 0.5, size, col);
+        let center = a.x + a.w * 0.5;
+        let room = 2.0 * (center - r.x - r.w - 12.0 * s).min(b.x + b.w - center);
+        let title = format!("{:02}   {}", self.level_index + 1 - self.map_first, self.level.name);
+        let ts = 22.0 * s;
+        let tw = f.measure(&title, ts);
+        if tw <= room {
+            f.draw_shadowed(q, &title, center - tw * 0.5, cy - f.line_height(ts) * 0.5, ts, IVORY);
+            if tw + 118.0 * s <= room {
+                for dir in [-1.0, 1.0] {
+                    let x = center + dir * (tw * 0.5 + 21.0 * s);
+                    q.push(Quad::symbol(Symbol::Star, x, cy, 12.0 * s, IVORY));
+                    let start = if dir > 0.0 { x + 8.0 * s } else { x - 32.0 * s };
+                    q.push(Quad::rounded(Space::Screen, start, cy - 0.7 * s, 24.0 * s, 1.4 * s, s, ACCENT));
                 }
-                _ => {
-                    let lost = k == 2;
-                    let n = if lost { juice::lost_count(&self.world) } else { self.walkers_left() };
-                    let tint = if lost { [0.55, 0.55, 0.65, 0.6] } else { [1.0; 4] };
-                    self.draw_icon_frame(q, if lost { "fall_panic" } else { "walk" }, r.x + 10.0 * s + 9.0 * s, cy + 2.0 * s, 34.0 * s, tint);
-                    let vs = 16.0 * s;
-                    let t = n.to_string();
-                    b.draw(q, &t, r.x + 10.0 * s + 18.0 * s + 6.0 * s, cy - b.line_height(vs) * 0.5, vs, if lost { BAD } else { TEXT });
-                }
-            }
-            if k == 0 && pop > 0.0 {
-                let sc = 1.0 + 0.12 * pop;
-                crate::anim::transform(&mut q[k0..], r.x + r.w * 0.5, cy, sc, sc, 0.0, 0.0, 1.0);
             }
         }
+        Some((cx, cy))
     }
 
     /// Saved pill pop: 1 when a saved Stellar arrives, easing to 0.
@@ -515,88 +391,67 @@ impl Game {
         if ph < 1.0 { (ph * std::f32::consts::PI).sin() } else { 0.0 }
     }
 
-    /// Job card: icon, stock badge, short name, and the key number with a mouse.
-    fn draw_card(&self, q: &mut Vec<Quad>, i: usize, r: Rect, s: f32, touch: bool, hover: bool) {
-        let font = self.font.as_ref();
-        let bold = self.bold_font();
+    /// Tool silhouettes share the same stock badge on mouse and touch.
+    fn draw_card(&self, q: &mut Vec<Quad>, i: usize, r: Rect, s: f32, _touch: bool, hover: bool) {
         let job = Job::ALL[i];
         let stock = self.world.job_stock[i];
-        let card = if hover { CARD_HOVER } else { CARD };
-        let radius = if touch { 10.0 * s } else { RADIUS * s };
-        enamel(q, r, radius, s);
-        if job == self.selected {
-            let g = r.grow(3.0 * s);
-            q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, radius + 3.0 * s, ACCENT));
-        }
-        q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, radius, card));
-        let alpha = if stock > 0 { 1.0 } else { 0.3 };
-        let icon = self.sprites.as_ref().and_then(|sp| sp.icons.get(job_icon(job)));
-        let box_s = if touch { r.h.min(r.w) - 12.0 * s } else { 54.0 * s };
-        let (ix, iy) = (r.x + (r.w - box_s) * 0.5, r.y + if touch { (r.h - box_s) * 0.5 } else { 6.0 * s });
-        match icon {
-            Some(f) => {
-                let k = box_s / f.w.max(f.h);
-                let (w, h) = (f.w * k, f.h * k);
-                q.push(Quad::sprite(Space::Screen, ix + (box_s - w) * 0.5, iy + (box_s - h) * 0.5, w, h, f.page, f.uv, [1.0, 1.0, 1.0, alpha]));
-            }
-            None => {
-                let d = box_s * 0.52;
-                q.push(Quad::rounded(Space::Screen, ix + (box_s - d) * 0.5, iy + (box_s - d) * 0.5, d, d, d * 0.28, [0.95, 0.6, 0.25, alpha]));
-            }
-        }
-        let Some(f) = font else { return };
+        let active = job == self.selected && stock > 0;
+        let face = if hover { CARD_HOVER } else { CARD };
+        q.push(Quad::enamel(r.x, r.y, r.w, r.h, 0.23 * r.h, s, face, active));
+        let icon = r.w.min(r.h) * 0.86;
+        let x = r.x + (r.w - icon) * 0.5;
+        let y = r.y + (r.h - icon) * 0.5;
+        q.push(self.landscape.tool(job, x, y, icon, if stock == 0 { 0.3 } else { 1.0 }));
+        let Some(f) = self.bold_font() else { return };
         let n = stock.to_string();
-        let (bs, bh) = if touch { (15.0 * s, 22.0 * s) } else { (17.0 * s, 26.0 * s) };
-        let bw = (f.measure(&n, bs) + 12.0 * s).max(bh);
-        // the badge stays inside the bar on touch, where the bar is slim
-        let (bx, by) = if touch { (r.x + r.w - bw + 4.0 * s, r.y - 4.0 * s) } else { (r.x + r.w - bw + 6.0 * s, r.y - 8.0 * s) };
-        // the badge bumps when its count changes, and flashes red when it runs out
+        let bs = 15.0 * s;
+        let bh = bs * 1.36;
+        let bw = (f.measure(&n, bs) + 8.0 * s).max(bh);
+        let (bx, by) = (r.x + r.w - bw + 2.0 * s, r.y + r.h - bh + 2.0 * s);
         let bp = crate::anim::progress(self.time, self.stock_bump[i], 0.2);
-        let flash = if stock == 0 { 1.0 - crate::anim::progress(self.time, self.stock_bump[i], 0.3) } else { 0.0 };
-        let grey = [0.35, 0.37, 0.45, 1.0];
-        let bcol = if stock > 0 { ACCENT } else { std::array::from_fn(|k| grey[k] + (BAD[k] - grey[k]) * flash) };
-        let kb = q.len();
-        q.push(Quad::rounded(Space::Screen, bx, by, bw, bh, bh * 0.5, bcol));
-        let b = bold.unwrap_or(f);
-        b.draw(q, &n, bx + (bw - b.measure(&n, bs)) * 0.5, by + (bh - bs * 1.2) * 0.5, bs, DARK);
-        if bp < 1.0 {
-            let sc = 1.0 + 0.3 * (1.0 - crate::anim::ease_out_cubic(bp));
-            crate::anim::transform(&mut q[kb..], bx + bw * 0.5, by + bh * 0.5, sc, sc, 0.0, 0.0, 1.0);
+        let color = if stock > 0 {
+            IVORY
+        } else if bp < 1.0 {
+            BAD
+        } else {
+            MUTED
+        };
+        let start = q.len();
+        q.push(Quad::enamel(bx, by, bw, bh, bh * 0.5, s * 0.68, PANEL, false));
+        f.draw(q, &n, bx + (bw - f.measure(&n, bs)) * 0.5, by + (bh - f.line_height(bs)) * 0.5, bs, color);
+        if bp < 1.0 && !self.settings.reduce_motion {
+            let sc = 1.0 + 0.26 * (1.0 - crate::anim::ease_out_cubic(bp));
+            crate::anim::transform(&mut q[start..], bx + bw * 0.5, by + bh * 0.5, sc, sc, 0.0, 0.0, 1.0);
         }
-        if !self.touch_ui {
-            let slot = crate::hud::stocked_jobs(&self.level.job_stock).iter().position(|&j| j == i).unwrap_or(0);
-            f.draw(q, &(slot + 1).to_string(), r.x + 7.0 * s, r.y + 4.0 * s, 13.0 * s, MUTED);
+        if active {
+            let pulse = if self.settings.reduce_motion { 0.5 } else { 0.5 + 0.5 * (self.time as f32 * 3.8).sin() };
+            for (x, y, k) in [(r.x + 4.0 * s, r.y + 6.0 * s, pulse), (r.x + r.w - 4.0 * s, r.y + 6.0 * s, 1.0 - pulse)] {
+                let d = (6.0 + 9.0 * k) * s;
+                q.push(Quad::rounded(Space::Screen, x - d * 0.5, y - s, d, 2.0 * s, s, IVORY));
+                q.push(Quad::rounded(Space::Screen, x - s, y - d * 0.5, 2.0 * s, d, s, IVORY));
+            }
         }
-        // touch cards show only the icon; a long press shows the name
-        if touch {
-            return;
-        }
-        let label = job_short(job);
-        let ls = if touch { 11.5 * s } else { 14.0 * s };
-        let col = if stock > 0 { TEXT } else { MUTED };
-        let ly = if touch { r.y + r.h - 14.0 * s } else { r.y + r.h - 23.0 * s };
-        f.draw(q, label, r.x + (r.w - f.measure(label, ls)) * 0.5, ly, ls, col);
     }
 
     /// Pause, speed, nuke or restart: a card in the bar with a mouse, a round button on touch.
     #[allow(clippy::too_many_arguments)]
     fn draw_ctrl(&self, q: &mut Vec<Quad>, c: Ctrl, r: Rect, s: f32, touch: bool, hover: bool) {
         let armed = self.time < self.nuke_armed_until;
-        let card = if hover { CARD_HOVER } else if touch { PANEL } else { CARD };
+        let card = if hover {
+            CARD_HOVER
+        } else if touch {
+            PANEL
+        } else {
+            CARD
+        };
         let active = match c {
             Ctrl::Pause => self.paused,
             Ctrl::Speed => self.fast,
             Ctrl::Nuke => armed,
             _ => false,
         };
-        let radius = if touch { r.w * 0.5 } else { RADIUS * s };
-        enamel(q, r, radius, s);
-        if active {
-            let g = r.grow(3.0 * s);
-            let ring = if c == Ctrl::Nuke { BAD } else { ACCENT };
-            q.push(Quad::rounded(Space::Screen, g.x, g.y, g.w, g.h, radius + 3.0 * s, ring));
-        }
-        q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, radius, card));
+        let face = if c == Ctrl::Nuke && armed { BAD } else { card };
+        q.push(Quad::enamel(r.x, r.y, r.w, r.h, r.h * 0.28, s, face, active));
         if touch {
             let label = self.draw_ctrl_icon(q, c, r.x + r.w * 0.5, r.y + r.h * 0.5, s * 0.82, armed);
             // the armed nuke asks for the second press under its button
@@ -609,11 +464,16 @@ impl Game {
             }
             return;
         }
-        let (cx, cy) = (r.x + r.w * 0.5, r.y + (r.h - 18.0 * s) * 0.45);
+        let (cx, cy) = (r.x + r.w * 0.5, r.y + r.h * 0.5);
         let label = self.draw_ctrl_icon(q, c, cx, cy, s, armed);
-        if let Some(f) = self.font.as_ref() {
-            let ts = 13.0 * s;
-            f.draw(q, label, cx - f.measure(label, ts) * 0.5, r.y + r.h - 20.0 * s, ts, if active { TEXT } else { MUTED });
+        if (hover || (armed && c == Ctrl::Nuke))
+            && let Some(f) = self.bold_font()
+        {
+            let size = 14.0 * s;
+            let w = f.measure(label, size) + 14.0 * s;
+            let x = (cx - w * 0.5).min(self.safe_rect().x + self.safe_rect().w - w);
+            q.push(Quad::rounded(Space::Screen, x, r.y - 32.0 * s, w, 25.0 * s, 8.0 * s, PANEL));
+            f.draw(q, label, x + 7.0 * s, r.y - 28.0 * s, size, IVORY);
         }
     }
 
@@ -632,9 +492,12 @@ impl Game {
             }
             Ctrl::Speed => {
                 if let Some(f) = font {
-                    let t = if self.fast { "3x" } else { "1x" };
-                    let ts = 24.0 * s;
-                    f.draw(q, t, cx - f.measure(t, ts) * 0.5, cy - ts * 0.62, ts, TEXT);
+                    let t = if self.fast { "1x" } else { "3x" };
+                    let ts = 15.0 * s;
+                    for dx in [-6.0,6.0] {
+                        q.push(Quad::symbol(Symbol::Play,cx+dx*s,cy-7.0*s,17.0*s,IVORY));
+                    }
+                    f.draw(q, t, cx - f.measure(t, ts) * 0.5, cy+0.6*s, ts, IVORY);
                 }
                 "Speed"
             }
@@ -684,14 +547,6 @@ fn portal_pulse(age: f64) -> f32 {
     (u * 8.0).min(1.0) * (1.0 - u).powi(2)
 }
 
-/// Raised navy buttons with a fine brass edge, above the scenery.
-fn enamel(q: &mut Vec<Quad>, r: Rect, radius: f32, s: f32) {
-    let base = r.grow(2.5*s);
-    q.push(Quad::rounded(Space::Screen, base.x, base.y+s, base.w, base.h+2.0*s, radius+2.5*s, [0.02,0.03,0.12,0.88]));
-    let rim = r.grow(1.3*s);
-    q.push(Quad::rounded(Space::Screen, rim.x, rim.y, rim.w, rim.h, radius+1.3*s, [0.94,0.70,0.32,1.0]));
-}
-
 /// Small pointer with its tip at (x, y).
 pub(crate) fn arrow(q: &mut Vec<Quad>, x: f32, y: f32, dir: i32, size: f32, color: [f32; 4]) {
     let symbol = if dir > 0 { Symbol::Right } else { Symbol::Left };
@@ -700,19 +555,6 @@ pub(crate) fn arrow(q: &mut Vec<Quad>, x: f32, y: f32, dir: i32, size: f32, colo
 
 pub(crate) fn arrow_down(q: &mut Vec<Quad>, x: f32, y: f32, size: f32, color: [f32; 4]) {
     q.push(Quad::symbol(Symbol::Down, x, y - size * 0.5, size * 1.4, color));
-}
-
-pub(crate) fn job_icon(job: Job) -> &'static str {
-    match job {
-        Job::Climb => "climber",
-        Job::Glide => "glider",
-        Job::Dig => "digger",
-        Job::Tunnel => "tunneler",
-        Job::Ramp => "rampbuilder",
-        Job::Spring => "spring",
-        Job::Stop => "stop",
-        Job::Freeze => "freezer",
-    }
 }
 
 /// Short name printed under the job icon.

@@ -336,12 +336,12 @@ fn space(s: vec2<f32>, t: f32) -> vec3<f32> {
         let pos = select(uv * 0.91 + pan * 0.09, uv, cam.menu != 0u) + 0.5;
         var col = textureSampleLevel(atlas, atlas_sampler, pos, 0.0).rgb;
         let vignette = dot(uv, uv);
-        col *= 1.0 - 0.64 * vignette;
+        col *= 1.0 - 0.34 * vignette;
         let drift = select(-4.0, 12.0, cam.theme == 5u);
         let flecks = star_layer(s + vec2(t * 2.0, -drift * t) + pan * 180.0, 61.0, t, 1.5, 0.22);
         col += vec3(1.0, 0.84, 0.62) * flecks * 0.48;
         if (cam.menu == 0u) {
-            col *= 0.87 - 0.24 * smoothstep(0.27, 0.9, s.y / cam.screen.y);
+            col *= 1.04 - 0.13 * smoothstep(0.36, 1.0, s.y / cam.screen.y);
             let d = length((cam.origin + s / cam.zoom - cam.gate + vec2(0.0, 9.0)) * vec2(0.86, 1.0));
             col += vec3(1.0, 0.63, 0.18) * (1.0 - smoothstep(1.0, 36.0, d)) * (0.34 + 0.04 * sin(3.0*t));
         }
@@ -453,7 +453,7 @@ fn framed_space(sp: vec2<f32>, t: f32) -> vec3<f32> {
     let r1 = (cam.world - cam.origin) * z;
     let q = abs(sp - (r0 + r1) * 0.5) - (r1 - r0) * 0.5;
     let bd = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
-    bg *= 1.0 - 0.21 * smoothstep(-8.0, 60.0, bd);
+    bg *= 1.0 - 0.08 * smoothstep(-8.0, 60.0, bd);
 
     return bg;
 }
@@ -563,15 +563,16 @@ fn edge_at(w: vec2<f32>) -> Edge {
         e.n = -gr / lr;
     }
     e.raw = e.sd;
-    // Never erode: every solid texel stays fully covered (union with the exact texel squares).
-    // The smooth edge sits slightly outside the staircase and may fill air only close to solid
-    // texels, so narrow gaps such as the wedge under a ramp stay open.
+    // Ordinary banks follow the continuous coverage contour. The exact
+    // texel union is a fallback for thin features and tight gaps, where the
+    // blurred gradient is too weak to resolve two opposing edges.
     let band = (c.b - 0.5) * 4.0;
     var ts = select(-1.5, 1.5, e.sd > 0.0);
     if (abs(e.sd) < 1.5 || band > -1.5) {
         ts = texel_sd(w);
     }
-    let body = max(ts, min(e.sd + EDGE_GROW, ts + EDGE_FILL));
+    let exact = max(ts, min(e.sd + EDGE_GROW, ts + EDGE_FILL));
+    let body = mix(exact, e.sd + 0.14, smoothstep(0.055, 0.14, lr));
     // Thin features (built ramps, ledges) come from a straight band fitted to their texels.
     // inside thin features only the band counts, so their texel steps never show
     e.thin = smoothstep(0.02, 0.25, c.a);
@@ -643,8 +644,18 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     if (cam.menu != 0u) {
         return vec4(space(sp, t), 1.0);
     }
+    // Close off solid outer walls into shadow instead of showing a rectangle
+    // suspended in the middle of an ultrawide screen. Pits stay open.
     if (any(w < vec2(0.0)) || any(w >= cam.world)) {
-        return vec4(framed_space(sp, t), 1.0); // opaque, so premultiplied equals straight
+        let edge = vec2<i32>(floor(w));
+        let mat = mat_at(edge);
+        if (mat == 1u || mat == 2u) {
+            let border = length(w - clamp(w,vec2(0.0),cam.world));
+            let bed = material_color(mat,w,edge,8.0,7.0,t);
+            let tint = select(vec3(0.57),vec3(0.22,0.32,0.56),mat == 2u);
+            return vec4(mix(bed*tint,vec3(0.055,0.04,0.15),0.36 + 0.64*smoothstep(0.0,32.0,border)),1.0);
+        }
+        return vec4(framed_space(sp, t), 1.0);
     }
 
     let fl = floor(w);
@@ -772,6 +783,15 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     }
 
     if (m == 1u || m == 2u) {
+        if (m == 1u) {
+            c = c*vec3(0.82,0.63,0.78)+vec3(0.01,0.0,0.03);
+        }
+        if (m == 2u && cam.theme == 1u) {
+            c = mix(c * vec3(0.28,0.45,0.70),vec3(0.03,0.07,0.18),0.34);
+        }
+        if (m == 1u && (cam.theme == 2u || cam.theme == 7u)) {
+            c = mix(c*vec3(1.25,0.56,0.96),vec3(0.22,0.072,0.35),0.48);
+        }
         let bed = vnoise(w * vec2(0.025, 0.086));
         c *= (0.80 + 0.32 * bed) * (1.0 - 0.25 * smoothstep(1.0, 8.0, dist));
         c = mix(c, vec3(0.11, 0.065, 0.19), 0.28 * smoothstep(2.0, 8.0, du));
@@ -781,7 +801,7 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
 
     // Grass cap on soil, laid along the surface normal: strip v is the depth along the normal,
     // u the x of the surface point. Full on flat and gentle slopes, gone on steep ones and overhangs.
-    if (m == 1u && textured() && grass_loaded() && mat_sample(0, w).a > 0.5) {
+    if (m == 1u && cam.theme >= 4u && cam.theme <= 6u && textured() && grass_loaded() && mat_sample(0, w).a > 0.5) {
         // slope of the surface point above this pixel, so the fade is the same at every depth
         let d = max(e.depth, 0.0);
         let sn = wide_normal(w + e.wide_n * d);
@@ -814,6 +834,9 @@ fn fs_terrain(i: TerrainOut) -> @location(0) vec4<f32> {
     let outline = 1.0 - smoothstep(ow * 0.5, ow * 1.4, dist * z);
     c = mix(c, c * 0.25 + vec3(0.03, 0.02, 0.06), outline * mix(0.55, 0.85, solid));
 
+    if (m == 1u) {
+        c = mix(c,vec3(0.075,0.045,0.15),0.67*smoothstep(0.0,28.0,w.y-cam.world.y+28.0));
+    }
     return vec4(mix(bg, c, cover), 1.0);
 }
 
@@ -827,6 +850,7 @@ struct QuadIn {
     @location(4) space: f32,
     @location(5) radius: f32,
     @location(6) kind: f32,
+    @location(7) bounds: vec2<f32>,
 };
 
 struct QuadOut {
@@ -839,36 +863,182 @@ struct QuadOut {
     @location(4) @interpolate(flat) shape: vec2<f32>,
     // 0 plain or sprite, 1 water, 2 vortex, 3 gate, 4+ screen symbol
     @location(5) @interpolate(flat) kind: f32,
+    @location(6) @interpolate(flat) bounds: vec2<f32>,
 };
+
+// Coverage of one material under a five-pixel brush. Fractional end
+// weights keep the blend continuous when crossing into the next cell.
+fn ground_mix(p:vec2<i32>,f:f32,m:u32)->f32 {
+    var sum=0.0;
+    for (var dx=-3;dx<=3;dx++) {
+        let factor=clamp(3.0-abs(f32(dx)+0.5-f),0.0,1.0);
+        sum+=select(0.0,factor,mat_at(p+vec2(dx,0))==m);
+    }
+    return sum/5.0;
+}
+
+// Coverage at a painted cut. The only partial opacity is antialiasing
+// over one screen pixel, independent of the zoom level.
+fn ink_edge(distance:f32)->f32 {
+    return clamp(0.5+distance*cam.zoom,0.0,1.0);
+}
+
+fn painted_band(kind:f32)->bool {
+    return kind==13.0 || kind==14.0 || kind==16.0;
+}
+
+fn baseline(kind:f32)->f32 {
+    if (kind==14.0) {return 0.0;}
+    return select(6.55/10.5,7.2/18.5,kind==16.0);
+}
 
 @vertex
 fn vs_quad(@builtin(vertex_index) vi: u32, q: QuadIn) -> QuadOut {
     let c = corner(vi);
     var p = q.pos + c * q.size;
-    let world = q.space < 0.5;
-    if (world) {
-        p = world_to_screen(p);
-    }
     var o: QuadOut;
-    o.pos = screen_to_clip(p);
     o.color = q.color;
     o.uv = mix(q.uv.xy, q.uv.zw, c);
     o.half_size = q.size * 0.5;
     o.local = (c - 0.5) * q.size;
+    if (painted_band(q.kind)) {
+        // Interpolate the path, then resolve texture coordinates per fragment.
+        // Vertical slices keep holes aligned with the simulation at any angle.
+        let path = mix(q.color.xy,q.color.zw,c.x);
+        let dy = (c.y-baseline(q.kind))*q.size.y*length(vec2(1.0,path.y));
+        p.y = q.pos.y + c.x*q.radius + dy;
+        o.uv = path;
+        o.local.y = dy;
+        o.color = q.uv;
+    }
+    let world = q.space < 0.5;
+    if (world) {
+        p = world_to_screen(p);
+    }
+    o.pos = screen_to_clip(p);
     var px = 1.0;
     if (world) {
         px = cam.zoom;
     }
     o.shape = vec2(q.radius, px);
     o.kind = q.kind;
+    o.bounds = q.bounds;
     return o;
 }
 
 @fragment
 fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
-    // atlas texels are premultiplied; tint is straight alpha
-    let uv = select(i.uv, i.local / i.half_size * 0.5 + 0.5, i.kind == 3.0);
-    let t = textureSample(atlas, atlas_sampler, uv);
+    var uv = select(i.uv, i.local / i.half_size * 0.5 + 0.5, i.kind == 3.0);
+    var depth = 0.0;
+    if (painted_band(i.kind)) {
+        // Project the vertical offset onto the local tangent and normal.
+        // On a straight incline this is a rotation, with no shear or stretch.
+        let tangent = normalize(vec2(1.0,i.uv.y));
+        // Bound the displacement below the crest. Otherwise the normals
+        // converge inside tight curves and fold a leaf back on itself.
+        let offset = select(i.local.y, i.local.y*inverseSqrt(1.0+0.05*i.local.y*i.local.y),i.kind==14.0);
+        let along = i.uv.x + offset*tangent.y;
+        depth = i.local.y*tangent.x;
+        let period = select(select(19.25,169.0,i.kind==14.0),170.0,i.kind==16.0);
+        let u = 1.0-abs(fract(0.5*along/period)*2.0-1.0);
+        // Roots hang down with gravity while turf follows the surface.
+        let v = clamp(baseline(i.kind)+select(depth,i.local.y,i.kind==14.0)/(2.0*i.half_size.y),0.0,1.0);
+        uv = mix(i.color.xy,i.color.zw,vec2(u,v));
+    }
+    let t = textureSampleBias(atlas, atlas_sampler, uv, select(0.0, 1.25, i.kind == 12.0));
+    if (i.kind == 17.0) {
+        return shaft(i);
+    }
+    if (i.kind == 15.0) {
+        let w = cam.origin + i.pos.xy / cam.zoom;
+        let d=i.local.y+i.half_size.y;
+        let earth=i.half_size.y>8.0;
+        let lip=select(6.55,0.0,earth);
+        let depth=d-lip;
+        let grain=vnoise(w*vec2(0.65,0.82))-0.5;
+        let radius=select(3.2,5.0,earth);
+        let side=abs(w.x-i.shape.x);
+        let edge=length(vec2(side,depth*select(0.83,0.4,earth)));
+        var a=i.color.a*ink_edge(radius+grain-edge);
+        if (earth && d>3.0) {
+            let p=vec2<i32>(floor(vec2(w.x,w.y-d+7.0)));
+            if (mat_at(p)==2u && mat_at(p-vec2(0,6))==1u) {
+                a*=ink_edge(6.9-d+grain);
+            }
+        }
+        return t * vec4(i.color.rgb * a,a);
+    }
+    if (painted_band(i.kind)) {
+        let w = cam.origin + i.pos.xy / cam.zoom;
+        let top = w.y - i.local.y;
+        // The edge is tied to the complete surface, not to an individual
+        // column. Round the ends in the plane of the cut.
+        let end = min(w.x-i.bounds.x,i.bounds.y-w.x);
+        let radius = select(2.5,4.0,i.kind==14.0);
+        let dy = abs(select(i.local.y*0.98,i.local.y*0.30,i.kind==14.0));
+        let side=max(radius-end,0.0);
+        let cap=radius+max(end-radius,0.0)*1.5;
+        var a = ink_edge(cap-length(vec2(side,dy)));
+        // Let the actual ramp silhouette occlude the grass underneath.
+        // A plank never removes the turf or the earth in its column.
+        if (depth<=0.5) {
+            let profile=soft_at(w);
+            a*=ink_edge((0.5-profile.b)*4.0);
+            let m=mat_at(vec2<i32>(floor(w)));
+            if (m==4u) {a=0.0;}
+        }
+        var tint = vec3(1.0);
+        if (i.kind == 14.0) {
+            if (cam.theme==1u || cam.theme==3u) {tint=vec3(0.82,0.72,1.0);}
+            if (cam.theme==5u) {tint=vec3(0.66,0.84,1.0);}
+            if (cam.theme==6u) {tint=vec3(1.0,0.63,0.52);}
+            // Retain the painted scallops on deep soil. Only cut the
+            // silhouette where a stone foundation or a tunnel intrudes.
+            let p=vec2<i32>(floor(w));
+            let bank=vec2<i32>(floor(vec2(w.x,top+18.0)));
+            let ceiling=vec2<i32>(floor(vec2(w.x,top-1.0)));
+            // These worlds have a themed surface in the terrain pass.
+            // Keep its snow, brass or embers above the painted soil.
+            if (cam.theme>=4u && cam.theme<=6u && grass_loaded() && depth<GRASS_H && mat_at(ceiling)==0u) {
+                let cap = grass_over(t.rgb*tint,i.uv.x,depth);
+                return vec4(cap*a,t.a*a);
+            }
+            if (mat_at(ceiling)==1u && abs(i.uv.y)<0.05 && mat_at(ceiling-vec2(0,3))==1u) {
+                // A course of earth meets the foot of a wall. A chipped
+                // upper contour keeps the freshly cut tunnel distinct.
+                let edge=depth-0.85-1.45*vnoise(w*vec2(0.45,0.17));
+                a*=ink_edge(edge);
+                tint*=0.60+0.40*smoothstep(0.0,1.4,edge);
+            }
+            if (mat_at(bank)==1u && depth>2.0 && mat_at(p)==0u) {a=0.0;}
+            // The vertical slice is taller than the art on an incline.
+            // Stop at its transparent margin before the next atlas row.
+            a*=ink_edge(18.6-i.local.y);
+            if (depth>3.0) {
+                let base=vec2<i32>(floor(vec2(w.x,top+9.0)));
+                // A narrow rock post set into a floating shelf ends with
+                // that shelf. Only a continuous rock bed shortens the soil.
+                let foundation = ground_mix(base+vec2(0,4),fract(w.x),2u);
+                let lip=6.85+1.65*(vnoise(w*vec2(0.38,0.15))-0.5);
+                let open = max(0.0,1.0-foundation);
+                let limit=lip+14.5*open*open*open;
+                a*=ink_edge(limit-depth);
+                tint*=0.68+0.32*smoothstep(0.0,1.1,limit-depth);
+            }
+        }
+        return t*vec4(tint*a,a);
+    }
+    if (i.kind == 12.0) {
+        // A deliberately softer plane in front of the sharp walking surface.
+        return t * vec4(i.color.rgb*i.color.a,i.color.a);
+    }
+    if (i.kind == 11.0) {
+        let w = cam.origin + i.pos.xy / cam.zoom;
+        return select(vec4(0.0),t * i.color.a,mat_at(vec2<i32>(floor(w))) == 1u);
+    }
+    if (i.kind == 10.0) {
+        return enamel(i);
+    }
     if (i.kind >= 4.0) {
         return symbol(i);
     }
@@ -891,6 +1061,58 @@ fn fs_quad(i: QuadOut) -> @location(0) vec4<f32> {
     return t * vec4(i.color.rgb * a, a);
 }
 
+// A fresh cross section. The narrow lip is attached to surviving soil.
+// A translucent column of dust continues past the ledge and disperses.
+fn shaft(i: QuadOut) -> vec4<f32> {
+    let w = cam.origin + i.pos.xy / cam.zoom;
+    let y = i.local.y + i.half_size.y;
+    let cut = i.shape.x;
+    let x = i.half_size.x - 2.0 - abs(i.local.x);
+    let side = select(-1.0,1.0,i.local.x > 0.0);
+    let wall = vec2<i32>(floor(w + vec2(side*(x+0.5),0.0)));
+    let n = vnoise(w*vec2(1.35,0.72));
+    let grain = vnoise(w*2.7);
+    let edge = x - 1.35*(n-0.38) - 0.4*(grain-0.5);
+    let below = max(y-cut,0.0);
+    let fall = max(1.0,i.half_size.y*2.0-cut);
+    let dust = 1.0-smoothstep(0.0,fall,below);
+    let solid = mat_at(wall) == 1u && y < cut;
+    let strength = select(0.60*dust,1.0,solid);
+    let rim = (1.0-smoothstep(0.25,0.88,abs(edge+0.24)))*strength;
+    let light = (1.0-smoothstep(0.0,0.25,abs(edge-0.04)))*exp(-y*0.08);
+    let stone = mat_sample(0,w*1.65).rgb;
+    let soil = stone*vec3(0.89,0.63,0.64)*(0.6+0.7*grain)+vec3(0.10,0.03,0.04)
+        + vec3(0.56,0.27,0.06)*light;
+    let haze = smoothstep(-1.0,0.35,edge)*(0.54+0.15*n)*dust;
+    let a = (rim+(1.0-rim)*haze)*smoothstep(0.0,0.9,y);
+    return vec4(mix(vec3(0.14,0.062,0.17),soil,rim)*a,a);
+}
+
+// Gloss and edge lighting follow the contour at every UI scale.
+fn enamel(i: QuadOut) -> vec4<f32> {
+    let s = i.uv.x;
+    let selected = i.uv.y;
+    let half = i.half_size - vec2(7.0*s);
+    let p = i.local / half;
+    let r = min(i.shape.x, min(half.x, half.y));
+    let q = abs(i.local) - half + r;
+    let d = (length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r)/s;
+    let aa = 0.62 / s;
+    let width = 2.65 + selected * 0.65;
+    let border = smoothstep(-aa, aa, d);
+    let gold = vec3(1.0,0.69,0.16) + vec3(0.0,0.24,0.54)*smoothstep(0.0,1.0,0.5 - 0.47*p.y - 0.21*p.x);
+    let edge = gold * (0.79 + 0.28 * smoothstep(0.0,1.0,d/width));
+    let face = i.color.rgb * (0.98 - p.y*0.15) + vec3(0.05,0.07,0.14)*smoothstep(0.56,1.0,-p.y);
+    let rim = mix(edge,vec3(1.0,0.98,0.74),0.75*(1.0-smoothstep(0.0,0.8,abs(d-0.9))));
+    var col = mix(face, rim, border);
+    let lip = 1.0-smoothstep(width-aa,width+aa,d);
+    let shadow = 1.0-smoothstep(width+0.1,6.7,d-p.y*1.4);
+    let back = mix(vec3(0.025,0.018,0.084),vec3(1.0,0.48,0.045),selected*shadow);
+    col = mix(back, col, lip);
+    let a = max(lip,shadow*0.92)*i.color.a;
+    return vec4(col*a,a);
+}
+
 // Signed distance to a triangle pointing right. Fold its bottom edge over the
 // top, then measure the nearest point on the sloping edge or the vertical back.
 fn triangle_distance(p: vec2<f32>, back: f32, tip: f32, half_height: f32) -> f32 {
@@ -908,6 +1130,19 @@ fn symbol(i: QuadOut) -> vec4<f32> {
     let px = i.half_size.x / 15.0;
     let p = i.local / px;
     var d: f32;
+    if (i.kind == 9.0) {
+        // Fold a five point star into ten wedges.
+        let angle = abs(fract(atan2(p.x + 0.00001,-p.y) * 0.7957747 + 0.5) - 0.5) * 1.256637;
+        let pos = length(p)*vec2(sin(angle),cos(angle));
+        let edge = vec2(4.45,-7.0);
+        let v = pos - vec2(0.0,13.0);
+        let side = length(v-edge*clamp(dot(v,edge)/dot(edge,edge),0.0,1.0));
+        let sd = side * sign(7.0*v.x+4.45*v.y) - 0.95;
+        let fill = mix(vec3(1.0,0.52,0.05),vec3(1.0,0.89,0.31),0.5-p.y*0.036);
+        let col = mix(fill,vec3(1.0,0.96,0.68),1.0-smoothstep(1.0,2.6,abs(sd)));
+        let a = i.color.a * (1.0-smoothstep(-0.65,0.65,sd*px));
+        return vec4(col*a,a);
+    }
     if (i.kind == 4.0) {
         d = triangle_distance(p, -7.0, 10.0, 9.6) - 1.9;
     } else if (i.kind == 5.0) {

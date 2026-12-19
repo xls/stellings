@@ -38,8 +38,8 @@ Rock cannot be dug. Falls that are too long are fatal. Water is always fatal.
 | Release a stopper | Click it with the Stopper card, or click twice | Tap it with the Stopper card, or tap twice |
 | Pause | Space or P | Pause button |
 | Speed 1x / 3x | F | Speed button |
-| Restart | R | Restart button |
-| Nuke (press twice) | N | Nuke button, twice |
+| Restart | R | Restart button or menu |
+| Nuke (press twice) | N | Tap Nuke all twice in the menu |
 | Finish once enough are saved | Enter | Finish level button |
 | Menu (restart, levels, settings) | Esc | Menu button, top right |
 | Mute | M | Settings |
@@ -120,7 +120,13 @@ gradle wrapper --gradle-version 8.11.1
 
 Edit `tools/gen_levels.py` and run `python -I tools/gen_levels.py assets/levels` to rebuild the numbered JSON files. The three-digit prefixes set the play order on every platform. Progress is keyed by level name, so keep existing names stable when moving a puzzle. Run `cargo test --release -p sim --test levels` to replay solutions and check timing, quotas and difficulty.
 
-The eight JPEG backgrounds, plant atlas and painted gate in `assets/worlds` are embedded by the game crate. Rebuild after changing them. Only the active world's background is decoded and uploaded.
+The game embeds the eight JPEG backgrounds and painted atlases in `assets/worlds`. Only the active background is decoded and uploaded. The renderer traces the soil at level load, measures distance along each hill and clips the artwork against the changing terrain. The title uses the same turf, earth and flowers. Rebuild after changing these assets.
+
+### Terrain review
+
+Run `python -I tools/terrain_review.py` to exercise the eight jobs in 12 constructed scenes and replay the campaign. The script writes a local gallery to `target/terrain-review/index.html`. Each row of job captures uses the same camera at three simulation ticks. The remaining images cover individual campaign landmarks.
+
+For one close-up, run `cargo run --release -p desktop -- --level 11 --size 1280x720 --screen terrain:380:99:5:417 --screenshot target/drill.png`. The four numbers specify the camera center in world pixels, the zoom multiplier and the solution tick. Screenshot mode renders to a PNG without opening a visible window or reading and writing player progress.
 
 ## Credits
 

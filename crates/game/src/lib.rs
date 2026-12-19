@@ -15,6 +15,7 @@ mod juice;
 pub mod save;
 mod screens;
 mod scenery;
+mod landscape;
 pub mod sound;
 pub mod ambient;
 pub mod sprites;
@@ -193,6 +194,7 @@ pub struct Game {
     scenery: Option<usize>,
     flora_page: render::Page,
     gate_page: render::Page,
+    landscape: landscape::Landscape,
     /// Elapsed display time for the portals, independent of the simulation rate.
     portal_time: f64,
     plants: Vec<(i32, i32, f32)>,
@@ -263,6 +265,7 @@ impl Game {
         let flora_page = renderer.add_atlas_page(&flora, w, h, render::Filter::Linear)?;
         let (gate, w, h) = sprites::decode_png(include_bytes!("../../../assets/worlds/star-gate.png"))?;
         let gate_page = renderer.add_atlas_page(&gate, w, h, render::Filter::Linear)?;
+        let landscape = landscape::Landscape::load(&mut renderer)?;
         let level = Level::first_slice();
         let ambient = ambient::Ambient::new(&World::new(level.clone()));
         let mut game = Self {
@@ -325,6 +328,7 @@ impl Game {
             scenery: None,
             flora_page,
             gate_page,
+            landscape,
             portal_time: 0.0,
             plants: Vec::new(),
             long_press: None,
@@ -570,6 +574,7 @@ impl Game {
         self.paused = false;
         self.world = World::new(self.level.clone());
         self.ambient = ambient::Ambient::new(&self.world);
+        self.landscape.reset(&self.world.terrain, &self.level);
         self.plant_scenery();
         self.terrain_full_upload = true;
         self.pits_dirty = true;
@@ -630,6 +635,11 @@ impl Game {
         if self.view_zoom.is_some_and(|z| z <= 1.01) {
             self.view_zoom = None;
             self.view_center = None;
+        }
+        // On compact routes keep both portals visible at desktop size.
+        // The fit control still switches to the close tracking camera.
+        if !self.touch_ui && self.view_zoom.is_none() && self.default_view_zoom() <= 1.7 {
+            self.view_zoom = Some(1.0);
         }
         if self.pause_tip_due() {
             self.progress.tips.push(save::TIP_PAUSE.to_string());
@@ -706,6 +716,22 @@ impl Game {
 
     fn debug_screen_inner(&mut self, name: &str) {
         self.debug_view = true;
+        // terrain:X:Y:ZOOM[:TICK] revisits a join at an exact camera scale.
+        // An optional solution tick also reproduces a cut through a platform.
+        if let Some(view) = name.strip_prefix("terrain:") {
+            let mut fields = view.split(':');
+            let mut coord = || fields.next()?.parse::<f32>().ok().filter(|f| f.is_finite());
+            if let (Some(x), Some(y), Some(zoom)) = (coord(), coord(), coord()) {
+                let tick = fields.next().and_then(|n| n.parse::<u32>().ok()).unwrap_or(0).min(30 * 60 * 10);
+                self.debug_screen_inner(&format!("solve:{tick}"));
+                // The capture path renders exactly one zero-delta frame.
+                // Suppress the pause label over the terrain under inspection.
+                self.paused = false;
+                self.view_zoom = Some(zoom);
+                self.view_center = Some((x, y));
+            }
+            return;
+        }
         // live:N: like solve:N, then the level runs on unpaused
         if let Some(n) = name.strip_prefix("live:") {
             self.debug_screen_inner(&format!("solve:{n}"));
@@ -738,6 +764,8 @@ impl Game {
             // with a zoom, run on past N until an effect starts, so the shot shows it
             let mut stop_at = None;
             for t in 0..n + if zoom.is_some() { 900 } else { 0 } {
+                self.time += STEP_SECS;
+                self.portal_time += STEP_SECS;
                 if steps.get(next).is_some_and(|st| sim::solution::fire(&mut self.world, st)) {
                     next += 1;
                 }
@@ -917,6 +945,26 @@ impl Game {
 
     /// Advances the simulation by real time `dt` seconds and draws one frame.
     pub fn frame(&mut self, dt: f64) {
+        let cam = self.prepare_frame(dt);
+        self.renderer.render(cam, &self.quads, [0.03, 0.04, 0.08, 1.0]);
+    }
+
+    /// Capture the current game without advancing the simulation.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn screenshot(&mut self, path: &std::path::Path) -> Result<(), String> {
+        let cam = self.prepare_frame(0.0);
+        let (width, height) = self.renderer.size();
+        let rgba = self.renderer.capture(cam, &self.quads, [0.03, 0.04, 0.08, 1.0])?;
+        let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
+        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+        writer.write_image_data(&rgba).map_err(|e| e.to_string())?;
+        writer.finish().map_err(|e| e.to_string())
+    }
+
+    fn prepare_frame(&mut self, dt: f64) -> render::Camera {
         let dt = dt.clamp(0.0, 0.25);
         self.time += dt;
         if !self.settings.reduce_motion && self.overlay.is_none() && (self.screen == Screen::Title || !self.paused) {
@@ -987,8 +1035,8 @@ impl Game {
             q.push(Quad::rounded(Space::Screen, x - 1.5, y - 40.0, 3.0, 80.0, 0.0, red));
         }
         self.renderer.set_time(self.time as f32);
-        self.renderer.render(cam, &q, [0.03, 0.04, 0.08, 1.0]);
         self.quads = q;
+        cam
     }
 
     /// Turns a change of outcome into music, haptics and a saved result. Runs every frame, so a
@@ -1092,6 +1140,7 @@ impl Game {
                 match (old.state, w.state) {
                     (State::Digging { .. }, State::Digging { .. }) if old.y != w.y => {
                         work = work.or(Some(Cue::Dig));
+                        self.landscape.dig(w.x, w.y, self.time);
                         fx.push(Fx::Dig { x: w.x, y: w.y, mat });
                     }
                     (State::Tunneling { .. }, State::Tunneling { .. }) if old.x != w.x => {
@@ -1218,6 +1267,7 @@ impl Game {
         };
         if let Some(r) = rect {
             self.renderer.upload_terrain(t.cells(), w, h, r);
+            self.landscape.rebuild(t, &self.level);
             self.pits_dirty = true;
         }
     }

@@ -3,7 +3,7 @@
 use render::{Quad, Space};
 use sim::{Outcome, walker};
 
-use crate::draw::{job_description, job_icon};
+use crate::draw::job_description;
 use crate::sprites::push_frame;
 use crate::text::Font;
 use crate::ui::*;
@@ -150,15 +150,8 @@ impl Game {
         let k = q.len();
         let radius = (r.h * 0.3).min(16.0 * s);
         let lip = 3.0 * s;
-        let border = r.grow(1.5*s);
-        q.push(Quad::rounded(Space::Screen, border.x,border.y,border.w,border.h+lip,radius+1.5*s,
-            if primary { [1.0,0.94,0.65,1.0] } else { [0.86,0.66,0.33,1.0] }));
-        if held {
-            q.push(Quad::rounded(Space::Screen, r.x, r.y + lip, r.w, r.h, radius, fill));
-        } else {
-            q.push(Quad::rounded(Space::Screen, r.x, r.y + lip, r.w, r.h, radius, shade(fill, 0.62)));
-            q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, radius, fill));
-        }
+        let top = if held { r.y + lip } else { r.y };
+        q.push(Quad::enamel(r.x, top, r.w, r.h, radius, s, fill, primary));
         let ty_off = if held { lip } else { 0.0 };
         if let Some(f) = self.bold_font() {
             let ts = (r.h * 0.42).min(24.0 * s);
@@ -225,48 +218,10 @@ impl Game {
         let gy = l.ground_y;
 
         // The world pass supplies the painted observatory and drifting lights.
-        self.fill_screen(q, [0.025, 0.035, 0.14, 0.18]);
+        self.fill_screen(q, [0.025, 0.035, 0.14, 0.07]);
 
-        // ground with a terrain look: grass edge, soil with pebbles, a stone layer at the bottom
-        let soil = [0.43, 0.27, 0.17, 1.0];
-        q.push(Quad::new(Space::Screen, 0.0, gy, full.w, full.h - gy, soil));
-        let depth = full.h - gy;
-        q.push(Quad::new(Space::Screen, 0.0, gy + depth * 0.45, full.w, depth * 0.12, [0.38, 0.23, 0.15, 1.0]));
-        let stone_y = gy + depth * 0.72;
-        q.push(Quad::new(Space::Screen, 0.0, stone_y, full.w, full.h - stone_y, [0.30, 0.30, 0.38, 1.0]));
-        let rocks = (full.w / (46.0 * s)).ceil() as u32 + 1;
-        for i in 0..rocks {
-            let w = (34.0 + 20.0 * hash(i, 21)) * s;
-            let h = (14.0 + 10.0 * hash(i, 22)) * s;
-            let x = i as f32 * 46.0 * s - 10.0 * s + 8.0 * s * hash(i, 23);
-            let y = stone_y - h * 0.3 + (full.h - stone_y) * 0.5 * hash(i, 24);
-            q.push(Quad::rounded(Space::Screen, x, y, w, h, h * 0.45, [0.36, 0.36, 0.46, 1.0]));
-            q.push(Quad::rounded(Space::Screen, x + w * 0.15, y + h * 0.15, w * 0.4, h * 0.25, h * 0.12, [0.46, 0.46, 0.56, 1.0]));
-        }
-        let pebbles = (full.w * depth * 0.72 / (900.0 * s * s)) as u32;
-        for i in 0..pebbles.min(400) {
-            let x = hash(i, 31) * full.w;
-            let y = gy + 10.0 * s + hash(i, 32) * (stone_y - gy - 14.0 * s);
-            let d = (2.5 + 4.0 * hash(i, 33)) * s;
-            let col = if hash(i, 34) > 0.5 { [0.33, 0.20, 0.12, 1.0] } else { [0.58, 0.42, 0.30, 1.0] };
-            q.push(Quad::rounded(Space::Screen, x, y, d * 1.4, d, d * 0.45, col));
-        }
-        let grass = 9.0 * s;
-        q.push(Quad::new(Space::Screen, 0.0, gy - 1.0 * s, full.w, grass, [0.30, 0.62, 0.30, 1.0]));
-        q.push(Quad::new(Space::Screen, 0.0, gy - 1.0 * s, full.w, 3.0 * s, [0.55, 0.86, 0.46, 1.0]));
-        q.push(Quad::new(Space::Screen, 0.0, gy + grass - 1.0 * s, full.w, 3.0 * s, [0.25, 0.42, 0.20, 1.0]));
-        let tufts = (full.w / (22.0 * s)) as u32 + 1;
-        for i in 0..tufts {
-            let x = i as f32 * 22.0 * s + 10.0 * s * hash(i, 41);
-            let h = (4.0 + 7.0 * hash(i, 42)) * s;
-            q.push(Quad::rounded(Space::Screen, x, gy - h, 3.0 * s, h + 2.0 * s, 1.5 * s, [0.42, 0.78, 0.40, 1.0]));
-            q.push(Quad::rounded(Space::Screen, x + 4.0 * s, gy - h * 0.6, 3.0 * s, h * 0.6 + 2.0 * s, 1.5 * s, [0.36, 0.70, 0.36, 1.0]));
-        }
-
-        for i in 0..8 {
-            let x = full.w * ((i as f32 + 0.23 + hash(i, 45)*0.5) / 8.0);
-            crate::scenery::flora(q, self.flora_page, 0, Space::Screen, x, gy+2.0*s, (24.0+hash(i,46)*31.0)*s);
-        }
+        self.landscape.title_ground(q, full.w, full.h, gy);
+        self.draw_foreground(q, None);
 
         // portal, gate and a crowd strolling from one to the other
         let buttons_bottom = l.buttons.first().map_or(a.y, |(_, r)| r.y + r.h);
@@ -552,10 +507,19 @@ impl Game {
         if let Some(b) = self.bold_font() {
             centered(b, q, "Paused", l.panel.x + l.panel.w * 0.5, l.panel.y + 20.0 * s, 32.0 * s, TEXT);
         }
-        // on touch the level number lives here, not in the top bar
-        if let (true, Some(f)) = (self.menu_head() > 0.0, self.font.as_ref()) {
-            let t = format!("Level {} / {} - {}", self.level_index + 1, self.levels.len(), self.level.name);
-            centered(f, q, &t, l.panel.x + l.panel.w * 0.5, l.panel.y + 62.0 * s, 16.0 * s, MUTED);
+        if let Some(f) = self.font.as_ref() {
+            let cx = l.panel.x + l.panel.w * 0.5;
+            let line = format!("Level {} / {} - {}", self.level_index + 1, self.levels.len(), self.level.name);
+            let line = ellipsize(f, &line, 16.0 * s, l.panel.w - 20.0 * s);
+            centered(f, q, &line, cx, l.panel.y + 61.0 * s, 16.0 * s, IVORY);
+            let coming = if self.world.nuked { 0 } else { self.level.walker_count - self.world.spawned };
+            let stats = format!(
+                "Out {}     To come {}     Lost {}",
+                crate::juice::out_count(&self.world),
+                coming,
+                crate::juice::lost_count(&self.world)
+            );
+            centered(f, q, &stats, cx, l.panel.y + 83.0 * s, 15.0 * s, MUTED);
         }
         for &(u, r) in &l.items {
             let label = if u == Ui::Nuke && self.time < self.nuke_armed_until { "Tap again to nuke" } else { u.label() };
@@ -577,14 +541,7 @@ impl Game {
         centered(f, q, "New job", cx, p.y + 18.0 * s, 18.0 * s, MUTED);
         let box_s = 92.0 * s;
         let (ix, iy) = (cx - box_s * 0.5, p.y + 44.0 * s);
-        match self.sprites.as_ref().and_then(|sp| sp.icons.get(job_icon(job))) {
-            Some(fr) => {
-                let k = box_s / fr.w.max(fr.h);
-                let (w, h) = (fr.w * k, fr.h * k);
-                q.push(Quad::sprite(Space::Screen, ix + (box_s - w) * 0.5, iy + (box_s - h) * 0.5, w, h, fr.page, fr.uv, [1.0; 4]));
-            }
-            None => q.push(Quad::rounded(Space::Screen, ix + 20.0 * s, iy + 20.0 * s, 52.0 * s, 52.0 * s, 12.0 * s, [0.95, 0.6, 0.25, 1.0])),
-        }
+        q.push(self.landscape.tool(job, ix, iy, box_s, 1.0));
         let mut y = iy + box_s + 8.0 * s;
         centered(b, q, job.name(), cx, y, 32.0 * s, ACCENT);
         y += 46.0 * s;
@@ -608,7 +565,7 @@ impl Game {
             let r = if self.held(u) { r.grow(-3.0 * s) } else { r };
             let active = u == Ui::Hint && self.hint_open;
             let fill = if self.hovered(r) { CARD_HOVER } else { PANEL };
-            q.push(Quad::rounded(Space::Screen, r.x, r.y, r.w, r.h, r.w * 0.5, fill));
+            q.push(Quad::enamel(r.x, r.y, r.w, r.h, r.h * 0.28, s, fill, active));
             let (cx, cy) = (r.x + r.w * 0.5, r.y + r.h * 0.5);
             match u {
                 Ui::Menu => {

@@ -83,8 +83,8 @@ impl Game {
                     })
                 {
                     let seed = (x * 31 + y * 137 + terrain.width * 7) % 43;
-                    self.plants.push((x, y, 7.0 + (seed % 8) as f32));
-                    x += 26 + seed;
+                    self.plants.push((x, y, 8.0 + (seed % 9) as f32));
+                    x += 13 + seed / 2;
                 }
                 x += 9;
             }
@@ -95,7 +95,11 @@ impl Game {
         let t = &self.world.terrain;
         for &(x, y, w) in &self.plants {
             if (-4..=4).all(|dx| t.get(x + dx, y) == Material::Soil && t.get(x + dx, y - 1) == Material::Air) {
-                flora(q, self.flora_page, self.scenery.unwrap_or(0), Space::World, x as f32, y as f32 + 0.5, w);
+                if self.scenery == Some(0) {
+                    self.landscape.flowers(q, Space::World, x as f32, y as f32 + 0.7, w, x % 3 == 0);
+                } else {
+                    flora(q, self.flora_page, self.scenery.unwrap_or(0), Space::World, x as f32, y as f32 + 0.5, w);
+                }
             }
         }
     }
