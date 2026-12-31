@@ -22,7 +22,6 @@ impl Game {
         self.draw_shaft_dust(q);
         self.draw_pits(q);
         self.draw_plants(q);
-        self.draw_foreground(q, Some(cam));
         if let Some(sp) = self.ambient_sprites.as_ref() {
             self.ambient.draw(q, sp);
         }
@@ -107,6 +106,8 @@ impl Game {
 
         self.draw_particles(q);
         self.draw_plank_warnings(q, cam);
+        // the nearest scenery covers everything in the world, the gate and water included
+        self.draw_foreground(q, Some(cam));
 
         // nuke countdown numbers
         if let Some(f) = self.bold_font() {
