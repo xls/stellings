@@ -121,7 +121,7 @@ pub(crate) fn lerp_pos(prev: Option<(i32, i32)>, cur: (i32, i32), alpha: f32) ->
     }
 }
 
-/// True when a work cue may sound now: never at 3x speed, at most one per `WORK_CUE_SECS`.
+/// True when a work cue may sound now: never above 1x speed, at most one per `WORK_CUE_SECS`.
 pub(crate) fn work_cue_allowed(fast: bool, now: f64, last: f64) -> bool {
     !fast && now - last >= WORK_CUE_SECS
 }

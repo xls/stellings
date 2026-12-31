@@ -118,7 +118,8 @@ pub struct Game {
     world: World,
     selected: Job,
     paused: bool,
-    fast: bool,
+    /// game speed multiplier, 1 to 3
+    speed: u8,
     acc: f64,
     /// Seconds since start, real time.
     time: f64,
@@ -276,7 +277,7 @@ impl Game {
             level,
             selected: Job::Dig,
             paused: false,
-            fast: false,
+            speed: 1,
             acc: 0.0,
             time: 0.0,
             pointer: (-1.0, -1.0),
@@ -505,7 +506,7 @@ impl Game {
             r.all = true;
             self.save_progress();
         }
-        self.fast = false;
+        self.speed = 1;
         self.restart();
     }
 
@@ -974,7 +975,7 @@ impl Game {
         self.update_marks();
         self.update_coach();
         self.update_save_stars();
-        let speed = if self.fast { 3.0 } else { 1.0 };
+        let speed = f64::from(self.speed);
         if !self.frozen() {
             let speed = speed * self.coach_speed();
             self.acc += dt * speed;
@@ -1153,8 +1154,8 @@ impl Game {
                     }
                     (State::Building { planks: a, .. }, State::Building { planks: b, .. }) if b < a => {
                         if a <= juice::RAMP_WARN_PLANKS {
-                            // the flashing plank counter still warns at 3x
-                            if !self.fast {
+                            // the flashing plank counter still warns above 1x
+                            if self.speed == 1 {
                                 out.push(Feedback::Sound(Cue::PlankLow));
                             }
                         } else {
@@ -1169,12 +1170,12 @@ impl Game {
                 countdown = true;
             }
         }
-        if let Some(c) = work.filter(|_| juice::work_cue_allowed(self.fast, self.time, self.last_work_cue)) {
+        if let Some(c) = work.filter(|_| juice::work_cue_allowed(self.speed > 1, self.time, self.last_work_cue)) {
             self.last_work_cue = self.time;
             out.push(Feedback::Sound(c));
         }
-        // the numbers above the walkers still count at 3x
-        if countdown && !self.fast {
+        // the numbers above the walkers still count above 1x
+        if countdown && self.speed == 1 {
             out.push(Feedback::Sound(Cue::Countdown));
         }
         if self.world.springs.len() > self.seen_springs {

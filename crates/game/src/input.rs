@@ -66,7 +66,7 @@ impl Game {
                 self.emit(Feedback::Sound(Cue::Click));
             }
             Key::FastForward => {
-                self.fast = !self.fast;
+                self.speed = self.speed % 3 + 1;
                 self.emit(Feedback::Sound(Cue::Click));
             }
             Key::Restart => {

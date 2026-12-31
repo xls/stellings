@@ -447,7 +447,7 @@ impl Game {
         };
         let active = match c {
             Ctrl::Pause => self.paused,
-            Ctrl::Speed => self.fast,
+            Ctrl::Speed => self.speed > 1,
             Ctrl::Nuke => armed,
             _ => false,
         };
@@ -493,7 +493,8 @@ impl Game {
             }
             Ctrl::Speed => {
                 if let Some(f) = font {
-                    let t = if self.fast { "1x" } else { "3x" };
+                    // the current speed, as the player has set it
+                    let t = ["1x", "2x", "3x"][usize::from(self.speed.clamp(1, 3) - 1)];
                     let ts = 15.0 * s;
                     for dx in [-6.0,6.0] {
                         q.push(Quad::symbol(Symbol::Play,cx+dx*s,cy-7.0*s,17.0*s,IVORY));
